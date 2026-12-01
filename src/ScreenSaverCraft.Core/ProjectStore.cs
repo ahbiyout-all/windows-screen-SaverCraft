@@ -1,0 +1,331 @@
+using System.IO.Compression;
+using System.Text;
+
+namespace ScreenSaverCraft.Core;
+
+/// <summary>프로젝트 파일(*.ssproj) 및 미디어 자산 관리.</summary>
+public static class ProjectStore
+{
+    public const string FileExtension = ".ssproj";
+    public const string ConfigEntry = "config.json";
+    public const string AssetsFolder = "assets/";
+
+    // 신뢰하지 않는 *.ssproj / 내장 패키지를 펼칠 때의 상한. 동영상처럼 큰 파일도 허용하도록 넉넉하게 잡는다.
+    private const long MaxConfigBytes = 2 * 1024 * 1024;
+    private const long MaxAssetBytes = 500L * 1024 * 1024;
+    private const long MaxTotalAssetBytes = 2L * 1024 * 1024 * 1024;
+
+    public static string AppDataRoot => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Windows Screen SaverCraft");
+
+    public static string MediaDirectory => Path.Combine(AppDataRoot, "Media");
+
+    public static void EnsureDirectories()
+    {
+        Directory.CreateDirectory(AppDataRoot);
+        Directory.CreateDirectory(MediaDirectory);
+    }
+
+    public static string ImportMedia(string sourcePath)
+    {
+        EnsureDirectories();
+        if (!File.Exists(sourcePath))
+            throw new FileNotFoundException("미디어 파일을 찾을 수 없습니다.", sourcePath);
+
+        var extension = Path.GetExtension(sourcePath).ToLowerInvariant();
+        var name = $"{Guid.NewGuid():N}{extension}";
+        File.Copy(sourcePath, Path.Combine(MediaDirectory, name), overwrite: true);
+        return name;
+    }
+
+    public static string? ResolveMedia(string? assetName)
+    {
+        if (string.IsNullOrWhiteSpace(assetName)) return null;
+        var path = Path.Combine(MediaDirectory, Path.GetFileName(assetName));
+        return File.Exists(path) ? path : null;
+    }
+
+    /// <summary>
+    /// 생성 요청을 취소하거나 되돌릴 때 버려진 내부 자산만 정리한다.
+    /// 파일 이름만 받고 경로가 섞인 값은 거부하므로 임의 위치를 삭제할 수 없다.
+    /// </summary>
+    public static bool DeleteMedia(string? assetName)
+    {
+        if (string.IsNullOrWhiteSpace(assetName)) return false;
+        var name = Path.GetFileName(assetName);
+        if (!string.Equals(name, assetName, StringComparison.Ordinal) ||
+            name.Contains("..", StringComparison.Ordinal) ||
+            name.Contains(':') || name.Contains('/') || name.Contains('\\')) return false;
+        var path = Path.Combine(MediaDirectory, name);
+        if (!File.Exists(path)) return false;
+        try { File.Delete(path); return true; }
+        catch { return false; }
+    }
+
+    /// <summary>신뢰할 수 없는 설정에서 로드한 프로젝트를 최소한 사용 가능한 상태로 보정한다.</summary>
+    private static ScreenSaverProject Normalize(ScreenSaverProject project)
+    {
+        project.Name ??= "새 화면보호기";
+        project.Version ??= "1.0";
+        if (project.IdleSeconds < 60 || project.IdleSeconds > 86400) project.IdleSeconds = 600;
+        project.Options ??= new SaverOptions();
+        project.Options.MediaFiles ??= [];
+        project.Options.MediaFiles = project.Options.MediaFiles
+            .Where(name => !string.IsNullOrWhiteSpace(name)).ToList();
+        if (string.IsNullOrWhiteSpace(project.Options.Template) ||
+            !Templates.All.Contains(project.Options.Template, StringComparer.Ordinal))
+            project.Options.Template = Templates.Starfield;
+        SanitizeNumbers(project.Options);
+        return project;
+    }
+
+    /// <summary>
+    /// JSON의 1e999 같은 지수 표기는 double.PositiveInfinity로 deserialize될 수 있다.
+    /// 신뢰할 수 없는 프로젝트에서 비정상 숫자가 렌더 루프·SkiaSharp로 흘러가지 않게 기본값으로 되돌린다.
+    /// </summary>
+    private static void SanitizeNumbers(SaverOptions options)
+    {
+        var defaults = new SaverOptions();
+        foreach (var property in typeof(SaverOptions).GetProperties())
+        {
+            if (!property.CanRead || !property.CanWrite) continue;
+            if (property.PropertyType == typeof(double))
+            {
+                var value = property.GetValue(options) as double? ?? 0;
+                if (double.IsFinite(value) && Math.Abs(value) <= 1_000_000) continue;
+                var fallback = property.GetValue(defaults) as double? ?? 0;
+                property.SetValue(options, double.IsFinite(fallback) ? fallback : 0);
+            }
+            else if (property.PropertyType == typeof(int))
+            {
+                var value = property.GetValue(options) as int? ?? 0;
+                if (Math.Abs((long)value) <= 10_000_000) continue;
+                property.SetValue(options, property.GetValue(defaults) as int? ?? 0);
+            }
+        }
+    }
+
+    public static void Save(ScreenSaverProject project, string filePath)
+    {
+        Normalize(project);
+        EnsureDirectories();
+        var directory = Path.GetDirectoryName(Path.GetFullPath(filePath));
+        if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+
+        var configJson = System.Text.Json.JsonSerializer.Serialize(project, ScreenSaverProject.JsonOptions);
+        // 고정 임시 이름은 동시 저장에서 충돌하므로 GUID를 붙인다.
+        var temp = $"{filePath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            using (var stream = File.Create(temp))
+            using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
+            {
+                var configEntry = zip.CreateEntry(ConfigEntry, CompressionLevel.Optimal);
+                using (var writer = new StreamWriter(configEntry.Open()))
+                    writer.Write(configJson);
+
+                // 엔트리 이름은 파일명이므로 중복 제거도 파일명 기준으로 해야 ZIP에 같은 엔트리가 두 번 생기지 않는다.
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var asset in project.Options.MediaFiles)
+                {
+                    var name = Path.GetFileName(asset);
+                    var source = ResolveMedia(asset);
+                    if (source is null || !seen.Add(name)) continue;
+                    var entry = zip.CreateEntry(AssetsFolder + name, CompressionLevel.Optimal);
+                    using var input = File.OpenRead(source);
+                    using var output = entry.Open();
+                    input.CopyTo(output);
+                }
+            }
+
+            // 삭제 후 이동하면 그 사이 실패 시 기존 파일이 사라진다. 덮어쓰기 이동으로 원자적으로 교체한다.
+            File.Move(temp, filePath, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
+    }
+
+    public static ScreenSaverProject Load(string filePath)
+    {
+        if (!File.Exists(filePath)) throw new FileNotFoundException("프로젝트 파일을 찾을 수 없습니다.", filePath);
+
+        using var stream = File.OpenRead(filePath);
+        using var zip = new ZipArchive(stream, ZipArchiveMode.Read);
+        var configEntry = zip.GetEntry(ConfigEntry)
+            ?? throw new InvalidDataException("올바른 Windows Screen SaverCraft 프로젝트 파일이 아닙니다.");
+        if (configEntry.Length > MaxConfigBytes) throw new InvalidDataException("프로젝트 설정 파일이 너무 큽니다.");
+        string json;
+        using (var configStream = configEntry.Open())
+            json = ReadBoundedText(configStream, MaxConfigBytes);
+
+        var project = Normalize(
+            System.Text.Json.JsonSerializer.Deserialize<ScreenSaverProject>(json, ScreenSaverProject.JsonOptions)
+            ?? throw new InvalidDataException("프로젝트 설정을 읽을 수 없습니다."));
+
+        ExtractAssets(zip);
+        return project;
+    }
+
+    /// <summary>임베드된 프로젝트(zip)를 임시 폴더에 펼치고 프로젝트를 로드한다.</summary>
+    public static ScreenSaverProject LoadFromPackage(byte[] packageBytes)
+    {
+        EnsureDirectories();
+        using var stream = new MemoryStream(packageBytes);
+        using var zip = new ZipArchive(stream, ZipArchiveMode.Read);
+        var configEntry = zip.GetEntry(ConfigEntry)
+            ?? throw new InvalidDataException("화면보호기에 포함된 설정을 찾을 수 없습니다.");
+        if (configEntry.Length > MaxConfigBytes) throw new InvalidDataException("화면보호기 설정 파일이 너무 큽니다.");
+        string json;
+        using (var configStream = configEntry.Open())
+            json = ReadBoundedText(configStream, MaxConfigBytes);
+        var project = Normalize(
+            System.Text.Json.JsonSerializer.Deserialize<ScreenSaverProject>(json, ScreenSaverProject.JsonOptions)
+            ?? throw new InvalidDataException("화면보호기 설정을 읽을 수 없습니다."));
+
+        ExtractAssets(zip);
+        return project;
+    }
+
+    private static void ExtractAssets(ZipArchive zip)
+    {
+        EnsureDirectories();
+        var installed = new List<string>();
+        var backups = new List<(string Backup, string Target)>();
+        // 같은 이름(대소문자 포함)의 엔트리가 여러 개면 마지막 것이 덮어쓰고 롤백도 꼬인다. 첫 것만 적용한다.
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long total = 0;
+        try
+        {
+            foreach (var entry in zip.Entries.Where(e =>
+                         e.FullName.StartsWith(AssetsFolder, StringComparison.OrdinalIgnoreCase)))
+            {
+                var name = Path.GetFileName(entry.FullName);
+                if (!IsSafeAssetName(name) || !seen.Add(name)) continue;
+                if (entry.Length > MaxAssetBytes)
+                    throw new InvalidDataException("프로젝트에 포함된 미디어 파일이 너무 큽니다.");
+
+                var target = Path.Combine(MediaDirectory, name);
+                var isNew = !File.Exists(target);
+                // 기존 파일은 나중 엔트리 실패 시 되돌릴 수 있게 백업한다.
+                if (!isNew)
+                {
+                    // 대상 이름이 길어도 임시 이름은 짧게 유지해 Windows 파일명 컴포넌트 제한을 넘지 않게 한다.
+                    var backup = Path.Combine(MediaDirectory, Guid.NewGuid().ToString("N") + ".bak");
+                    File.Copy(target, backup, overwrite: false);
+                    backups.Add((backup, target));
+                }
+                // 헤더의 Length는 위조될 수 있다. 임시 파일에 실제로 받은 바이트를 쓰고 상한을 검사한다.
+                var temp = Path.Combine(MediaDirectory, Guid.NewGuid().ToString("N") + ".tmp");
+                try
+                {
+                    using (var input = entry.Open())
+                    using (var output = File.Create(temp))
+                        total += CopyBounded(input, output, MaxAssetBytes, total, MaxTotalAssetBytes);
+                    File.Move(temp, target, overwrite: true);
+                    if (isNew) installed.Add(target);
+                }
+                finally
+                {
+                    if (File.Exists(temp)) File.Delete(temp);
+                }
+            }
+
+            foreach (var (backup, _) in backups)
+            {
+                try { File.Delete(backup); } catch { /* 백업 정리 실패는 무시 */ }
+            }
+        }
+        catch
+        {
+            // 부분 실패 시 새 파일은 지우고 덮어쓴 파일은 원래 내용으로 되돌린다.
+            foreach (var file in installed)
+            {
+                try { File.Delete(file); } catch { /* 롤백 실패는 무시 */ }
+            }
+            foreach (var (backup, target) in backups.AsEnumerable().Reverse())
+            {
+                try
+                {
+                    if (File.Exists(backup)) File.Move(backup, target, overwrite: true);
+                }
+                catch { /* 롤백 실패는 무시 */ }
+            }
+            throw;
+        }
+    }
+
+    private static readonly HashSet<string> ReservedNames = new(
+        new[] { "CON", "PRN", "AUX", "NUL" }
+            .Concat(Enumerable.Range(1, 9).Select(i => $"COM{i}"))
+            .Concat(Enumerable.Range(1, 9).Select(i => $"LPT{i}")),
+        StringComparer.OrdinalIgnoreCase);
+
+    // Windows는 첫 점 앞의 이름이 예약 이름이면 확장자가 여러 개여도 같은 장치로 처리한다.
+    // 예: NUL.txt.tmp, CON.foo.bar. COM¹/LPT¹ 같은 위첨자 형태도 예약된다.
+    private static string DeviceStem(string name) => name.Split('.', 2)[0]
+        .TrimEnd(' ', '.')
+        .Replace('¹', '1').Replace('²', '2').Replace('³', '3');
+
+    private static bool IsSafeAssetName(string name) =>
+        !string.IsNullOrWhiteSpace(name) && name is not ("." or "..") &&
+        name.Length <= 255 &&
+        name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
+        !ReservedNames.Contains(DeviceStem(name)) &&
+        name[^1] is not ('.' or ' ');
+
+    private static long CopyBounded(Stream input, Stream output, long maxBytes,
+        long totalSoFar = 0, long totalMax = long.MaxValue)
+    {
+        var buffer = new byte[81920];
+        long copied = 0;
+        int read;
+        while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            copied += read;
+            if (copied > maxBytes)
+                throw new InvalidDataException("프로젝트에 포함된 파일이 허용 크기를 초과했습니다.");
+            if (totalSoFar + copied > totalMax)
+                throw new InvalidDataException("프로젝트에 포함된 미디어 총 크기가 너무 큽니다.");
+            output.Write(buffer, 0, read);
+        }
+        return copied;
+    }
+
+    private static string ReadBoundedText(Stream input, long maxBytes)
+    {
+        using var buffer = new MemoryStream();
+        CopyBounded(input, buffer, maxBytes);
+        var bytes = buffer.ToArray();
+        // PowerShell 5.1 등이 저장한 BOM 있는 UTF-8도 그대로 읽을 수 있게 한다.
+        var offset = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0;
+        return Encoding.UTF8.GetString(bytes, offset, bytes.Length - offset);
+    }
+
+    public static byte[] CreatePackage(ScreenSaverProject project)
+    {
+        Normalize(project);
+        using var stream = new MemoryStream();
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var json = System.Text.Json.JsonSerializer.Serialize(project, ScreenSaverProject.JsonOptions);
+            var configEntry = zip.CreateEntry(ConfigEntry, CompressionLevel.Optimal);
+            using (var writer = new StreamWriter(configEntry.Open())) writer.Write(json);
+
+            // 엔트리 이름은 파일명이므로 중복 제거도 파일명 기준으로 해야 ZIP에 같은 엔트리가 두 번 생기지 않는다.
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var asset in project.Options.MediaFiles)
+            {
+                var name = Path.GetFileName(asset);
+                var source = ResolveMedia(asset);
+                if (source is null || !seen.Add(name)) continue;
+                var entry = zip.CreateEntry(AssetsFolder + name, CompressionLevel.Optimal);
+                using var input = File.OpenRead(source);
+                using var output = entry.Open();
+                input.CopyTo(output);
+            }
+        }
+        return stream.ToArray();
+    }
+}

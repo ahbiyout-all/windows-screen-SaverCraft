@@ -1,0 +1,8 @@
+<Window x:Class="ScreenSaverCraft.App.Windows.RuntimeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:ScreenSaverCraft.App.Controls"
+        Title="Windows Screen SaverCraft" WindowStyle="None" ResizeMode="NoResize"
+        ShowInTaskbar="False" Topmost="True" Background="Black">
+    <controls:SaverView x:Name="View" />
+</Window>

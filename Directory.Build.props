@@ -1,0 +1,16 @@
+<Project>
+
+  <!--
+    버전의 유일한 원본은 저장소 루트의 VERSION 파일이다.
+    형식은 Semantic Versioning 2.0.0 (MAJOR.MINOR.PATCH[-prerelease][+build])을 따른다.
+    .NET 어셈블리의 숫자 버전은 SemVer 핵심 3자리만 사용하므로 마지막에 .0을 붙인다.
+  -->
+  <PropertyGroup>
+    <SemVer>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</SemVer>
+    <Version>$(SemVer)</Version>
+    <AssemblyVersion>$([System.Text.RegularExpressions.Regex]::Match('$(SemVer)', '^\d+\.\d+\.\d+').Value).0</AssemblyVersion>
+    <FileVersion>$([System.Text.RegularExpressions.Regex]::Match('$(SemVer)', '^\d+\.\d+\.\d+').Value).0</FileVersion>
+    <InformationalVersion>$(SemVer)</InformationalVersion>
+  </PropertyGroup>
+
+</Project>

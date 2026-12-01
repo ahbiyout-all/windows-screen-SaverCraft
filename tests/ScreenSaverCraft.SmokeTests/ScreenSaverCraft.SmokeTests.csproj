@@ -1,0 +1,59 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ScreenSaverCraft.Core\ScreenSaverCraft.Core.csproj" />
+  </ItemGroup>
+
+  <!-- 렌더 엔진은 WPF에 의존하지 않으므로 링크해 실제 픽셀 출력까지 검증한다. -->
+  <ItemGroup>
+    <Compile Include="..\..\src\ScreenSaverCraft.App\Rendering\RenderEngine.cs" Link="RenderEngine.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\Rendering\Geometry3D.cs" Link="Geometry3D.cs" />
+  </ItemGroup>
+
+  <!-- AI 생성 로직도 WPF와 무관하므로 링크해 가짜 HTTP 응답으로 검증한다. -->
+  <ItemGroup>
+    <Compile Include="..\..\src\ScreenSaverCraft.App\MediaAi\MediaAiModels.cs" Link="MediaAi\MediaAiModels.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\MediaAi\ApiKeyStore.cs" Link="MediaAi\ApiKeyStore.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\MediaAi\JsonPathLite.cs" Link="MediaAi\JsonPathLite.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\MediaAi\MediaByteValidator.cs" Link="MediaAi\MediaByteValidator.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\MediaAi\MediaGenerationService.cs" Link="MediaAi\MediaGenerationService.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\MediaAi\KeylessImageGenerationService.cs" Link="MediaAi\KeylessImageGenerationService.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\MediaAi\MediaProjectApplier.cs" Link="MediaAi\MediaProjectApplier.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\MediaAi\GifModels.cs" Link="MediaAi\GifModels.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\MediaAi\GifEncoder.cs" Link="MediaAi\GifEncoder.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\MediaAi\GifFrameLoader.cs" Link="MediaAi\GifFrameLoader.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\MediaAi\GifGenerationService.cs" Link="MediaAi\GifGenerationService.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\AiModels.cs" Link="Ai\AiModels.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\AiProjectValidator.cs" Link="Ai\AiProjectValidator.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\PresetProjectGenerator.cs" Link="Ai\PresetProjectGenerator.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\AiProviders.cs" Link="Ai\AiProviders.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\AiStatus.cs" Link="Ai\AiStatus.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\RotatingAiGenerator.cs" Link="Ai\RotatingAiGenerator.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\AiDirectoryModels.cs" Link="Ai\AiDirectoryModels.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\AiDiagnostics.cs" Link="Ai\AiDiagnostics.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\AiDirectoryStore.cs" Link="Ai\AiDirectoryStore.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\AiProviderCatalog.cs" Link="Ai\AiProviderCatalog.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\AiDirectoryMonitor.cs" Link="Ai\AiDirectoryMonitor.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\Options\OptionSchema.cs" Link="Options\OptionSchema.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\Options\TemplatePresets.cs" Link="Options\TemplatePresets.cs" />
+    <!-- 원형 팔레트의 HSV 변환은 WPF와 무관하므로 같은 구현을 링크해 검증한다. -->
+    <Compile Include="..\..\src\ScreenSaverCraft.App\Controls\HsvColorConverter.cs" Link="Controls\HsvColorConverter.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="4.157.0" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- DPAPI(ProtectedData)는 Windows Desktop 공유 프레임워크에 포함된다. -->
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+</Project>

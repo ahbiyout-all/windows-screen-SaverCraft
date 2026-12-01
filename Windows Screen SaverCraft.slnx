@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ScreenSaverCraft.App/ScreenSaverCraft.App.csproj" />
+    <Project Path="src/ScreenSaverCraft.Core/ScreenSaverCraft.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ScreenSaverCraft.SmokeTests/ScreenSaverCraft.SmokeTests.csproj" />
+  </Folder>
+</Solution>

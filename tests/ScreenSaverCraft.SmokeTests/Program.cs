@@ -1,0 +1,2142 @@
+﻿using ScreenSaverCraft.App.Ai;
+using ScreenSaverCraft.App.Controls;
+using ScreenSaverCraft.App.MediaAi;
+using ScreenSaverCraft.App.Options;
+using ScreenSaverCraft.Core;
+using SkiaSharp;
+using Microsoft.Win32;
+using System.IO;
+using System.IO.Compression;
+using System.Net;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+
+if (args.Length >= 2 && args[0] == "--create-icon")
+{
+    return CreateIcon(args[1]);
+}
+
+if (args.Length >= 2 && args[0] == "--create-samples")
+{
+    return CreateSamples(args[1]);
+}
+
+// 애니메이션 GIF가 원본 스트림을 열어둔 상태에서 프레임별로 재생되는지 확인한다.
+// 사용법: --check-gif <animated.gif>
+if (args.Length >= 2 && args[0] == "--check-gif")
+{
+    using var stream = File.OpenRead(args[1]);
+    using var codec = SKCodec.Create(stream);
+    Console.WriteLine($"GIF 프레임 수: {codec?.FrameCount}");
+    if (codec is null || codec.FrameCount < 2) return 1;
+
+    var options = ScreenSaverProject.CreateDefault(Templates.Video).Options;
+    var importedGif = ProjectStore.ImportMedia(args[1]);
+    try
+    {
+        options.MediaFiles.Add(importedGif);
+        using var engine = new ScreenSaverCraft.App.Rendering.RenderEngine();
+        using var surfaceBitmap = new SKBitmap(320, 200, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var surfaceCanvas = new SKCanvas(surfaceBitmap);
+        var start = Environment.TickCount64;
+
+        string Fingerprint()
+        {
+            var builder = new System.Text.StringBuilder();
+            for (var y = 0; y < surfaceBitmap.Height; y += 8)
+                for (var x = 0; x < surfaceBitmap.Width; x += 8)
+                    builder.Append(surfaceBitmap.GetPixel(x, y));
+            return builder.ToString();
+        }
+
+        var fingerprints = new System.Collections.Generic.HashSet<string>();
+        foreach (var offset in new long[] { 0, 500, 1000, 1500, 2000, 3000 })
+        {
+            engine.Render(surfaceCanvas, 320, 200, options, start + offset);
+            fingerprints.Add(Fingerprint());
+        }
+        var changed = fingerprints.Count > 1;
+        Console.WriteLine($"{(changed ? "PASS" : "FAIL")}  GIF 프레임 전환 (고유 프레임={fingerprints.Count})");
+        return changed ? 0 : 1;
+    }
+    finally
+    {
+        File.Delete(Path.Combine(ProjectStore.MediaDirectory, importedGif));
+    }
+}
+
+// 애니메이션 GIF 모듈이 만든 파일을 --check-gif로 다시 검증할 때 사용한다.
+// 사용법: --create-gif <animated.gif>
+if (args.Length >= 2 && args[0] == "--create-gif")
+{
+    var bytes = GifEncoder.Encode(TestGifFrames(3));
+    File.WriteAllBytes(args[1], bytes);
+    Console.WriteLine($"GIF 생성: {args[1]} ({bytes.Length} bytes)");
+    return 0;
+}
+
+if (args.Length >= 2 && args[0] == "--dump-gif")
+{
+    using var stream = File.OpenRead(args[1]);
+    using var codec = SKCodec.Create(stream);
+    Console.WriteLine($"frames={codec?.FrameCount} {codec?.Info.Width}x{codec?.Info.Height} " +
+                      $"{codec?.Info.ColorType}/{codec?.Info.AlphaType} rowBytes={codec?.Info.RowBytes}");
+    if (codec is null) return 1;
+    foreach (var colorType in new[] { SKColorType.Rgba8888, SKColorType.Bgra8888 })
+    {
+        using var bitmap = new SKBitmap(new SKImageInfo(codec.Info.Width, codec.Info.Height, colorType, SKAlphaType.Premul));
+        Console.WriteLine($"bitmap {colorType} rowBytes={bitmap.RowBytes}");
+        for (var index = 0; index < codec.FrameCount; index++)
+        {
+            foreach (var options in new[] { new SKCodecOptions(index), new SKCodecOptions(index, index - 1) })
+            {
+                var result = codec.GetPixels(bitmap.Info, bitmap.GetPixels(), options);
+                Console.WriteLine($"frame {index} prior={options.PriorFrame}: {result} {bitmap.GetPixel(8, 8)}");
+            }
+        }
+    }
+    return 0;
+}
+
+if (args.Length >= 1 && args[0] == "--check-fonts")
+{
+    var families = SKFontManager.Default.GetFontFamilies();
+    Console.WriteLine($"시스템 글꼴 수: {families.Length}");
+    Console.WriteLine("주요 글꼴: " + string.Join(", ", families.Where(f =>
+        f.Contains("Malgun", StringComparison.OrdinalIgnoreCase) ||
+        f.Contains("Gothic", StringComparison.OrdinalIgnoreCase) ||
+        f.Contains("Noto", StringComparison.OrdinalIgnoreCase) ||
+        f.Any(c => c >= 0xAC00 && c <= 0xD7A3)).Take(20)));
+
+    using var korean = SKFontManager.Default.MatchCharacter('년');
+    using var latin = SKFontManager.Default.MatchCharacter('A');
+    var koreanName = korean?.FamilyName ?? "(없음)";
+    Console.WriteLine($"한글 대체 글꼴: {koreanName}");
+    Console.WriteLine($"영문 대체 글꼴: {latin?.FamilyName ?? "(없음)"}");
+    using var matched = SKFontManager.Default.MatchFamily("맑은 고딕");
+    Console.WriteLine($"현지화 이름 매칭: 맑은 고딕 → {matched?.FamilyName ?? "(없음)"}");
+    return families.Length > 0 && korean is not null ? 0 : 1;
+}
+
+if (args.Length >= 4 && args[0] == "--export")
+{
+    var project = ProjectStore.Load(args[2]);
+    ScrPacker.Pack(args[1], ProjectStore.CreatePackage(project), args[3]);
+    Console.WriteLine($"내보냄: {args[3]}");
+    return 0;
+}
+
+var failures = new List<string>();
+void Check(bool condition, string name)
+{
+    Console.WriteLine($"{(condition ? "PASS" : "FAIL")}  {name}");
+    if (!condition) failures.Add(name);
+}
+
+var work = Path.Combine(Path.GetTempPath(), "WSSC_Smoke_" + Guid.NewGuid().ToString("N"));
+var importedMedia = new List<string>();
+string Import(string source)
+{
+    var name = ProjectStore.ImportMedia(source);
+    importedMedia.Add(name);
+    return name;
+}
+Directory.CreateDirectory(work);
+try
+{
+    // 1. 프로젝트 저장/불러오기 + 미디어 자산 왕복
+    var project = ScreenSaverProject.CreateDefault(Templates.Slideshow);
+    project.Name = "스모크 테스트";
+    project.Options.SlideDuration = 7.5;
+
+    var imagePath = Path.Combine(work, "sample.png");
+    File.WriteAllBytes(imagePath, "dummy-image-bytes"u8.ToArray());
+    var asset = Import(imagePath);
+    project.Options.MediaFiles.Add(asset);
+
+    var projectPath = Path.Combine(work, "project.ssproj");
+    ProjectStore.Save(project, projectPath);
+    var loaded = ProjectStore.Load(projectPath);
+    Check(loaded.Name == project.Name, "프로젝트 이름 왕복");
+    Check(loaded.Options.Template == Templates.Slideshow, "템플릿 왕복");
+    Check(Math.Abs(loaded.Options.SlideDuration - 7.5) < 0.001, "실수 옵션 왕복");
+    Check(loaded.Options.MediaFiles.Count == 1 && ProjectStore.ResolveMedia(loaded.Options.MediaFiles[0]) is not null,
+        "미디어 자산 왕복");
+
+    // 2. .scr 패키징/추출
+    var dummyExe = Path.Combine(work, "runtime.exe");
+    File.WriteAllBytes(dummyExe, "MZ-dummy-runtime"u8.ToArray());
+    var package = ProjectStore.CreatePackage(project);
+    var scrPath = Path.Combine(work, "exported.scr");
+    ScrPacker.Pack(dummyExe, package, scrPath);
+    Check(ScrPacker.HasEmbeddedPackage(scrPath), ".scr 푸터 인식");
+    var extracted = ScrPacker.ReadEmbeddedPackage(scrPath);
+    Check(extracted is not null && extracted.SequenceEqual(package), "임베드 패키지 왕복");
+    var legacyScr = Path.Combine(work, "legacy.scr");
+    using (var fs = File.Create(legacyScr))
+    {
+        fs.Write(File.ReadAllBytes(dummyExe));
+        fs.Write(package);
+        fs.Write("ABYSFPRJ"u8);
+        fs.Write(BitConverter.GetBytes((long)package.Length));
+    }
+    Check(ScrPacker.HasEmbeddedPackage(legacyScr), "legacy .scr footer recognized");
+    Check(ScrPacker.ReadEmbeddedPackage(legacyScr) is { } legacyPkg && legacyPkg.SequenceEqual(package),
+        "legacy .scr package loaded");
+    var embeddedProject = ProjectStore.LoadFromPackage(extracted!);
+    Check(embeddedProject.Name == project.Name, "임베드 프로젝트 로드");
+
+    // 3. 신규 옵션 왕복
+    var advanced = ScreenSaverProject.CreateDefault(Templates.Fireworks);
+    advanced.Options.Palette = "#112233,#445566,#778899";
+    advanced.Options.LaunchInterval = 0.4;
+    advanced.Options.BurstParticles = 120;
+    advanced.Options.BubblePop = false;
+    advanced.Options.ParticleTrail = 0.9;
+    advanced.Options.Shuffle = true;
+    advanced.Options.KenBurns = false;
+    advanced.Options.GifFps = 12;
+    var advancedPath = Path.Combine(work, "advanced.ssproj");
+    ProjectStore.Save(advanced, advancedPath);
+    var advancedLoaded = ProjectStore.Load(advancedPath);
+    Check(advancedLoaded.Options.Palette == advanced.Options.Palette &&
+          Math.Abs(advancedLoaded.Options.LaunchInterval - 0.4) < 0.001 &&
+          advancedLoaded.Options.BurstParticles == 120 &&
+          !advancedLoaded.Options.BubblePop &&
+          Math.Abs(advancedLoaded.Options.ParticleTrail - 0.9) < 0.001 &&
+          advancedLoaded.Options.Shuffle && !advancedLoaded.Options.KenBurns &&
+          Math.Abs(advancedLoaded.Options.GifFps - 12) < 0.001, "신규 옵션 왕복");
+
+    // 4. 모든 템플릿 실제 렌더 (단색 화면이 아닌지 확인)
+    foreach (var template in Templates.All)
+    {
+        var options = ScreenSaverProject.CreateDefault(template).Options;
+        var frames = 20;
+        if (template == Templates.Fireworks)
+        {
+            options.LaunchInterval = 0.05;
+            options.BurstParticles = 40;
+            frames = 45;
+        }
+        else if (template == Templates.Bubbles)
+        {
+            options.BubbleLife = 0.4;
+            frames = 30;
+        }
+        else if (template == Templates.Slideshow)
+        {
+            var first = CreateTestImage(work, "slide-a.png", SKColors.CornflowerBlue);
+            var second = CreateTestImage(work, "slide-b.png", SKColors.OrangeRed);
+            options.MediaFiles.AddRange([Import(first), Import(second)]);
+            options.SlideDuration = 0.4;
+            options.TransitionDuration = 0.3;
+            options.Transition = "blur";
+            options.KenBurns = true;
+            options.Shuffle = true;
+            frames = 30;
+        }
+        Check(CountRenderedColors(options, frames) > 3, $"{template} 렌더 출력");
+    }
+
+    foreach (var mode in new[] { 3, 4 })
+    {
+        var options = ScreenSaverProject.CreateDefault(Templates.Particles).Options;
+        options.ParticleMode = mode;
+        Check(CountRenderedColors(options, 20) > 3, $"particles 모드 {mode} 렌더 출력");
+    }
+
+    // 5. AI 자동 제작 (가짜 HTTP 응답 - 외부 네트워크 없음)
+    var oldEndpoint = Environment.GetEnvironmentVariable("WSSC_AI_ENDPOINT");
+    var oldModel = Environment.GetEnvironmentVariable("WSSC_AI_MODEL");
+    Environment.SetEnvironmentVariable("WSSC_AI_ENDPOINT", "http://localhost/wssc-ai-test");
+    Environment.SetEnvironmentVariable("WSSC_AI_MODEL", "wssc-test-model");
+    try
+    {
+        const string generatedJson = """
+            {"name":"겨울 밤","template":"snow","description":"차가운 설경","options":{"Count":999,"Speed":-5,"SecondaryColor":"red","SnowWind":0.45,"LockOnExit":true,"MediaFiles":["C:/secret.png"]}}
+            """;
+        var chatBody = JsonSerializer.Serialize(new
+        {
+            choices = new[] { new { message = new { role = "assistant", content = generatedJson } } }
+        });
+        var okHandler = new FakeAiHandler(chatBody);
+        var okResult = await new RotatingAiGenerator(new HttpClient(okHandler))
+            .GenerateAsync(new AiGenerateRequest { Prompt = "겨울 밤", Mood = "차가움" }, CancellationToken.None);
+        Check(!okResult.UsedFallback, "AI 정상 응답 사용");
+        Check(okResult.Project.Options.Template == Templates.Snow, "AI 템플릿 선택");
+        Check(okResult.Project.Options.Count == 800, "AI 숫자 옵션 상한 보정");
+        Check(Math.Abs(okResult.Project.Options.Speed - 0.1) < 0.001, "AI 숫자 옵션 하한 보정");
+        Check(Math.Abs(okResult.Project.Options.SnowWind - 0.5) < 0.001, "AI 소수 옵션 step 반영");
+        Check(okResult.Project.Options.SecondaryColor == "#4FC3F7", "AI 잘못된 색상 거부");
+        Check(!okResult.Project.Options.LockOnExit && okResult.Project.Options.MediaFiles.Count == 0,
+            "AI 위험 옵션 차단");
+        using var sent = JsonDocument.Parse(okHandler.LastBody!);
+        var sentPrompt = sent.RootElement.GetProperty("messages")[1].GetProperty("content").GetString();
+        Check(okHandler.CallCount == 1 && sentPrompt?.Contains("겨울 밤") == true,
+            "AI 요청에 한국어 프롬프트 전송");
+
+        var badJson = await new RotatingAiGenerator(new HttpClient(new FakeAiHandler("not json")))
+            .GenerateAsync(new AiGenerateRequest { Prompt = "축하 불꽃", Mood = "생동감" }, CancellationToken.None);
+        Check(badJson.UsedFallback && badJson.Project.Options.Template == Templates.Fireworks,
+            "AI 잘못된 응답 시 프리셋 대체");
+
+        var limited = await new RotatingAiGenerator(
+                new HttpClient(new FakeAiHandler("{}", HttpStatusCode.TooManyRequests)))
+            .GenerateAsync(new AiGenerateRequest { Prompt = "별빛", Mood = "자동" }, CancellationToken.None);
+        Check(limited.UsedFallback && limited.Message.Contains("한도"), "AI 요청 한도 초과 시 프리셋 대체");
+
+        var disabledHandler = new FakeAiHandler(chatBody);
+        var disabled = await new RotatingAiGenerator(new HttpClient(disabledHandler))
+            .GenerateAsync(new AiGenerateRequest { Prompt = "우주", Mood = "자동", UseAi = false }, CancellationToken.None);
+        Check(disabled.UsedFallback && disabledHandler.CallCount == 0, "AI 사용 해제 시 요청 없음");
+
+        var custom = await new RotatingAiGenerator(new HttpClient(new FakeAiHandler(chatBody)))
+            .GenerateAsync(new AiGenerateRequest
+            {
+                Prompt = "시계", Mood = "미니멀", CustomText = "안녕하세요|두 번째 줄"
+            }, CancellationToken.None);
+        Check(custom.Project.Options.Text == "안녕하세요|두 번째 줄", "사용자 문구가 AI 제안보다 우선");
+
+        static string Chat(string content) => JsonSerializer.Serialize(new
+        {
+            choices = new[] { new { message = new { role = "assistant", content } } }
+        });
+
+        var stepped = await new RotatingAiGenerator(new HttpClient(new FakeAiHandler(
+                Chat("{\"template\":\"starfield\",\"options\":{\"Count\":37}}"))))
+            .GenerateAsync(new AiGenerateRequest { Prompt = "별빛" }, CancellationToken.None);
+        Check(stepped.Project.Options.Count == 40, "AI 정수 옵션 step 보정 (37 → 40)");
+
+        var lowerKeys = await new RotatingAiGenerator(new HttpClient(new FakeAiHandler(
+                Chat("{\"template\":\"starfield\",\"options\":{\"count\":37}}"))))
+            .GenerateAsync(new AiGenerateRequest { Prompt = "별빛" }, CancellationToken.None);
+        Check(lowerKeys.Project.Options.Count == 40, "AI 소문자 옵션 키 적용");
+
+        var numericSelect = await new RotatingAiGenerator(new HttpClient(new FakeAiHandler(
+                Chat("{\"template\":\"particles\",\"options\":{\"ParticleMode\":3}}"))))
+            .GenerateAsync(new AiGenerateRequest { Prompt = "파티클" }, CancellationToken.None);
+        Check(numericSelect.Project.Options.ParticleMode == 3, "AI 숫자형 선택 옵션 적용");
+
+        var longFont = new string('가', 500);
+        var font = await new RotatingAiGenerator(new HttpClient(new FakeAiHandler(
+                Chat("{\"template\":\"clocktext\",\"options\":{\"FontFamilyName\":\"" + longFont + "\"}}"))))
+            .GenerateAsync(new AiGenerateRequest { Prompt = "시계" }, CancellationToken.None);
+        Check(font.Project.Options.FontFamilyName != longFont, "AI 과도한 글꼴 이름 길이 차단");
+
+        var color = await new RotatingAiGenerator(new HttpClient(new FakeAiHandler(
+                Chat("{\"template\":\"starfield\",\"options\":{\"PrimaryColor\":\"#80FF0000\"}}"))))
+            .GenerateAsync(new AiGenerateRequest { Prompt = "별빛" }, CancellationToken.None);
+        Check(color.Project.Options.PrimaryColor == "#80FF0000", "AI 8자리 색상 허용");
+
+        // 원형 팔레트: 색조 링(각도)·채도 원(반지름)·명도 값의 변환을 같은 구현으로 검증한다.
+        var redHsv = HsvColorConverter.RgbToHsv(255, 0, 0);
+        var greenHsv = HsvColorConverter.RgbToHsv(0, 255, 0);
+        var blueHsv = HsvColorConverter.RgbToHsv(0, 0, 255);
+        Check(Math.Abs(redHsv.Hue) < 0.01 && Math.Abs(greenHsv.Hue - 120) < 0.01 &&
+              Math.Abs(blueHsv.Hue - 240) < 0.01 &&
+              new[] { redHsv, greenHsv, blueHsv }.All(v => Math.Abs(v.Saturation - 1) < 0.001 && Math.Abs(v.Value - 1) < 0.001),
+            "원형 팔레트 색조 각도와 채도·명도 변환");
+        var grayHsv = HsvColorConverter.RgbToHsv(128, 128, 128);
+        Check(Math.Abs(grayHsv.Saturation) < 0.001 && Math.Abs(grayHsv.Value - 128 / 255.0) < 0.001,
+            "회색은 채도 0으로 원 중심에 표시");
+        var roundTrip = new[] { (255, 0, 0), (0, 128, 255), (40, 200, 90), (128, 128, 128), (17, 34, 51) }
+            .All(sample =>
+            {
+                var hsv = HsvColorConverter.RgbToHsv((byte)sample.Item1, (byte)sample.Item2, (byte)sample.Item3);
+                var back = HsvColorConverter.HsvToRgb(hsv.Hue, hsv.Saturation, hsv.Value);
+                return back.R == sample.Item1 && back.G == sample.Item2 && back.B == sample.Item3;
+            });
+        Check(roundTrip, "원형 팔레트 RGB↔HSV 왕복 변환");
+        var wheelColor = HsvColorConverter.HsvToRgb(180, 0.5, 0.8);
+        var dimmed = HsvColorConverter.HsvToRgb(180, 0.5, 0.4);
+        var clamped = HsvColorConverter.HsvToRgb(-30, 1.5, 2);
+        // -30도는 330도로 정규화되므로 자홍이 섞인 빨강이 되고, 채도·명도는 상한으로 묶인다.
+        Check(wheelColor == (102, 204, 204) && dimmed == (51, 102, 102) && clamped == (255, 0, 128),
+            "원형 팔레트 명도 조정과 범위 보정");
+
+        var select = await new RotatingAiGenerator(new HttpClient(new FakeAiHandler(
+                Chat("{\"template\":\"clocktext\",\"options\":{\"ClockPosition\":\"TOP\"}}"))))
+            .GenerateAsync(new AiGenerateRequest { Prompt = "시계" }, CancellationToken.None);
+        Check(select.Project.Options.ClockPosition == "top", "AI 선택형 값 대소문자 정규화");
+
+        var longDescription = new string('설', 500);
+        var described = await new RotatingAiGenerator(new HttpClient(new FakeAiHandler(
+                Chat("{\"template\":\"starfield\",\"description\":\"" + longDescription + "\"}"))))
+            .GenerateAsync(new AiGenerateRequest { Prompt = "별빛" }, CancellationToken.None);
+        Check(described.Description?.Length == 300, "AI 설명문 길이 제한");
+
+        var textTemplate = PresetProjectGenerator.Create(new AiGenerateRequest { Prompt = "화면에 문자 표시" });
+        Check(textTemplate.Options.Template == Templates.ClockText, "문자 키워드는 시계/문구 템플릿으로 판정");
+
+        using var sentSystem = JsonDocument.Parse(okHandler.LastBody!);
+        var systemPrompt = sentSystem.RootElement.GetProperty("messages")[0].GetProperty("content").GetString();
+        Check(systemPrompt?.Contains("step") == true, "AI 프롬프트에 옵션 범위와 step 전달");
+        Check(systemPrompt?.Contains("ClockPosition(select: top|center|bottom)") == true,
+            "AI 프롬프트에 선택형 허용 값 전달");
+
+        var preset = PresetProjectGenerator.Create(new AiGenerateRequest { Prompt = "눈 내리는 겨울", Mood = "차가움" });
+        Check(preset.Options.Template == Templates.Snow && preset.Name.Contains("눈내림"), "키워드 기반 프리셋 생성");
+        Check(Math.Abs(preset.Options.SnowWind - 0.5) < 0.001, "프리셋 SnowWind step 보정");
+        Check(Math.Abs(preset.Options.Speed - 1.2) < 0.001, "프리셋 속도 step 보정");
+
+        var calm = PresetProjectGenerator.Create(new AiGenerateRequest { Prompt = "별빛", Mood = "차분함" });
+        Check(Math.Abs(calm.Options.Speed - 0.6) < 0.001, "차분함 프리셋 속도 step 보정 (0.55 → 0.6)");
+
+        var fontPreset = PresetProjectGenerator.Create(new AiGenerateRequest { Prompt = "시계", Mood = "자동" });
+        Check(fontPreset.Options.FontSize == 64, "프리셋 글자 크기 step 보정 (62 → 64)");
+
+        Check(AiProjectValidator.InferTemplate("특별한 파티클") == Templates.Particles,
+            "한 글자 키워드 오판 방지 (특별 → 별빛 아님)");
+        Check(AiProjectValidator.InferTemplate("눈동자처럼 반짝이는 추상") == Templates.Starfield,
+            "한 글자 키워드 오판 방지 (눈동자 → 눈내림 아님)");
+
+        Check(Templates.All.Length == 14 && Templates.All.Contains(Templates.AiArt) &&
+              Templates.All.Contains(Templates.ThreeDShape) &&
+              Templates.All.Contains(Templates.ThreeDGalaxy) &&
+              Templates.All.Contains(Templates.ThreeDParticles),
+            "AI 아트·3D 템플릿 3종 등록");
+        Check(AiProjectValidator.InferTemplate("AI 아트로 만들어 줘") == Templates.AiArt,
+            "AI 아트 키워드로 전용 템플릿 선택");
+        var aiArtPreset = PresetProjectGenerator.Create(new AiGenerateRequest
+        {
+            Prompt = "aiart", Mood = "신비로움", CustomText = "빛의 문구"
+        });
+        Check(aiArtPreset.Options.Template == Templates.AiArt && aiArtPreset.Name.Contains("AI 아트") &&
+              aiArtPreset.Options.Text == "빛의 문구" && aiArtPreset.Options.AiArtShowText,
+            "AI 아트 프리셋 생성과 문구 반영");
+        Check(OptionSchema.For(Templates.AiArt).Any(f => f.Key == "AiArtStyle" && f.Type == FieldType.Select),
+            "AI 아트 옵션 스키마");
+        var aiArtLocked = AiProjectValidator.Validate(new AiGeneratedProject
+        {
+            Template = Templates.AiArt,
+            Options = new Dictionary<string, JsonElement>
+            {
+                ["LockOnExit"] = JsonSerializer.SerializeToElement(true),
+                ["AiArtStyle"] = JsonSerializer.SerializeToElement("1")
+            }
+        }, new AiGenerateRequest { Prompt = "aiart" });
+        Check(!aiArtLocked.Options.LockOnExit && aiArtLocked.Options.AiArtStyle == 1,
+            "AI 아트 생성 시 잠금 설정 차단과 움직임 값 반영");
+
+        // 절차적 3D 템플릿: 키워드·AI 응답·프리셋·실제 픽셀 출력까지 확인한다.
+        Check(AiProjectValidator.InferTemplate("3d 도형이 회전하는 장면") == Templates.ThreeDShape,
+            "3D 도형 키워드로 템플릿 선택");
+        Check(AiProjectValidator.InferTemplate("나선은하가 떠 있는 3d 은하") == Templates.ThreeDGalaxy,
+            "3D 은하 키워드로 템플릿 선택");
+        Check(AiProjectValidator.InferTemplate("3d 파티클 구름") == Templates.ThreeDParticles,
+            "3D 파티클 키워드로 템플릿 선택");
+
+        var shapePreset = PresetProjectGenerator.Create(new AiGenerateRequest
+        {
+            Prompt = "입체 도형", Mood = "신비로움"
+        });
+        Check(shapePreset.Options.Template == Templates.ThreeDShape &&
+              shapePreset.Options.ThreeDModel == "torus" &&
+              shapePreset.Options.ThreeDModelCount == 3 && shapePreset.Options.ThreeDOrbit,
+            "3D 도형 프리셋 생성");
+        var galaxyPreset = PresetProjectGenerator.Create(new AiGenerateRequest
+        {
+            Prompt = "나선은하", Mood = "차분함"
+        });
+        Check(galaxyPreset.Options.Template == Templates.ThreeDGalaxy &&
+              galaxyPreset.Options.ThreeDArms == 4 && galaxyPreset.Options.Count == 420 &&
+              galaxyPreset.Options.Palette.Split(',').Length >= 2,
+            "3D 은하 프리셋 생성");
+        var particlePreset = PresetProjectGenerator.Create(new AiGenerateRequest
+        {
+            Prompt = "3d 파티클", Mood = "생동감"
+        });
+        Check(particlePreset.Options.Template == Templates.ThreeDParticles &&
+              particlePreset.Options.ThreeDParticleMode == "orbit" &&
+              particlePreset.Options.Count == 320 && particlePreset.Options.Size == 9,
+            "3D 파티클 프리셋 생성");
+
+        var threeDAi = AiProjectValidator.Validate(new AiGeneratedProject
+        {
+            Template = Templates.ThreeDShape,
+            Options = new Dictionary<string, JsonElement>
+            {
+                ["ThreeDModel"] = JsonSerializer.SerializeToElement("knot"),
+                ["ThreeDMode"] = JsonSerializer.SerializeToElement("wireframe"),
+                ["ThreeDModelCount"] = JsonSerializer.SerializeToElement(9),
+                ["ThreeDCameraDistance"] = JsonSerializer.SerializeToElement(4.8),
+                ["LockOnExit"] = JsonSerializer.SerializeToElement(true)
+            }
+        }, new AiGenerateRequest { Prompt = "3d 도형" });
+        Check(threeDAi.Options.ThreeDModel == "knot" && threeDAi.Options.ThreeDMode == "wireframe" &&
+              threeDAi.Options.ThreeDModelCount == 9 &&
+              Math.Abs(threeDAi.Options.ThreeDCameraDistance - 4.8) < 0.001 &&
+              !threeDAi.Options.LockOnExit,
+            "AI 3D 옵션 적용과 잠금 설정 차단");
+        var badThreeD = AiProjectValidator.Validate(new AiGeneratedProject
+        {
+            Template = Templates.ThreeDParticles,
+            Options = new Dictionary<string, JsonElement>
+            {
+                ["ThreeDParticleMode"] = JsonSerializer.SerializeToElement("C:\\models\\dragon.obj"),
+                ["ThreeDGlow"] = JsonSerializer.SerializeToElement(9)
+            }
+        }, new AiGenerateRequest { Prompt = "3d 파티클" });
+        Check(badThreeD.Options.ThreeDParticleMode == "orbit" &&
+              Math.Abs(badThreeD.Options.ThreeDGlow - 1) < 0.001,
+            "3D 파일 경로 형식은 거부하고 글로우는 범위로 보정");
+        var shapeOptions = ScreenSaverProject.CreateDefault(Templates.ThreeDShape).Options;
+        shapeOptions.ThreeDMode = "wireframe";
+        var wireOptions = ScreenSaverProject.CreateDefault(Templates.ThreeDShape).Options;
+        wireOptions.ThreeDMode = "points";
+        Check(CountRenderedColors(shapeOptions, 12) > 3 && CountRenderedColors(wireOptions, 12) > 3,
+            "3D 도형 채우기·와이어프레임·점 렌더 출력");
+
+        // 고도화된 한국어 추론: 띄어쓰기·명시적 템플릿·비슷한 단어 오탐을 함께 확인한다.
+        Check(AiProjectValidator.InferTemplate("눈 내리는 밤") == Templates.Snow,
+            "띄어쓰기 눈 내림 표현 추론");
+        Check(AiProjectValidator.InferTemplate("크리스마스 트리") == Templates.Snow,
+            "크리스마스 키워드로 눈내림 추론");
+        Check(AiProjectValidator.InferTemplate("AI 아트로 눈 내리는 장면") == Templates.AiArt,
+            "명시적 AI 아트 요청이 다른 키워드보다 우선");
+        Check(AiProjectValidator.InferTemplate("매트릭스 문자") == Templates.Matrix,
+            "매트릭스 문자는 시계/문구가 아님");
+        Check(AiProjectValidator.InferTemplate("빗방울 장면") != Templates.Bubbles,
+            "빗방울을 비눗방울로 오판하지 않음");
+        var koreanTemplate = await new RotatingAiGenerator(new HttpClient(new FakeAiHandler(
+                Chat("{\"template\":\"눈내림\",\"options\":{\"Count\":100}}"))))
+            .GenerateAsync(new AiGenerateRequest { Prompt = "겨울" }, CancellationToken.None);
+        Check(!koreanTemplate.UsedFallback && koreanTemplate.Project.Options.Template == Templates.Snow,
+            "AI가 한글 템플릿 이름을 반환해도 적용");
+
+        var paletteFix = await new RotatingAiGenerator(new HttpClient(new FakeAiHandler(
+                Chat("{\"template\":\"오로라\",\"options\":{\"Palette\":\"deep blue, #FF0000, bad\"}}"))))
+            .GenerateAsync(new AiGenerateRequest { Prompt = "오로라" }, CancellationToken.None);
+        Check(paletteFix.Project.Options.Palette == "#FF0000" &&
+              paletteFix.Changes?.Any(c => c.Key == "Palette" && c.Status == OptionChangeStatus.Adjusted) == true,
+            "잘못된 팔레트 색상 제거와 보정 기록");
+        var changePreview = AiProjectValidator.DescribeChanges(paletteFix.Changes);
+        Check(changePreview.Contains("[범위 보정]") && changePreview.Contains("→") && changePreview.Contains("—"),
+            "보정 내역을 상태·원래 값·적용 값·이유로 미리보기");
+        var multiline = await new RotatingAiGenerator(new HttpClient(new FakeAiHandler(
+                Chat("{\"template\":\"clocktext\",\"options\":{\"Text\":\"첫 줄\\n두 번째 줄\"}}"))))
+            .GenerateAsync(new AiGenerateRequest { Prompt = "시계" }, CancellationToken.None);
+        Check(multiline.Project.Options.Text == "첫 줄|두 번째 줄", "AI 문구 줄바꿈을 |로 정규화");
+
+        var rough = ScreenSaverProject.CreateDefault(Templates.Snow).Options;
+        rough.Count = 100000000;
+        rough.Speed = 0.55;
+        AiProjectValidator.NormalizeOptions(rough, Templates.Snow);
+        Check(rough.Count == 800 && Math.Abs(rough.Speed - 0.6) < 0.001,
+            "외부 프로젝트 옵션 상한·step 정규화");
+
+        Check(AiProvider.KeylessDefaults.Count == 11 &&
+              AiProvider.KeylessDefaults.All(p => p.Endpoint.StartsWith("https://", StringComparison.Ordinal)) &&
+              AiProvider.KeylessDefaults.Select(p => p.Endpoint).Distinct(StringComparer.Ordinal).Count() >= 2 &&
+              new[] { "kilo-baidu", "kilo-beam", "kilo-lfm", "kilo-super", "kilo-openrouter",
+                      "kilo-particle", "kilo-flint", "kilo-glyph" }.All(id =>
+                  AiProvider.KeylessDefaults.Any(p => p.Id == id)) &&
+              new[] { "kilo-dots", "kilo-north" }.All(id =>
+                  !AiProvider.KeylessDefaults.Any(p => p.Id == id)),
+            "키 없는 무료 모델 11개·현재 무료 모델 갱신·404 모델 제거");
+        Check(AiProvider.KeylessDefaults.Where(p => p.Id.StartsWith("kilo-", StringComparison.Ordinal))
+                  .All(p => p.FallbackEndpoint?.StartsWith("https://", StringComparison.Ordinal) == true) &&
+              AiProvider.KeylessDefaults.Single(p => p.Id == "kilo-auto").AcceptAnyServerModel &&
+              AiProvider.KeylessDefaults.Single(p => p.Id == "pollinations").ServerModelAliases?.Contains("gpt-oss-20b") == true,
+            "Kilo 대체 게이트웨이·라우팅 모델·별칭 등록");
+
+        // 모델별 자동작업 프로파일: 역할·온도·토큰·프롬프트 성향이 실제 요청에 반영된다.
+        Check(AiProvider.KeylessDefaults.All(p =>
+                  !string.IsNullOrWhiteSpace(p.EffectiveProfile.Role) &&
+                  !string.IsNullOrWhiteSpace(p.EffectiveProfile.Automation) &&
+                  p.EffectiveProfile.Temperature is > 0 and <= 1 &&
+                  p.EffectiveProfile.MaxTokens >= 512) &&
+              AiProvider.KeylessDefaults.Select(p => p.EffectiveProfile.Style).Distinct().Count() >= 3 &&
+              AiStatusTracker.Snapshot(AiProvider.KeylessDefaults).All(s => !string.IsNullOrWhiteSpace(s.Role)),
+            "무료 모델별 역할·자동화 프로파일 등록과 상태 표시");
+
+        var profileProvider = AiProvider.KeylessDefaults[0];
+        var profileHandler = new FakeAiHandler(chatBody);
+        await new RotatingAiGenerator(new HttpClient(profileHandler), [profileProvider])
+            .GenerateAsync(new AiGenerateRequest { Prompt = "겨울 밤" }, CancellationToken.None);
+        using var profileSent = JsonDocument.Parse(profileHandler.LastBody!);
+        Check(Math.Abs(profileSent.RootElement.GetProperty("temperature").GetDouble() -
+                       profileProvider.EffectiveProfile.Temperature) < 0.001 &&
+              profileSent.RootElement.GetProperty("max_tokens").GetInt32() ==
+              profileProvider.EffectiveProfile.MaxTokens,
+            "모델 프로파일의 온도·토큰 상한을 생성 요청에 적용");
+
+        // 연결성: 최근 한도 도달 모델은 생성에서 잠시 제외되고, 확인 성공 시 즉시 풀린다.
+        AiStatusTracker.Record("kilo-cooldown-test", AiModelState.RateLimited, "한도 도달",
+            kind: AiFailureKind.RateLimit, httpStatus: 429);
+        Check(AiStatusTracker.ShouldSkipForGeneration("kilo-cooldown-test"),
+            "한도 도달 모델은 짧게 생성 요청에서 회피");
+        AiStatusTracker.Record("kilo-cooldown-test", AiModelState.Available, "연결 확인됨",
+            markGenerated: false);
+        Check(!AiStatusTracker.ShouldSkipForGeneration("kilo-cooldown-test"),
+            "연결 확인 성공 시 생성 회피 해제");
+
+        // 자동 점검: 무료 모델 목록 수집·등록·서비스 종료 제거와 재시작 후 유지.
+        // 이 구간은 사용자 지정 엔드포인트 재정의 없이 기본 카탈로그 경로를 검증한다.
+        var directoryEndpointBefore = Environment.GetEnvironmentVariable("WSSC_AI_ENDPOINT");
+        var directoryModelBefore = Environment.GetEnvironmentVariable("WSSC_AI_MODEL");
+        Environment.SetEnvironmentVariable("WSSC_AI_ENDPOINT", null);
+        Environment.SetEnvironmentVariable("WSSC_AI_MODEL", null);
+        try
+        {
+        string NewAiDirectoryPath() => Path.Combine(Path.GetTempPath(),
+            "wssc-ai-directory-" + Guid.NewGuid().ToString("N") + ".json");
+        var directoryPath = NewAiDirectoryPath();
+        var directoryStore = new AiDirectoryStore(directoryPath);
+        var directorySeeds = new[]
+        {
+            new AiProvider("dir-seed", "https://directory.example/api/gateway/chat/completions",
+                "seed/free", "자동 점검 시드")
+        };
+        var directoryCatalog = new AiProviderCatalog(directorySeeds, directoryStore);
+        Check(directoryCatalog.Active.Count == 1 && directoryCatalog.DiscoveredCount == 0,
+            "자동 모델 카탈로그는 시드 모델로 시작");
+        var modelListBody = JsonSerializer.Serialize(new
+        {
+            data = new[]
+            {
+                new { id = "newco/quick:free" },
+                new { id = "newco/paid" },
+                new { id = "newco/another-free" }
+            }
+        });
+        const string qualityContent = "{\"template\":\"starfield\",\"options\":{\"Count\":20}}";
+        var directoryHandler = new FakeDirectoryHandler(modelListBody, Chat(qualityContent));
+        var directoryGenerator = new RotatingAiGenerator(new HttpClient(directoryHandler), directoryCatalog.Active);
+        var monitorClock = DateTimeOffset.Parse("2026-11-27T12:00:00+00:00",
+            System.Globalization.CultureInfo.InvariantCulture);
+        var directoryMonitor = new AiDirectoryMonitor(directoryGenerator, directoryCatalog, directoryStore,
+            TimeSpan.FromMinutes(5), () => monitorClock);
+        await directoryMonitor.RunCycleAsync(CancellationToken.None);
+        var discovered = directoryCatalog.Active
+            .Where(p => p.Id.StartsWith("discovered-", StringComparison.Ordinal)).ToArray();
+        Check(discovered.Length == 2 && directoryHandler.GetUrls.Count > 0 &&
+              directoryHandler.PostUrls.Count >= 3,
+            "모델 목록에서 사용 가능한 무료 모델만 자동 등록");
+        Check(directoryCatalog.LastCheck == monitorClock.ToUniversalTime() &&
+              new AiProviderCatalog(directorySeeds, directoryStore).DiscoveredCount == 2,
+            "자동 등록 모델과 마지막 점검 시각을 재시작 후에도 유지");
+        var discoveredHealth = directoryCatalog.GetHealth(discovered[0].Id);
+        Check(discoveredHealth.Successes >= 2 && discoveredHealth.QualityPasses >= 1 &&
+              discoveredHealth.Score > 0 && discoveredHealth.AverageLatencyMs is >= 0 &&
+              new AiProviderCatalog(directorySeeds, directoryStore).GetHealth(discovered[0].Id).Score ==
+              discoveredHealth.Score,
+            "빈 연결 확인과 실제 JSON 생성 품질을 건강도로 기록하고 재시작 후 유지");
+        Check(AiDirectoryMonitor.IsFreeModelId("x/y:free") && !AiDirectoryMonitor.IsFreeModelId("x/y-pro") &&
+              AiDirectoryMonitor.ModelListUrls("https://api.kilo.ai/api/gateway/chat/completions")
+                  .Any(url => url.EndsWith("/api/gateway/models", StringComparison.Ordinal)),
+            "무료 모델 필터와 모델 목록 주소 유도");
+        Check(AiDirectoryMonitor.FailureScale(0, 4) == 100 && AiDirectoryMonitor.FailureScale(2, 4) == 50 &&
+              AiDirectoryMonitor.FailureScale(3, 4) == 25 &&
+              AiCycleBudget.ForScale(25) is { Endpoints: 1, Candidates: 4, Verified: 2, Pages: 1 },
+            "연속 실패 비율에 따라 요청 예산을 100/50/25%로 축소");
+
+        // 진단 내보내기: 설정·건강도는 남기고 프롬프트·키·엔드포인트 주소는 제외한다.
+        var diagPath = NewAiDirectoryPath();
+        var diagStore = new AiDirectoryStore(diagPath);
+        var diagProvider = new AiProvider("diag-provider",
+            "https://secret-endpoint.invalid/key/SECRET_KEY", "diag/free", "진단 시드");
+        var diagCatalog = new AiProviderCatalog([diagProvider], diagStore);
+        var diagMonitor = new AiDirectoryMonitor(
+            new RotatingAiGenerator(new HttpClient(new FakeDirectoryHandler("{}", Chat(qualityContent))),
+                diagCatalog.Active),
+            diagCatalog, diagStore, TimeSpan.FromMinutes(5), () => monitorClock);
+        AiStatusTracker.RecordFailure(new AiFailureEvent(monitorClock, diagProvider.Id, "진단",
+            AiFailureKind.Unknown, 500, null, 12, "SECRET_PROMPT_TEXT"));
+        var diagEndpointBefore = Environment.GetEnvironmentVariable("WSSC_AI_ENDPOINT");
+        var diagModelBefore = Environment.GetEnvironmentVariable("WSSC_AI_MODEL");
+        Environment.SetEnvironmentVariable("WSSC_AI_ENDPOINT", diagProvider.Endpoint);
+        Environment.SetEnvironmentVariable("WSSC_AI_MODEL", diagProvider.Model);
+        string diagnostics;
+        try
+        {
+            diagnostics = AiDiagnostics.Build(diagMonitor);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("WSSC_AI_ENDPOINT", diagEndpointBefore);
+            Environment.SetEnvironmentVariable("WSSC_AI_MODEL", diagModelBefore);
+        }
+        Check(diagnostics.Contains("무료 AI 진단 정보") && diagnostics.Contains("모델별 건강도") &&
+              diagnostics.Contains("요청 예산") && diagnostics.Contains("사용자 지정 엔드포인트: 지정됨") &&
+              !diagnostics.Contains("secret-endpoint.invalid") && !diagnostics.Contains("SECRET_KEY") &&
+              !diagnostics.Contains("SECRET_PROMPT_TEXT"),
+            "진단 내보내기는 상태만 남기고 프롬프트·키·사용자 지정 주소를 제외");
+
+        var retiredId = "dir-retired-" + Guid.NewGuid().ToString("N")[..8];
+        var retiredPath = NewAiDirectoryPath();
+        var retiredProvider = new AiProvider(retiredId, "https://retired.example/api/gateway/chat/completions",
+            "gone/free", "서비스 종료 모델");
+        var retiredStore = new AiDirectoryStore(retiredPath);
+        var retiredCatalog = new AiProviderCatalog([retiredProvider], retiredStore);
+        var retiredHandler = new FakeDirectoryHandler("{\"data\":[]}", "{}", HttpStatusCode.NotFound);
+        await new AiDirectoryMonitor(
+                new RotatingAiGenerator(new HttpClient(retiredHandler), retiredCatalog.Active),
+                retiredCatalog, retiredStore, TimeSpan.FromMinutes(5), () => monitorClock)
+            .RunCycleAsync(CancellationToken.None);
+        Check(retiredCatalog.IsRetiredId(retiredId) && retiredCatalog.Active.Count == 0 &&
+              new AiProviderCatalog([retiredProvider], retiredStore).IsRetiredId(retiredId),
+            "404/410 모델은 사용 목록에서 제거하고 재시작 후에도 유지");
+
+        var transientId = "dir-transient-" + Guid.NewGuid().ToString("N")[..8];
+        var transientPath = NewAiDirectoryPath();
+        var transientProvider = new AiProvider(transientId, "https://transient.example/api/gateway/chat/completions",
+            "temporary/free", "일시 오류 모델");
+        var transientStore = new AiDirectoryStore(transientPath);
+        var transientCatalog = new AiProviderCatalog([transientProvider], transientStore);
+        var directoryTransientHandler = new FakeDirectoryHandler("{\"data\":[]}", "{}", HttpStatusCode.InternalServerError);
+        var transientMonitor = new AiDirectoryMonitor(
+            new RotatingAiGenerator(new HttpClient(directoryTransientHandler), transientCatalog.Active),
+            transientCatalog, transientStore, TimeSpan.FromMinutes(5), () => monitorClock);
+        await transientMonitor.RunCycleAsync(CancellationToken.None);
+        Check(!transientCatalog.IsRetiredId(transientId) && transientCatalog.Active.Count == 1 &&
+              transientCatalog.GetHealth(transientId).Score < AiModelHealth.Empty.Score &&
+              new AiProviderCatalog([transientProvider], transientStore).GetHealth(transientId).Failures >= 1,
+            "일시적인 5xx 오류는 모델을 제거하지 않고 건강도만 낮춤");
+        await transientMonitor.RunCycleAsync(CancellationToken.None);
+        Check(transientMonitor.Budget.ScalePercent == 25 && transientMonitor.Budget.Candidates == 4 &&
+              transientMonitor.EffectiveInterval == TimeSpan.FromMinutes(10),
+            "연속 실패 모델은 다음 주기 요청 예산과 점검 간격을 자동으로 완화");
+
+        // 발견 범위 확대: 여러 페이지와 별칭 모델을 추적하고 중복은 한 번만 등록한다.
+        var pagePath = NewAiDirectoryPath();
+        var pageStore = new AiDirectoryStore(pagePath);
+        var pageSeed = new AiProvider("page-seed", "https://paged.example/api/gateway/chat/completions",
+            "seed/free", "페이지 시드");
+        var pageCatalog = new AiProviderCatalog([pageSeed], pageStore);
+        var pageHandler = new FakeDirectoryHandler("{}", Chat(qualityContent))
+        {
+            ModelListForUrl = url => url.Contains("cursor=next-page", StringComparison.Ordinal)
+                ? "{\"data\":[{\"id\":\"other/long-name:free\"}],\"has_more\":false}"
+                : "{\"data\":[{\"id\":\"first/long_name:free\"}],\"has_more\":true," +
+                  "\"next\":\"https://paged.example/api/gateway/models?cursor=next-page\"}"
+        };
+        await new AiDirectoryMonitor(
+                new RotatingAiGenerator(new HttpClient(pageHandler), pageCatalog.Active),
+                pageCatalog, pageStore, TimeSpan.FromMinutes(5), () => monitorClock)
+            .RunCycleAsync(CancellationToken.None);
+        var pageDiscovered = pageCatalog.Active
+            .Where(p => p.Id.StartsWith("discovered-", StringComparison.Ordinal)).ToArray();
+        Check(pageDiscovered.Length == 1 && pageDiscovered[0].Model == "first/long_name:free" &&
+              pageHandler.GetUrls.Any(url => url.Contains("cursor=next-page", StringComparison.Ordinal)),
+            "페이지 모델 목록을 따라가고 별칭 중복을 제거해 한 번만 등록");
+
+        // 품질 검증: 연결만 되고 프로젝트 JSON을 만들지 못하면 등록하지 않는다.
+        var badPath = NewAiDirectoryPath();
+        var badStore = new AiDirectoryStore(badPath);
+        var badSeed = new AiProvider("bad-seed", "https://badquality.example/api/gateway/chat/completions",
+            "seed/free", "품질 미달 시드");
+        var badCatalog = new AiProviderCatalog([badSeed], badStore);
+        var badHandler = new FakeDirectoryHandler("{\"data\":[{\"id\":\"bad/weak:free\"}]}", Chat("OK"));
+        await new AiDirectoryMonitor(
+                new RotatingAiGenerator(new HttpClient(badHandler), badCatalog.Active),
+                badCatalog, badStore, TimeSpan.FromMinutes(5), () => monitorClock)
+            .RunCycleAsync(CancellationToken.None);
+        var rejected = badCatalog.Events.FirstOrDefault(e =>
+            e.Kind == AiDirectoryEventKind.Rejected && e.ProviderId.StartsWith("discovered-", StringComparison.Ordinal));
+        Check(badCatalog.DiscoveredCount == 0 && rejected is not null &&
+              badCatalog.GetHealth(rejected.ProviderId).QualityFailures >= 1 &&
+              badCatalog.GetHealth(rejected.ProviderId).Score < AiModelHealth.Empty.Score,
+            "연결은 되지만 JSON 생성이 실패한 모델은 자동 등록하지 않음");
+
+        // 재활성화: 서비스 종료 모델도 일정 시간 뒤 다시 확인해 살아나면 복원한다.
+        var revivePath = NewAiDirectoryPath();
+        var reviveStore = new AiDirectoryStore(revivePath);
+        var reviveProvider = new AiProvider("revive-seed", "https://revive.example/api/gateway/chat/completions",
+            "revive/free", "복원 시드");
+        var reviveCatalog = new AiProviderCatalog([reviveProvider], reviveStore);
+        var reviveHandler = new FakeDirectoryHandler("{\"data\":[]}", "{}", HttpStatusCode.NotFound);
+        var reviveClock = monitorClock;
+        Func<DateTimeOffset> reviveNow = () => reviveClock;
+        await new AiDirectoryMonitor(
+                new RotatingAiGenerator(new HttpClient(reviveHandler), reviveCatalog.Active),
+                reviveCatalog, reviveStore, TimeSpan.FromMinutes(5), reviveNow)
+            .RunCycleAsync(CancellationToken.None);
+        var retiredFirst = reviveCatalog.IsRetiredId(reviveProvider.Id) && reviveCatalog.Active.Count == 0;
+        reviveClock = monitorClock.AddMinutes(31);
+        reviveHandler.ChatBody = Chat(qualityContent);
+        reviveHandler.ChatStatus = HttpStatusCode.OK;
+        await new AiDirectoryMonitor(
+                new RotatingAiGenerator(new HttpClient(reviveHandler), reviveCatalog.Active),
+                reviveCatalog, reviveStore, TimeSpan.FromMinutes(5), reviveNow)
+            .RunCycleAsync(CancellationToken.None);
+        Check(retiredFirst && !reviveCatalog.IsRetiredId(reviveProvider.Id) &&
+              reviveCatalog.Active.Count == 1 &&
+              reviveCatalog.Events.Any(e => e.Kind == AiDirectoryEventKind.Revived),
+            "404로 제외된 모델도 일정 시간 뒤 연결·품질 확인으로 복원");
+
+        // 차단 목록과 설정은 재시작 후에도 유지되고 자동 수집이 다시 추가하지 않는다.
+        var blockedId = discovered[0].Id;
+        directoryCatalog.Block(blockedId, discovered[0].DisplayName);
+        await directoryMonitor.RunCycleAsync(CancellationToken.None);
+        var blockedPersisted = new AiProviderCatalog(directorySeeds, directoryStore);
+        Check(!directoryCatalog.Active.Any(p => p.Id == blockedId) &&
+              !blockedPersisted.Active.Any(p => p.Id == blockedId) &&
+              directoryCatalog.Events.Any(e => e.Kind == AiDirectoryEventKind.Blocked),
+            "사용자 차단 모델은 다음 점검과 재시작 후에도 자동 등록되지 않음");
+        directoryCatalog.Unblock(blockedId, discovered[0].DisplayName);
+        Check(directoryCatalog.Active.Any(p => p.Id == blockedId) &&
+              directoryCatalog.Events.Any(e => e.Kind == AiDirectoryEventKind.Unblocked),
+            "차단 해제 시 등록 모델이 다시 사용 목록에 복귀");
+        directoryCatalog.UpdateSettings(TimeSpan.FromMinutes(7), false, 4);
+        var settingsPersisted = new AiProviderCatalog(directorySeeds, directoryStore);
+        Check(settingsPersisted.Interval == TimeSpan.FromMinutes(7) && !settingsPersisted.AutoRegister &&
+              settingsPersisted.MaxAutoProviders == 4 &&
+              settingsPersisted.Events.Any(e => e.Kind == AiDirectoryEventKind.Settings),
+            "점검 주기·자동 등록·상한 설정과 변경 이력을 재시작 후 유지");
+        // 즐겨찾기는 상태 창 고정용으로 재시작 후에도 유지되고 해제도 영속된다.
+        var favoriteId = directorySeeds[0].Id;
+        directoryCatalog.ToggleFavorite(favoriteId, directorySeeds[0].DisplayName, true);
+        Check(directoryCatalog.IsFavoriteId(favoriteId) &&
+              new AiProviderCatalog(directorySeeds, directoryStore).IsFavoriteId(favoriteId),
+            "즐겨찾기 모델은 재시작 후에도 목록 맨 위에 고정");
+        directoryCatalog.ToggleFavorite(favoriteId, directorySeeds[0].DisplayName, false);
+        Check(!directoryCatalog.IsFavoriteId(favoriteId) &&
+              !new AiProviderCatalog(directorySeeds, directoryStore).IsFavoriteId(favoriteId),
+            "즐겨찾기 해제도 재시작 후 유지");
+        // 생성 창에는 차단·종료로 빠진 모델의 사유를 바로 보여준다.
+        var reasonPath = NewAiDirectoryPath();
+        var reasonCatalog = new AiProviderCatalog(AiProvider.KeylessDefaults, new AiDirectoryStore(reasonPath));
+        var previousCatalog = AiProviderCatalog.Current;
+        AiProviderCatalog.Current = reasonCatalog;
+        try
+        {
+            var blockedDefault = AiProvider.KeylessDefaults[0];
+            reasonCatalog.Block(blockedDefault.Id, blockedDefault.DisplayName);
+            var reasons = AiStatusTracker.DescribeUnavailable(reasonCatalog.Active);
+            Check(reasons.Contains(blockedDefault.DisplayName, StringComparison.Ordinal) &&
+                  reasons.Contains("차단", StringComparison.Ordinal),
+                "생성 창에서 차단·비활성 사유 노출");
+        }
+        finally
+        {
+            AiProviderCatalog.Current = previousCatalog;
+            if (File.Exists(reasonPath)) File.Delete(reasonPath);
+        }
+        directoryCatalog.UpdateSettings(AiProviderCatalog.DefaultInterval, true,
+            AiProviderCatalog.MaxDiscoveredProviders);
+
+        foreach (var path in new[] { directoryPath, diagPath, retiredPath, transientPath, pagePath, badPath, revivePath })
+            if (File.Exists(path)) File.Delete(path);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("WSSC_AI_ENDPOINT", directoryEndpointBefore);
+            Environment.SetEnvironmentVariable("WSSC_AI_MODEL", directoryModelBefore);
+        }
+
+        var arrayContent = JsonSerializer.Serialize(new
+        {
+            choices = new[]
+            {
+                new
+                {
+                    message = new
+                    {
+                        role = "assistant",
+                        content = new object[] { new { type = "text", text = generatedJson } }
+                    },
+                    finish_reason = "stop"
+                }
+            }
+        });
+        var arrayResult = await new RotatingAiGenerator(new HttpClient(new FakeAiHandler(arrayContent)))
+            .GenerateAsync(new AiGenerateRequest { Prompt = "겨울 밤" }, CancellationToken.None);
+        Check(!arrayResult.UsedFallback && arrayResult.Project.Options.Template == Templates.Snow,
+            "텍스트 파트 배열로 오는 content도 정상 해석");
+
+        var outputBody = JsonSerializer.Serialize(new { output_text = generatedJson });
+        var outputResult = await new RotatingAiGenerator(new HttpClient(new FakeAiHandler(outputBody)))
+            .GenerateAsync(new AiGenerateRequest { Prompt = "겨울 밤" }, CancellationToken.None);
+        Check(!outputResult.UsedFallback && outputResult.Project.Options.Template == Templates.Snow,
+            "output_text 응답 계열도 정상 해석");
+
+        var emptyBody = JsonSerializer.Serialize(new
+        {
+            choices = new[] { new { message = new { role = "assistant", content = string.Empty } } }
+        });
+        var retryHandler = new FakeAiHandler(
+            (emptyBody, HttpStatusCode.OK), (Chat("OK"), HttpStatusCode.OK));
+        var retryProvider = AiProvider.KeylessDefaults.Take(1).ToArray();
+        await new RotatingAiGenerator(new HttpClient(retryHandler), retryProvider)
+            .CheckAsync(retryProvider[0], CancellationToken.None);
+        using var retrySent = JsonDocument.Parse(retryHandler.LastBody!);
+        Check(retryHandler.CallCount == 2 &&
+              !retrySent.RootElement.TryGetProperty("max_tokens", out _) &&
+              AiStatusTracker.Snapshot(retryProvider).Single(s => s.Id == retryProvider[0].Id).State == AiModelState.Available,
+            "최소 토큰 응답이 비면 상한 없이 한 번 재시도해 연결 확인");
+
+        var transientHandler = new FakeAiHandler(
+            ("{}", HttpStatusCode.InternalServerError), (chatBody, HttpStatusCode.OK));
+        var transient = await new RotatingAiGenerator(new HttpClient(transientHandler), retryProvider)
+            .GenerateAsync(new AiGenerateRequest { Prompt = "겨울 밤" }, CancellationToken.None);
+        Check(!transient.UsedFallback && transientHandler.CallCount == 2 &&
+              transient.Message.Contains("1회 재시도"),
+            "일시적인 5xx 오류는 같은 모델에 한 번 재시도 후 사용");
+        // 위 프로파일 검증은 실제 생성을 수행했으므로 아래 상태 계약을 위해 생성 표시만 초기화한다.
+        AiStatusTracker.ClearGenerated();
+
+        var rotatingHandler = new FakeAiHandler(
+            ("{}", HttpStatusCode.TooManyRequests),
+            (chatBody, HttpStatusCode.OK));
+        var rotatingProviders = new[]
+        {
+            new AiProvider("first", "http://localhost/first", "model-a", "첫 번째 모델"),
+            new AiProvider("second", "http://localhost/second", "model-b", "두 번째 모델")
+        };
+        var rotated = await new RotatingAiGenerator(new HttpClient(rotatingHandler), rotatingProviders)
+            .GenerateAsync(new AiGenerateRequest { Prompt = "겨울 밤", Mood = "자동" }, CancellationToken.None);
+        Check(!rotated.UsedFallback && rotated.Message.Contains("두 번째 모델"), "실패 시 다음 무료 모델로 자동 전환");
+        Check(rotatingHandler.CallCount == 2, "두 모델을 순서대로 시도");
+        var rotatedFailures = rotated.Failures ?? [];
+        Check(rotatedFailures.Count == 1 && rotatedFailures[0].Kind == AiFailureKind.RateLimit &&
+              rotated.Source == GenerationSource.Ai && rotated.Changes is { Count: > 0 },
+            "자동 전환 실패 이력과 옵션 변경 기록 보존");
+
+        var missingHandler = new FakeAiHandler(("{}", HttpStatusCode.NotFound), (chatBody, HttpStatusCode.OK));
+        var missing = await new RotatingAiGenerator(new HttpClient(missingHandler), rotatingProviders)
+            .GenerateAsync(new AiGenerateRequest { Prompt = "겨울 밤" }, CancellationToken.None);
+        var missingFailures = missing.Failures ?? [];
+        Check(!missing.UsedFallback && missing.Message.Contains("두 번째 모델") &&
+              missingFailures.Any(f => f.Kind == AiFailureKind.ModelUnavailable) &&
+              missingFailures[0].Detail.Contains("모델이 제공자 목록에서 제거"),
+            "404 모델은 제거로 분류하고 다음 모델로 전환");
+
+        var aliasBody = JsonSerializer.Serialize(new
+        {
+            model = "gpt-oss-20b",
+            choices = new[]
+            {
+                new { message = new { role = "assistant", content = generatedJson }, finish_reason = "stop" }
+            }
+        });
+        var aliasResult = await new RotatingAiGenerator(new HttpClient(new FakeAiHandler(aliasBody)),
+            new[] { AiProvider.KeylessDefaults[0] })
+            .GenerateAsync(new AiGenerateRequest { Prompt = "겨울 밤" }, CancellationToken.None);
+        var routedProvider = new AiProvider("routed", "http://localhost/routed", "router/free", "라우팅 모델")
+        {
+            AcceptAnyServerModel = true
+        };
+        var routedResult = await new RotatingAiGenerator(new HttpClient(new FakeAiHandler(aliasBody)),
+            new[] { routedProvider })
+            .GenerateAsync(new AiGenerateRequest { Prompt = "겨울 밤" }, CancellationToken.None);
+        Check(!aliasResult.Message.Contains("불일치") && !routedResult.Message.Contains("불일치"),
+            "공식 별칭·자동 라우팅 응답은 모델 불일치로 알리지 않음");
+
+        var filteredBody = JsonSerializer.Serialize(new
+        {
+            model = "other-model",
+            choices = new[]
+            {
+                new { message = new { role = "assistant", content = generatedJson }, finish_reason = "content_filter" }
+            }
+        });
+        var filtered = await new RotatingAiGenerator(new HttpClient(new FakeAiHandler(filteredBody)))
+            .GenerateAsync(new AiGenerateRequest { Prompt = "겨울 밤" }, CancellationToken.None);
+        Check(filtered.UsedFallback &&
+              filtered.Failures?.Any(f => f.Kind == AiFailureKind.ContentFiltered) == true &&
+              !filtered.Message.Contains("other-model", StringComparison.OrdinalIgnoreCase),
+            "안전 필터 응답은 프리셋으로 대체하고 서버 모델명은 노출하지 않음");
+
+        var allFailHandler = new FakeAiHandler(
+            ("{}", HttpStatusCode.TooManyRequests),
+            ("not json", HttpStatusCode.OK));
+        var allFailed = await new RotatingAiGenerator(new HttpClient(allFailHandler), rotatingProviders)
+            .GenerateAsync(new AiGenerateRequest { Prompt = "축하 불꽃", Mood = "생동감" }, CancellationToken.None);
+        Check(allFailed.UsedFallback && allFailed.Message.Contains("모두 실패"), "모든 모델 실패 시 프리셋 대체");
+        Check(!allFailed.Message.Contains("invalid"), "영문 예외 메시지가 결과에 노출되지 않음");
+
+        var hugeHandler = new FakeAiHandler(new string('x', 3 * 1024 * 1024));
+        var hugeResult = await new RotatingAiGenerator(new HttpClient(hugeHandler), rotatingProviders)
+            .GenerateAsync(new AiGenerateRequest { Prompt = "겨울 밤", Mood = "자동" }, CancellationToken.None);
+        Check(hugeResult.UsedFallback, "용량 초과 AI 응답은 프리셋으로 대체");
+
+        // 상태 메뉴는 기본 무료 모델 전체를 보여주고, 확인 결과를 모델별로 기억한다.
+        Environment.SetEnvironmentVariable("WSSC_AI_ENDPOINT", null);
+        Environment.SetEnvironmentVariable("WSSC_AI_MODEL", null);
+        var checking = AiProvider.KeylessDefaults.Take(2).ToArray();
+        var checker = new RotatingAiGenerator(new HttpClient(new FakeAiHandler(
+            (chatBody, HttpStatusCode.OK),
+            ("{}", HttpStatusCode.TooManyRequests))), checking);
+        await checker.CheckAsync(checking[0], CancellationToken.None);
+        await checker.CheckAsync(checking[1], CancellationToken.None);
+        var statuses = AiStatusTracker.Snapshot();
+        Check(statuses.Count == AiProvider.KeylessDefaults.Count && statuses.All(s => s.IsActive),
+            "무료 모델 전체가 상태 목록에 표시");
+        var connected = statuses.Single(s => s.Id == checking[0].Id);
+        var limitedModel = statuses.Single(s => s.Id == checking[1].Id);
+        Check(connected.State == AiModelState.Available &&
+              connected.LatencyMs is not null && connected.CheckedAt is not null,
+            "연결 성공 상태와 지연 시간 표시");
+        Check(limitedModel.State == AiModelState.RateLimited, "한도 도달 상태 표시");
+        Check(statuses.All(s => !s.IsLastGenerated), "연결 확인은 최근 생성 모델을 바꾸지 않음");
+        var errorBody = JsonSerializer.Serialize(new { error = new { code = "rate_limit_exceeded" } });
+        await new RotatingAiGenerator(new HttpClient(new FakeAiHandler(errorBody)), checking.Take(1).ToArray())
+            .CheckAsync(checking[0], CancellationToken.None);
+        Check(AiStatusTracker.Snapshot().Single(s => s.Id == checking[0].Id).State == AiModelState.RateLimited,
+            "HTTP 200 오류 봉투도 한도 도달로 분류");
+        Check(AiStatusTracker.SnapshotFailures().Count > 0 &&
+              AiStatusTracker.SnapshotFailures().All(f => !f.Detail.Contains("invalid", StringComparison.OrdinalIgnoreCase)),
+            "실패 이력에는 영문 예외 문구를 남기지 않음");
+
+        var generated = await new RotatingAiGenerator(new HttpClient(new FakeAiHandler(chatBody)), checking)
+            .GenerateAsync(new AiGenerateRequest { Prompt = "겨울 밤", Mood = "자동" }, CancellationToken.None);
+        Check(!generated.UsedFallback &&
+              AiStatusTracker.Snapshot().Single(s => s.Id == checking[0].Id).IsLastGenerated,
+            "실제 생성에 쓴 모델만 최근 생성 모델로 표시");
+
+        await new RotatingAiGenerator(new HttpClient(new FakeAiHandler(
+                ("not json", HttpStatusCode.OK), ("not json", HttpStatusCode.OK))), checking)
+            .GenerateAsync(new AiGenerateRequest { Prompt = "겨울 밤", Mood = "자동" }, CancellationToken.None);
+        Check(AiStatusTracker.Snapshot().All(s => !s.IsLastGenerated),
+            "프리셋 대체 시 최근 생성 모델 표시 해제");
+
+        // 취소되면 '확인 중'이 남지 않고, HTTP 성공 후 형식이 잘못되면 응답 형식 오류로 분류한다.
+        using (var cancelled = new CancellationTokenSource())
+        {
+            cancelled.Cancel();
+            try { await checker.CheckAsync(checking[0], cancelled.Token); }
+            catch (OperationCanceledException) { }
+        }
+        var cancelledStatus = AiStatusTracker.Snapshot().Single(s => s.Id == checking[0].Id);
+        Check(cancelledStatus.State == AiModelState.Unknown && cancelledStatus.Detail.Contains("취소"),
+            "요청 취소 시 확인 중 상태가 남지 않음");
+
+        await new RotatingAiGenerator(new HttpClient(new FakeAiHandler("not json")), checking.Take(1).ToArray())
+            .GenerateAsync(new AiGenerateRequest { Prompt = "겨울 밤", Mood = "자동" }, CancellationToken.None);
+        var invalid = AiStatusTracker.Snapshot().Single(s => s.Id == checking[0].Id);
+        Check(invalid.State == AiModelState.InvalidResponse && !invalid.Detail.Contains("invalid"),
+            "형식 오류는 응답 형식 오류로 표시되고 영문 예외는 숨김");
+
+        await new RotatingAiGenerator(new HttpClient(new FakeAiHandler(
+                ("{}", HttpStatusCode.InternalServerError))), checking.Take(1).ToArray())
+            .CheckAsync(checking[0], CancellationToken.None);
+        Check(AiStatusTracker.Snapshot().Single(s => s.Id == checking[0].Id).State == AiModelState.Failed,
+            "HTTP 500은 응답 형식 오류가 아닌 연결 실패로 분류");
+    }
+    finally
+    {
+        if (oldEndpoint is null) Environment.SetEnvironmentVariable("WSSC_AI_ENDPOINT", null);
+        else Environment.SetEnvironmentVariable("WSSC_AI_ENDPOINT", oldEndpoint);
+        if (oldModel is null) Environment.SetEnvironmentVariable("WSSC_AI_MODEL", null);
+        else Environment.SetEnvironmentVariable("WSSC_AI_MODEL", oldModel);
+    }
+
+    // 6. 설치 상태 조회 (레지스트리 변경 없음)
+    var status = ScreensaverInstaller.GetStatus();
+    Check(status.IdleSeconds > 0, "화면보호기 상태 조회");
+
+    // SPI_SETSCREENSAVETIMEOUT 상수가 0x000F인지 확인한다.
+    // 0x0012(SPI_GETGRIDGRANULARITY)로 잘못 지정하면 현재 세션의 대기 시간이 갱신되지 않는다.
+    var timeoutConst = typeof(ScreensaverInstaller).GetField("SpiSetScreenSaveTimeOut",
+        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+    Check(timeoutConst is not null && (uint)timeoutConst.GetRawConstantValue()! == 0x000F,
+        "SPI_SETSCREENSAVETIMEOUT 상수 값");
+
+    // 7. null/손상된 설정이 들어있는 프로젝트도 안전하게 보정된다.
+    static void WriteConfigZip(string path, string json)
+    {
+        using var fs = File.Create(path);
+        using var zip = new ZipArchive(fs, ZipArchiveMode.Create);
+        using var writer = new StreamWriter(zip.CreateEntry(ProjectStore.ConfigEntry).Open());
+        writer.Write(json);
+    }
+
+    var brokenPath = Path.Combine(work, "broken.ssproj");
+    WriteConfigZip(brokenPath, "{\"Name\":null,\"IdleSeconds\":0,\"Options\":null}");
+    var broken = ProjectStore.Load(brokenPath);
+    Check(broken.Options is { MediaFiles: { } } repaired && repaired.MediaFiles.Count == 0 &&
+          repaired.Template == Templates.Starfield && broken.IdleSeconds == 600 &&
+          broken.Name == "새 화면보호기", "null 프로젝트 설정 보정");
+    ProjectStore.Save(broken, brokenPath);
+    Check(ProjectStore.CreatePackage(broken).Length > 0, "보정된 프로젝트 저장·패키징");
+
+    var nullMediaPath = Path.Combine(work, "null-media.ssproj");
+    WriteConfigZip(nullMediaPath, "{\"Name\":\"미디어 없음\",\"Options\":{\"Template\":\"snow\",\"MediaFiles\":null}}");
+    var nullMediaProject = ProjectStore.Load(nullMediaPath);
+    Check(nullMediaProject.Options.MediaFiles.Count == 0, "null MediaFiles 보정");
+    ProjectStore.Save(nullMediaProject, nullMediaPath);
+
+    // 8. 예약 장치 이름은 건너뛰고, 기존 미디어를 덮어쓸 때 백업을 남기지 않는다.
+    static void WriteZip(string path, string json, params (string Name, byte[] Data)[] assets)
+    {
+        using var fs = File.Create(path);
+        using var zip = new ZipArchive(fs, ZipArchiveMode.Create);
+        using (var writer = new StreamWriter(zip.CreateEntry(ProjectStore.ConfigEntry).Open()))
+            writer.Write(json);
+        foreach (var asset in assets)
+        {
+            using var stream = zip.CreateEntry(ProjectStore.AssetsFolder + asset.Name).Open();
+            stream.Write(asset.Data);
+        }
+    }
+
+    var reservedPath = Path.Combine(work, "reserved.ssproj");
+    WriteZip(reservedPath, "{\"Name\":\"예약 이름\",\"Options\":{\"Template\":\"starfield\"}}",
+        ("NUL.txt.tmp", [1, 2, 3]), ("CON.foo.bar", [4, 5, 6]), ("COM¹.dat", [7, 8, 9]));
+    Check(ProjectStore.Load(reservedPath).Name == "예약 이름", "다중 확장자 예약 이름도 건너뛰고 로드");
+
+    var mediaName = $"existing-{Guid.NewGuid():N}.bin";
+    var existing = Path.Combine(ProjectStore.MediaDirectory, mediaName);
+    File.WriteAllBytes(existing, [9, 9, 9]);
+    var reusePath = Path.Combine(work, "reuse.ssproj");
+    WriteZip(reusePath, "{\"Name\":\"덮어쓰기\",\"Options\":{\"Template\":\"starfield\"}}",
+        (mediaName, [1, 2, 3]));
+    ProjectStore.Load(reusePath);
+    Check(File.ReadAllBytes(existing).SequenceEqual(new byte[] { 1, 2, 3 }) &&
+          !Directory.EnumerateFiles(ProjectStore.MediaDirectory, $"{mediaName}*.bak").Any(),
+        "기존 미디어 덮어쓰기 후 백업 정리");
+    File.Delete(existing);
+
+    // 8-1. 소유 판정: 같은 폴더의 .scr은 해제하고, 다른 화면보호기는 유지한다.
+    var desktop = Registry.CurrentUser.OpenSubKey("Control Panel\\Desktop", writable: true)!;
+    string[] desktopNames = ["SCRNSAVE.EXE", "ScreenSaveActive", "ScreenSaveTimeOut"];
+    var desktopSnapshot = desktopNames.ToDictionary(name => name, name => (
+        Exists: desktop.GetValueNames().Contains(name),
+        Value: desktop.GetValue(name),
+        Kind: KindOf(desktop, name)));
+    try
+    {
+        var ownedScr = Path.Combine(work, "owned.scr");
+        File.WriteAllBytes(ownedScr, [1, 2, 3]);
+        desktop.SetValue("SCRNSAVE.EXE", ownedScr, RegistryValueKind.String);
+        desktop.SetValue("ScreenSaveActive", "1", RegistryValueKind.String);
+        ScreensaverInstaller.RemoveIfOwned(work);
+        var afterOwned = ScreensaverInstaller.GetStatus();
+        Check(string.IsNullOrEmpty(afterOwned.ScreenSaverPath) && !afterOwned.Active, "제거 시 자기 .scr은 해제");
+
+        var otherScr = Path.Combine(Path.GetTempPath(), "wssc-other.scr");
+        File.WriteAllBytes(otherScr, [4, 5, 6]);
+        desktop.SetValue("SCRNSAVE.EXE", otherScr, RegistryValueKind.String);
+        desktop.SetValue("ScreenSaveActive", "1", RegistryValueKind.String);
+        var beforeForeign = ScreensaverInstaller.GetStatus();
+        ScreensaverInstaller.RemoveIfOwned(work);
+        Check(ScreensaverInstaller.GetStatus() == beforeForeign, "제거 시 다른 화면보호기 설정은 유지");
+
+        // \\?\ 확장 경로로 저장돼도 자기 .scr로 판단해야 한다.
+        desktop.SetValue("SCRNSAVE.EXE", @"\\?\" + ownedScr, RegistryValueKind.String);
+        ScreensaverInstaller.RemoveIfOwned(work);
+        Check(string.IsNullOrEmpty(ScreensaverInstaller.GetStatus().ScreenSaverPath), "확장 경로 표기도 자기 .scr로 인식");
+
+        File.Delete(otherScr);
+    }
+    finally
+    {
+        foreach (var name in desktopNames)
+        {
+            var saved = desktopSnapshot[name];
+            if (saved.Exists) desktop.SetValue(name, saved.Value ?? string.Empty, saved.Kind);
+            else desktop.DeleteValue(name, throwOnMissingValue: false);
+        }
+        SmokeNative.SystemParametersInfo(0x0011,
+            desktopSnapshot["ScreenSaveActive"].Value as string == "1" ? 1u : 0u, IntPtr.Zero, 3);
+        var timeout = desktopSnapshot["ScreenSaveTimeOut"].Value as string;
+        if (uint.TryParse(timeout, out var idle)) SmokeNative.SystemParametersInfo(0x000F, idle, IntPtr.Zero, 3);
+        desktop.Close();
+    }
+
+    // 9. 신뢰할 수 없는 숫자·중복 자산·빈 AI 응답
+    var extremePath = Path.Combine(work, "extreme.ssproj");
+    WriteZip(extremePath,
+        "{\"Name\":\"극단값\",\"Options\":{\"Template\":\"fireworks\",\"Speed\":1e999,\"LaunchInterval\":1e308,\"FontSize\":2147483647}}");
+    var extreme = ProjectStore.Load(extremePath);
+    Check(double.IsFinite(extreme.Options.Speed) && extreme.Options.Speed <= 1_000_000 &&
+          double.IsFinite(extreme.Options.LaunchInterval) && extreme.Options.FontSize <= 10_000_000,
+        "비정상 숫자 옵션을 로드 시 기본값으로 보정");
+
+    var dupName = $"dup-{Guid.NewGuid():N}.bin";
+    var dupPath = Path.Combine(work, "duplicate.ssproj");
+    WriteZip(dupPath, "{\"Name\":\"중복\",\"Options\":{\"Template\":\"starfield\"}}",
+        (dupName, [1, 1, 1]), (dupName.ToUpperInvariant(), [2, 2, 2]));
+    ProjectStore.Load(dupPath);
+    Check(File.ReadAllBytes(Path.Combine(ProjectStore.MediaDirectory, dupName)).SequenceEqual(new byte[] { 1, 1, 1 }),
+        "중복 자산 이름은 첫 항목만 적용");
+    File.Delete(Path.Combine(ProjectStore.MediaDirectory, dupName));
+
+    // 같은 파일을 서로 다른 경로 문자열로 참조해도 ZIP 엔트리는 한 번만 만들어진다.
+    var packageName = $"pkg-{Guid.NewGuid():N}.bin";
+    var packageFile = Path.Combine(ProjectStore.MediaDirectory, packageName);
+    File.WriteAllBytes(packageFile, [7, 8, 9]);
+    try
+    {
+        var packageProject = ScreenSaverProject.CreateDefault();
+        packageProject.Options.MediaFiles.Add(packageName);
+        packageProject.Options.MediaFiles.Add("subdir/" + packageName);
+        var packageBytes = ProjectStore.CreatePackage(packageProject);
+        using var packageZip = new ZipArchive(new MemoryStream(packageBytes), ZipArchiveMode.Read);
+        var matchingEntries = packageZip.Entries.Count(e =>
+            e.FullName.Equals(ProjectStore.AssetsFolder + packageName, StringComparison.OrdinalIgnoreCase));
+        Check(matchingEntries == 1, "같은 파일명의 미디어 참조는 ZIP 엔트리 중복 없이 저장");
+    }
+    finally { File.Delete(packageFile); }
+
+    var emptyProvider = AiProvider.KeylessDefaults.Take(1).ToArray();
+    var emptyResponse = await new RotatingAiGenerator(new HttpClient(new FakeAiHandler("{}")), emptyProvider)
+        .GenerateAsync(new AiGenerateRequest { Prompt = "겨울 밤", Mood = "자동" }, CancellationToken.None);
+    Check(emptyResponse.UsedFallback &&
+          AiStatusTracker.Snapshot().Single(s => s.Id == emptyProvider[0].Id).State == AiModelState.InvalidResponse &&
+          AiStatusTracker.Snapshot().All(s => !s.IsLastGenerated),
+        "빈 JSON 응답은 실패로 처리하고 최근 생성 모델을 남기지 않음");
+
+    // 10. 사용자 키 기반 미디어 생성: 5종 제공자·자동 전환·바이트/경로 안전성·DPAPI 보관
+    static byte[] MediaPng()
+    {
+        using var bitmap = new SKBitmap(8, 8);
+        using var stream = new MemoryStream();
+        bitmap.Encode(stream, SKEncodedImageFormat.Png, 100);
+        return stream.ToArray();
+    }
+
+    static byte[] MediaMp4()
+    {
+        var bytes = new byte[40];
+        "ftypisom"u8.CopyTo(bytes.AsSpan(4));
+        return bytes;
+    }
+
+    static ApiKeyEntry MediaEntry(MediaProviderKind provider, string key, string? id = null) => new()
+    {
+        Id = id ?? Guid.NewGuid().ToString("N"),
+        Provider = provider,
+        Key = key
+    };
+
+    static MediaGenerationService MediaService(FakeMediaHandler handler, IApiKeyStore store) =>
+        new(new HttpClient(handler), store, TimeSpan.Zero);
+
+    var mediaPng = MediaPng();
+    var mediaMp4 = MediaMp4();
+
+    // Pollinations: 이미지 바이트를 그대로 받고 내부 자산으로 저장
+    var pollinationsHandler = new FakeMediaHandler((_, _) => (mediaPng, "image/png", HttpStatusCode.OK));
+    var pollinationsStore = new MemoryKeyStore([MediaEntry(MediaProviderKind.Pollinations, "sk-poll-1111")]);
+    var pollinations = await MediaService(pollinationsHandler, pollinationsStore).GenerateAsync(
+        new MediaGenerateRequest(MediaKind.Image, "반짝이는 별빛", "auto", null, 1, 5), null, CancellationToken.None);
+    Check(pollinations.AnySuccess && pollinations.Assets.Count == 1, "Pollinations 이미지 생성");
+    if (pollinations.Assets.Count > 0)
+    {
+        var pollAsset = pollinations.Assets[0];
+        importedMedia.Add(pollAsset.AssetName);
+        var saved = ProjectStore.ResolveMedia(pollAsset.AssetName);
+        Check(pollAsset.Extension == ".png" && saved is not null &&
+              File.ReadAllBytes(saved!).SequenceEqual(mediaPng), "생성 이미지가 내부 경로의 자산으로 저장");
+        Check(pollAsset.Provider == "Pollinations" && pollAsset.Model == "black-forest-labs/flux.1-schnell",
+            "생성 결과에 제공자·모델 기록");
+    }
+    Check(pollinationsHandler.Calls.Count == 1 &&
+          pollinationsHandler.Calls[0].Url.Contains("/image/", StringComparison.Ordinal) &&
+          pollinationsHandler.Calls[0].Url.Contains("flux.1-schnell", StringComparison.Ordinal) &&
+          pollinationsHandler.Calls[0].Auth == "Bearer sk-poll-1111",
+        "Pollinations 이미지 요청에 모델과 Bearer 키 전달");
+
+    // Pollinations 영상: 작업 접수 → 폴링 → 결과 다운로드
+    var pollinationsVideoHandler = new FakeMediaHandler((_, call) => call switch
+    {
+        1 => (JsonSerializer.SerializeToUtf8Bytes(new { id = "job42" }), "application/json", HttpStatusCode.Accepted),
+        2 => (JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            status = "succeeded", result_url = "http://localhost:18769/result.mp4"
+        }), "application/json", HttpStatusCode.OK),
+        _ => (mediaMp4, "video/mp4", HttpStatusCode.OK)
+    });
+    var pollinationsVideo = await MediaService(pollinationsVideoHandler,
+        new MemoryKeyStore([MediaEntry(MediaProviderKind.Pollinations, "sk-poll-2222")])).GenerateAsync(
+        new MediaGenerateRequest(MediaKind.Video, "구름 위 비행", "auto", null, 3, 7), null, CancellationToken.None);
+    Check(pollinationsVideo.AnySuccess && pollinationsVideo.Assets[0].Extension == ".mp4" &&
+          pollinationsVideoHandler.Calls.Count == 3 &&
+          pollinationsVideoHandler.Calls[1].Url.Contains("/v1/jobs/job42", StringComparison.Ordinal),
+        "Pollinations 영상 작업 폴링과 MP4 자산 저장");
+    if (pollinationsVideo.Assets.Count > 0) importedMedia.Add(pollinationsVideo.Assets[0].AssetName);
+
+    // OpenAI: b64_json 응답 해석
+    var openAiHandler = new FakeMediaHandler((_, _) =>
+        (JsonSerializer.SerializeToUtf8Bytes(new { data = new[] { new { b64_json = Convert.ToBase64String(mediaPng) } } }),
+            "application/json", HttpStatusCode.OK));
+    var openAi = await MediaService(openAiHandler,
+        new MemoryKeyStore([MediaEntry(MediaProviderKind.OpenAI, "sk-openai-3333")])).GenerateAsync(
+        new MediaGenerateRequest(MediaKind.Image, "붉은 노을", "auto", null, 1, 5), null, CancellationToken.None);
+    Check(openAi.AnySuccess && openAi.Assets[0].Extension == ".png" &&
+          openAiHandler.Calls[0].Url.Contains("/v1/images/generations", StringComparison.Ordinal) &&
+          openAiHandler.Calls[0].Body!.Contains("gpt-image-2.5-sunburst", StringComparison.Ordinal),
+        "OpenAI 이미지 생성과 기본 모델 적용");
+    if (openAi.Assets.Count > 0) importedMedia.Add(openAi.Assets[0].AssetName);
+
+    // Gemini: Nano Banana 이미지 응답 해석
+    var geminiHandler = new FakeMediaHandler((_, _) =>
+        (JsonSerializer.SerializeToUtf8Bytes(new { output_image = new { data = Convert.ToBase64String(mediaPng) } }),
+            "application/json", HttpStatusCode.OK));
+    var gemini = await MediaService(geminiHandler,
+        new MemoryKeyStore([MediaEntry(MediaProviderKind.Gemini, "gemini-4444")])).GenerateAsync(
+        new MediaGenerateRequest(MediaKind.Image, "푸른 바다", "auto", null, 1, 5), null, CancellationToken.None);
+    Check(gemini.AnySuccess && geminiHandler.Calls[0].Url.Contains("/v1beta/interactions", StringComparison.Ordinal) &&
+          geminiHandler.Calls[0].Headers.TryGetValue("x-goog-api-key", out var geminiKey) &&
+          geminiKey == "gemini-4444", "Google Gemini 이미지 생성과 API 키 헤더");
+    if (gemini.Assets.Count > 0) importedMedia.Add(gemini.Assets[0].AssetName);
+
+    // Runway: 버전 헤더와 작업 폴링
+    var runwayHandler = new FakeMediaHandler((_, call) => call switch
+    {
+        1 => (JsonSerializer.SerializeToUtf8Bytes(new { id = "task7" }), "application/json", HttpStatusCode.OK),
+        2 => (JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            status = "SUCCEEDED", output = new[] { "http://localhost:18769/clip.mp4" }
+        }), "application/json", HttpStatusCode.OK),
+        _ => (mediaMp4, "video/mp4", HttpStatusCode.OK)
+    });
+    var runway = await MediaService(runwayHandler,
+        new MemoryKeyStore([MediaEntry(MediaProviderKind.Runway, "runway-5555")])).GenerateAsync(
+        new MediaGenerateRequest(MediaKind.Video, "도시 야경", "auto", null, 1, 7), null, CancellationToken.None);
+    Check(runway.AnySuccess && runway.Assets.Count == 1 && runway.Assets[0].Extension == ".mp4",
+        "Runway 영상 생성과 MP4 자산 저장");
+    Check(runwayHandler.Calls.Count == 3 && runwayHandler.Calls.All(c =>
+              c.Headers.TryGetValue("X-Runway-Version", out var version) && version == "2024-11-06"),
+        "Runway 버전 헤더와 작업 폴링");
+    if (runwayHandler.Calls.Count > 0 && runwayHandler.Calls[0].Body is not null)
+    {
+        using var runwayBody = JsonDocument.Parse(runwayHandler.Calls[0].Body!);
+        Check(runwayBody.RootElement.GetProperty("model").GetString() == "seedance2_5" &&
+              runwayBody.RootElement.GetProperty("duration").GetInt32() == 7,
+            "Runway 모델·영상 길이 요청");
+    }
+    else Check(false, "Runway 모델·영상 길이 요청");
+    if (runway.Assets.Count > 0) importedMedia.Add(runway.Assets[0].AssetName);
+
+    // 사용자 정의: POST JSON + 사용자 지정 헤더 + URL 응답 경로
+    var customEntry = MediaEntry(MediaProviderKind.Custom, "custom-6666");
+    customEntry.Endpoint = "http://localhost:18769/custom/{model}/{prompt}";
+    customEntry.UsePost = true;
+    customEntry.Auth = MediaAuthMode.Header;
+    customEntry.AuthHeader = "X-Test-Key";
+    customEntry.ResponseMode = MediaResponseMode.Url;
+    customEntry.ResponsePath = "url";
+    var customHandler = new FakeMediaHandler((_, call) => call == 1
+        ? (JsonSerializer.SerializeToUtf8Bytes(new { url = "http://localhost:18769/custom-result.png" }),
+            "application/json", HttpStatusCode.OK)
+        : (mediaPng, "image/png", HttpStatusCode.OK));
+    var customResult = await MediaService(customHandler, new MemoryKeyStore([customEntry])).GenerateAsync(
+        new MediaGenerateRequest(MediaKind.Image, "기하학 무늬", "auto", "custom-model", 1, 5), null, CancellationToken.None);
+    Check(customResult.AnySuccess && customHandler.Calls.Count == 2 &&
+          customHandler.Calls[0].Method == "POST" &&
+          customHandler.Calls[0].Url.Contains("/custom/custom-model/", StringComparison.Ordinal) &&
+          customHandler.Calls[0].Url.Contains(Uri.EscapeDataString("기하학 무늬"), StringComparison.Ordinal),
+        "사용자 정의 엔드포인트의 자리표시자 치환");
+    Check(customHandler.Calls.Count > 0 &&
+          customHandler.Calls[0].Headers.TryGetValue("X-Test-Key", out var customKey) && customKey == "custom-6666",
+        "사용자 정의 엔드포인트의 사용자 지정 인증 헤더");
+    if (customHandler.Calls.Count > 0 && customHandler.Calls[0].Body is not null)
+    {
+        using var customBodyDocument = JsonDocument.Parse(customHandler.Calls[0].Body!);
+        Check(customBodyDocument.RootElement.GetProperty("prompt").GetString() == "기하학 무늬" &&
+              customBodyDocument.RootElement.GetProperty("model").GetString() == "custom-model",
+            "사용자 정의 POST 본문과 URL 응답 경로");
+    }
+    else Check(false, "사용자 정의 POST 본문과 URL 응답 경로");
+    if (customResult.Assets.Count > 0) importedMedia.Add(customResult.Assets[0].AssetName);
+
+    // 실패 키 → 다음 키 자동 전환, 오류의 키는 마스킹, 다음 요청은 최근 성공 키 우선
+    var badKey = "sk-bad-77778888";
+    var goodKey = "sk-good-99990000";
+    var badEntry = MediaEntry(MediaProviderKind.Pollinations, badKey, "bad-key");
+    var goodEntry = MediaEntry(MediaProviderKind.Pollinations, goodKey, "good-key");
+    var rotateHandler = new FakeMediaHandler((request, _) =>
+        request.Headers.TryGetValues("Authorization", out var values) &&
+        values.First().Contains(badKey, StringComparison.Ordinal)
+            ? (JsonSerializer.SerializeToUtf8Bytes(new
+                { error = new { message = $"invalid api key {badKey}" } }), "application/json", HttpStatusCode.BadRequest)
+            : (mediaPng, "image/png", HttpStatusCode.OK));
+    var rotateStore = new MemoryKeyStore([badEntry, goodEntry]);
+    var rotatedMedia = await MediaService(rotateHandler, rotateStore).GenerateAsync(
+        new MediaGenerateRequest(MediaKind.Image, "별바다", "auto", null, 1, 5), null, CancellationToken.None);
+    Check(rotatedMedia.AnySuccess && rotatedMedia.Attempts.Count == 2 && !rotatedMedia.Attempts[0].Ok &&
+          rotatedMedia.Attempts[0].Message.Contains("***", StringComparison.Ordinal) &&
+          !rotatedMedia.Attempts[0].Message.Contains(badKey, StringComparison.Ordinal),
+        "실패 키 다음으로 자동 전환하고 오류의 키를 마스킹");
+    Check(badEntry.LastError is not null && goodEntry.LastSuccess is not null &&
+          rotateStore.SaveCount >= 2, "키별 성공·실패 이력 저장");
+    if (rotatedMedia.Assets.Count > 0) importedMedia.Add(rotatedMedia.Assets[0].AssetName);
+
+    var orderHandler = new FakeMediaHandler((_, _) => (mediaPng, "image/png", HttpStatusCode.OK));
+    await MediaService(orderHandler, rotateStore).GenerateAsync(
+        new MediaGenerateRequest(MediaKind.Image, "별바다 2", "auto", null, 1, 5), null, CancellationToken.None);
+    Check(orderHandler.Calls[0].Auth == "Bearer " + goodKey, "다음 생성은 최근 성공 키부터 시도");
+    var filteredMedia = await MediaService(new FakeMediaHandler((request, _) =>
+            request.Headers.TryGetValues("Authorization", out var values) &&
+            values.First().Contains(badKey, StringComparison.Ordinal)
+                ? ("invalid key"u8.ToArray(), "application/json", HttpStatusCode.BadRequest)
+                : (mediaPng, "image/png", HttpStatusCode.OK)),
+        new MemoryKeyStore([badEntry, goodEntry])).GenerateAsync(
+        new MediaGenerateRequest(MediaKind.Image, "별바다 3", "bad-key", null, 1, 5), null, CancellationToken.None);
+    Check(!filteredMedia.AnySuccess && filteredMedia.Attempts.Count == 1, "선택한 키만 사용하는 필터 동작");
+
+    // 형식·용량·경로 안전성: 잘못된 바이트와 서버가 준 경로는 거부한다.
+    var invalidHandler = new FakeMediaHandler((_, _) =>
+        ("not-a-media-file"u8.ToArray(), "image/png", HttpStatusCode.OK));
+    var invalidMediaResult = await MediaService(invalidHandler,
+        new MemoryKeyStore([MediaEntry(MediaProviderKind.Pollinations, "sk-invalid-0000")])).GenerateAsync(
+        new MediaGenerateRequest(MediaKind.Image, "잘못된 응답", "auto", null, 1, 5), null, CancellationToken.None);
+    Check(!invalidMediaResult.AnySuccess &&
+          invalidMediaResult.Attempts[0].Message.Contains("이미지 형식", StringComparison.Ordinal),
+        "이미지 시그니처가 아닌 응답 거부");
+
+    var unsafeEntry = MediaEntry(MediaProviderKind.Custom, "custom-unsafe");
+    unsafeEntry.Endpoint = "http://localhost:18769/{prompt}";
+    unsafeEntry.ResponseMode = MediaResponseMode.Url;
+    unsafeEntry.ResponsePath = "url";
+    var unsafeHandler = new FakeMediaHandler((_, _) =>
+        (JsonSerializer.SerializeToUtf8Bytes(new { url = "file:///C:/Windows/win.ini" }),
+            "application/json", HttpStatusCode.OK));
+    var unsafeMedia = await MediaService(unsafeHandler, new MemoryKeyStore([unsafeEntry])).GenerateAsync(
+        new MediaGenerateRequest(MediaKind.Image, "경로 조작", "auto", null, 1, 5), null, CancellationToken.None);
+    Check(!unsafeMedia.AnySuccess && unsafeMedia.Attempts[0].Message.Contains("안전하지 않은", StringComparison.Ordinal),
+        "http/https가 아닌 미디어 URL 거부");
+
+    var pathEntry = MediaEntry(MediaProviderKind.Custom, "custom-path");
+    pathEntry.Endpoint = "http://localhost:18769/{prompt}";
+    pathEntry.ResponseMode = MediaResponseMode.Base64;
+    pathEntry.ResponsePath = "path";
+    var pathHandler = new FakeMediaHandler((_, _) =>
+        (JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            path = @"C:\Windows\win.ini", name = "evil.png"
+        }), "application/json", HttpStatusCode.OK));
+    var pathMedia = await MediaService(pathHandler, new MemoryKeyStore([pathEntry])).GenerateAsync(
+        new MediaGenerateRequest(MediaKind.Image, "경로 지정 시도", "auto", null, 1, 5), null, CancellationToken.None);
+    Check(!pathMedia.AnySuccess && !pathMedia.Message.Contains(@"C:\Windows", StringComparison.Ordinal),
+        "AI가 지정한 파일 경로는 사용하지 않음");
+
+    Check(MediaByteValidator.ValidateAndGetExtension([0xFF, 0xD8, 0xFF, .. new byte[16]], MediaKind.Image) == ".jpg" &&
+          MediaByteValidator.ValidateAndGetExtension("GIF89a"u8.ToArray().Concat(new byte[16]).ToArray(), MediaKind.Image) == ".gif" &&
+          MediaByteValidator.ValidateAndGetExtension("RIFF0000WEBP"u8.ToArray().Concat(new byte[16]).ToArray(), MediaKind.Image) == ".webp" &&
+          MediaByteValidator.ValidateAndGetExtension("BM"u8.ToArray().Concat(new byte[16]).ToArray(), MediaKind.Image) == ".bmp" &&
+          MediaByteValidator.ValidateAndGetExtension(mediaMp4, MediaKind.Video) == ".mp4" &&
+          MediaByteValidator.ValidateAndGetExtension([0x1A, 0x45, 0xDF, 0xA3, .. new byte[16]], MediaKind.Video) == ".webm",
+        "PNG 외 이미지·영상 시그니처 허용");
+    var tooLarge = new byte[(int)MediaByteValidator.MaxImageBytes + 1];
+    var sizeRejected = false;
+    try { MediaByteValidator.ValidateAndGetExtension(tooLarge, MediaKind.Image); }
+    catch (MediaServiceException) { sizeRejected = true; }
+    Check(sizeRejected, "이미지 용량 상한 초과 거부");
+
+    using (var pathDocument = JsonDocument.Parse("{\"data\":[{\"b64_json\":\"YWJj\"}]}"))
+        Check(JsonPathLite.ReadString(pathDocument.RootElement, "data.0.b64_json") == "YWJj",
+            "사용자 정의 응답 경로의 배열 인덱스 해석");
+
+    // DPAPI: 평문 키는 디스크에 저장되지 않고 같은 Windows 사용자만 다시 읽을 수 있다.
+    var keyFile = Path.Combine(work, "media-keys.bin");
+    var secretKey = "sk-dpapi-55556666";
+    var secureStore = new ApiKeyStore(keyFile);
+    var secureEntry = MediaEntry(MediaProviderKind.OpenAI, secretKey, "dpapi-key");
+    secureStore.Save([secureEntry]);
+    var keyBytes = File.ReadAllBytes(keyFile);
+    Check(!Encoding.UTF8.GetString(keyBytes).Contains(secretKey, StringComparison.Ordinal) &&
+          !File.ReadAllText(keyFile).Contains(secretKey, StringComparison.Ordinal),
+        "API 키 파일에 평문 키가 남지 않음");
+    var reloadedKeys = new ApiKeyStore(keyFile).Load(out var keyWarning);
+    Check(keyWarning is null && reloadedKeys.Count == 1 &&
+          reloadedKeys[0].Key == secretKey && reloadedKeys[0].MaskedKey.Contains("***", StringComparison.Ordinal),
+        "DPAPI 키 파일 왕복과 UI 마스킹");
+    File.WriteAllText(keyFile, "broken-key-file");
+    var brokenKeys = new ApiKeyStore(keyFile).Load(out var brokenKeyWarning);
+    Check(brokenKeys.Count == 0 && brokenKeyWarning is not null, "손상된 키 파일 경고와 빈 목록 반환");
+
+    var checkHandler = new FakeMediaHandler((_, _) =>
+        (JsonSerializer.SerializeToUtf8Bytes(new { balance = "ok" }), "application/json", HttpStatusCode.OK));
+    var checkStore = new MemoryKeyStore([MediaEntry(MediaProviderKind.Pollinations, "sk-check-1212")]);
+    var checkAttempt = await MediaService(checkHandler, checkStore).CheckAsync(checkStore.Entries[0], CancellationToken.None);
+    Check(checkAttempt.Ok && checkStore.Entries[0].LastSuccess is not null, "키 연결 확인과 성공 이력 갱신");
+
+    // 11. 14종 템플릿 프리셋: 편집기·AI 추천·미디어 연동이 같은 값을 쓰는지 확인한다.
+    static object? Opt(SaverOptions options, string key) => typeof(SaverOptions).GetProperty(key)?.GetValue(options);
+    static bool SameOption(object? left, object? right) =>
+        string.Equals(Convert.ToString(left, System.Globalization.CultureInfo.InvariantCulture),
+            Convert.ToString(right, System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+    static MediaGeneratedAsset Asset(MediaKind kind, string name, string prompt) =>
+        new(name, Path.GetExtension(name), kind, "Pollinations", "stub-model", 3, prompt, "stub-key");
+
+    var presetForbidden = new[] { "Template", "MediaFiles", "LockOnExit", "Text" };
+    Check(TemplatePresetCatalog.All.Count == 42 &&
+          Templates.All.All(t => TemplatePresetCatalog.For(t).Count == 3),
+        "14종 템플릿 × 3종 프리셋 등록");
+    Check(TemplatePresetCatalog.All.All(p =>
+              Templates.All.Contains(p.Template) &&
+              p.Values.All(v => OptionSchema.For(p.Template).Any(f => f.Key == v.Key) &&
+                                !presetForbidden.Contains(v.Key, StringComparer.OrdinalIgnoreCase))),
+        "프리셋 값은 스키마에만 있고 잠금·미디어·문구는 제외");
+
+    var presetApplyOk = true;
+    foreach (var preset in TemplatePresetCatalog.All)
+    {
+        var target = ScreenSaverProject.CreateDefault(preset.Template).Options;
+        var clean = ScreenSaverProject.CreateDefault(preset.Template).Options;
+        target.Text = "사용자 문구";
+        target.LockOnExit = true;
+        target.MediaFiles.Add("keep-me.png");
+        TemplatePresetCatalog.Apply(target, preset, preset.Template);
+        var meaningful = preset.Id == TemplatePresetCatalog.Base ||
+            preset.Values.Any(v => !SameOption(Opt(clean, v.Key), Opt(target, v.Key)));
+        presetApplyOk &= meaningful && target.Template == preset.Template && target.LockOnExit &&
+                         target.Text == "사용자 문구" && target.MediaFiles.SequenceEqual(["keep-me.png"]);
+    }
+    Check(presetApplyOk, "모든 프리셋이 스키마값만 바꾸고 잠금·미디어·문구는 유지");
+
+    Check(TemplatePresetCatalog.ResolveId("starfield", "차분함", []) == TemplatePresetCatalog.Calm &&
+          TemplatePresetCatalog.ResolveId("starfield", "생동감", []) == TemplatePresetCatalog.Vivid &&
+          TemplatePresetCatalog.ResolveId("starfield", "자동", ["천천히"]) == TemplatePresetCatalog.Calm &&
+          TemplatePresetCatalog.ResolveId("starfield", "자동", ["빠르게"]) == TemplatePresetCatalog.Vivid &&
+          TemplatePresetCatalog.ResolveId("starfield", "자동", []) == TemplatePresetCatalog.Base,
+        "분위기·형용사에 따른 프리셋 추천 규칙");
+
+    var calmGenerated = PresetProjectGenerator.Create(new AiGenerateRequest { Prompt = "천천히 흐르는 별빛" });
+    var vividGenerated = PresetProjectGenerator.Create(new AiGenerateRequest { Prompt = "빠르게 날아가는 별빛" });
+    Check(calmGenerated.Name.Contains("잔잔한") && calmGenerated.Options.Count == 80 &&
+          vividGenerated.Name.Contains("화려한") && vividGenerated.Options.Count == 360,
+        "AI 대체 생성도 추천 프리셋에서 시작해 형용사를 반영");
+    Check(PresetProjectGenerator.Describe(new AiGenerateRequest { Prompt = "천천히 별빛" }).Contains("잔잔한"),
+        "추천 근거에 실제 프리셋 이름 표시");
+
+    var slideAi = AiProjectValidator.Validate(new AiGeneratedProject
+    {
+        Template = Templates.Slideshow,
+        Options = new Dictionary<string, JsonElement>
+        {
+            ["Transition"] = JsonSerializer.SerializeToElement("none"),
+            ["TransitionDuration"] = JsonSerializer.SerializeToElement(2.0),
+            ["MaxFps"] = JsonSerializer.SerializeToElement(5)
+        }
+    }, new AiGenerateRequest { Prompt = "사진" }, out var slideChanges);
+    Check(slideAi.Options.TransitionDuration == 0 && slideAi.Options.MaxFps == 15 &&
+          slideChanges.Any(c => c.Key == "TransitionDuration" && c.Status == OptionChangeStatus.Adjusted) &&
+          slideChanges.Any(c => c.Key == "MaxFps" && c.Status == OptionChangeStatus.Adjusted),
+        "전환 없음·FPS 하한의 교차 옵션 보정과 기록");
+    var slideLong = AiProjectValidator.Validate(new AiGeneratedProject
+    {
+        Template = Templates.Slideshow,
+        Options = new Dictionary<string, JsonElement>
+        {
+            ["SlideDuration"] = JsonSerializer.SerializeToElement(5.0),
+            ["TransitionDuration"] = JsonSerializer.SerializeToElement(4.0)
+        }
+    }, new AiGenerateRequest { Prompt = "사진" });
+    Check(Math.Abs(slideLong.Options.TransitionDuration - 2.5) < 0.001,
+        "전환 시간이 표시 시간 절반을 넘지 않도록 보정");
+
+    var imagePrompt = "천천히 페이드로 사진을 보여 줘";
+    var imageAsset = Asset(MediaKind.Image, Guid.NewGuid().ToString("N") + ".png", imagePrompt);
+    var imageOptions = ScreenSaverProject.CreateDefault(Templates.ClockText).Options;
+    imageOptions.LockOnExit = true;
+    imageOptions.Text = "유지할 문구";
+    var imageApplied = MediaProjectApplier.Apply(imageOptions, [imageAsset], imagePrompt);
+    Check(imageApplied.Template == Templates.Slideshow && imageApplied.AddedCount == 1 &&
+          imageOptions.MediaFiles.SequenceEqual([imageAsset.AssetName]) &&
+          imageOptions.LockOnExit && imageOptions.Text == "유지할 문구" &&
+          imageApplied.Summary.Contains("잔잔한"),
+        "이미지 생성 결과가 사진 슬라이드와 프리셋 옵션으로 연결");
+    Check(imageOptions.Transition == "fade" && Math.Abs(imageOptions.SlideDuration - 9.0) < 0.001 &&
+          Math.Abs(imageOptions.TransitionDuration - 1.5) < 0.001,
+        "프롬프트의 속도·전환 키워드가 표시 시간에 반영");
+
+    var zoomOptions = ScreenSaverProject.CreateDefault(Templates.Slideshow).Options;
+    MediaProjectApplier.Apply(zoomOptions, [Asset(MediaKind.Image, Guid.NewGuid().ToString("N") + ".png", "줌")],
+        "줌 전환으로 사진");
+    Check(zoomOptions.Transition == "zoom" && zoomOptions.FitMode == "cover",
+        "줌 키워드로 전환 효과 선택");
+    var noneOptions = ScreenSaverProject.CreateDefault(Templates.Slideshow).Options;
+    MediaProjectApplier.Apply(noneOptions, [Asset(MediaKind.Image, Guid.NewGuid().ToString("N") + ".png", "없음")],
+        "전환없이 사진");
+    Check(noneOptions.Transition == "none" && noneOptions.TransitionDuration == 0,
+        "전환 없음 요청 시 전환 시간도 0");
+
+    var videoPrompt = "소리 포함 빠르게 재생";
+    var videoOptions = ScreenSaverProject.CreateDefault(Templates.Slideshow).Options;
+    var videoApplied = MediaProjectApplier.Apply(videoOptions,
+        [Asset(MediaKind.Video, Guid.NewGuid().ToString("N") + ".mp4", videoPrompt)], videoPrompt);
+    Check(videoApplied.Template == Templates.Video && videoApplied.AddedCount == 1 &&
+          !videoOptions.Mute && Math.Abs(videoOptions.PlaybackRate - 1.5) < 0.001 &&
+          videoOptions.GifFps == 0 && videoApplied.Summary.Contains("화려한"),
+        "영상 생성 결과가 재생 옵션까지 자동 구성");
+
+    var guardedOptions = ScreenSaverProject.CreateDefault(Templates.ClockText).Options;
+    var guardedAsset = Asset(MediaKind.Image, Guid.NewGuid().ToString("N") + ".png", "사진");
+    var guarded = MediaProjectApplier.Apply(guardedOptions,
+        [guardedAsset, guardedAsset,
+         Asset(MediaKind.Image, "C:/secret.png", "사진"),
+         Asset(MediaKind.Image, "subdir/photo.png", "사진")], "사진");
+    Check(guarded.AddedCount == 1 && guardedOptions.MediaFiles.SequenceEqual([guardedAsset.AssetName]) &&
+          guardedOptions.MediaFiles.All(name => !name.Contains('/') && !name.Contains(':')),
+        "중복·경로형 자산 이름은 미디어 목록에 넣지 않음");
+
+    var presetRenderOk = true;
+    foreach (var template in Templates.All)
+    {
+        var options = ScreenSaverProject.CreateDefault(template).Options;
+        var preset = TemplatePresetCatalog.Get(template, TemplatePresetCatalog.Vivid)!;
+        TemplatePresetCatalog.Apply(options, preset, template);
+        if (template == Templates.Slideshow)
+        {
+            var first = CreateTestImage(work, "preset-a.png", SKColors.CornflowerBlue);
+            var second = CreateTestImage(work, "preset-b.png", SKColors.OrangeRed);
+            options.MediaFiles.AddRange([Import(first), Import(second)]);
+            options.SlideDuration = 0.4;
+            options.TransitionDuration = 0.2;
+        }
+        presetRenderOk &= CountRenderedColors(options, template == Templates.Fireworks ? 45 : 12) > 3;
+    }
+    Check(presetRenderOk, "모든 템플릿이 화려한 프리셋 적용 후에도 실제 픽셀 출력");
+
+    var matchOptions = ScreenSaverProject.CreateDefault(Templates.Starfield).Options;
+    Check(TemplatePresetCatalog.MatchId(matchOptions, Templates.Starfield) == TemplatePresetCatalog.Base,
+        "기본 옵션은 기본 프리셋으로 인식");
+    TemplatePresetCatalog.Apply(matchOptions, TemplatePresetCatalog.Get(Templates.Starfield, TemplatePresetCatalog.Calm)!,
+        Templates.Starfield);
+    Check(TemplatePresetCatalog.MatchId(matchOptions, Templates.Starfield) == TemplatePresetCatalog.Calm &&
+          TemplatePresetCatalog.IdFromName("규칙 프리셋 - 별빛 · 화려한") == TemplatePresetCatalog.Vivid &&
+          TemplatePresetCatalog.IdFromName("일반 제목") is null,
+        "템플릿 전환·생성 프로젝트에서 프리셋 선택값 복원");
+
+    var unsafeOptions = ScreenSaverProject.CreateDefault(Templates.ClockText).Options;
+    unsafeOptions.LockOnExit = true;
+    unsafeOptions.Text = "유지할 문구";
+    var unsafeResult = MediaProjectApplier.Apply(unsafeOptions,
+        [Asset(MediaKind.Image, "C:/secret.png", "사진"), Asset(MediaKind.Image, "sub/photo.png", "사진")], "사진");
+    Check(unsafeResult.AddedCount == 0 && unsafeResult.PresetId == TemplatePresetCatalog.Base &&
+          unsafeOptions.Template == Templates.ClockText && unsafeOptions.MediaFiles.Count == 0 &&
+          unsafeOptions.LockOnExit && unsafeOptions.Text == "유지할 문구",
+        "안전한 자산이 없으면 템플릿·프리셋·잠금 설정을 바꾸지 않음");
+
+    var duplicateAsset = Asset(MediaKind.Image, Guid.NewGuid().ToString("N") + ".png", "사진");
+    var duplicateOptions = ScreenSaverProject.CreateDefault(Templates.Slideshow).Options;
+    duplicateOptions.MediaFiles.Add(duplicateAsset.AssetName);
+    var duplicateResult = MediaProjectApplier.Apply(duplicateOptions, [duplicateAsset], "사진");
+    Check(duplicateResult.AddedCount == 0 &&
+          duplicateOptions.MediaFiles.SequenceEqual([duplicateAsset.AssetName]),
+        "이미 추가된 자산만 있으면 중복 추가하지 않음");
+
+    // 12. GIF 생성 모듈: 자체 인코더·Skia 디코딩·출처별 프레임·내부 자산 안전성
+    var gifFrames = TestGifFrames(3);
+    var gifBytes = GifEncoder.Encode(gifFrames);
+    Check(Encoding.ASCII.GetString(gifBytes, 0, 6) == "GIF89a" &&
+          gifBytes.AsSpan().IndexOf("NETSCAPE2.0"u8) >= 0 &&
+          MediaByteValidator.ValidateAndGetExtension(gifBytes, MediaKind.Video) == ".gif",
+        "GIF 인코더가 시그니처와 무한 반복 확장을 기록");
+    using (var gifStream = new MemoryStream(gifBytes))
+    using (var gifCodec = SKCodec.Create(gifStream))
+    {
+        Check(gifCodec is not null && gifCodec.FrameCount == 3 &&
+              gifCodec.Info.Width == 64 && gifCodec.Info.Height == 64,
+            "생성 GIF를 Skia가 3프레임 64x64로 디코딩");
+        if (gifCodec is not null)
+        {
+            using var gifBitmap = new SKBitmap(gifCodec.Info);
+            var distinct = new HashSet<string>();
+            for (var index = 0; index < gifCodec.FrameCount; index++)
+            {
+                var decoded = gifCodec.GetPixels(gifBitmap.Info, gifBitmap.GetPixels(), new SKCodecOptions(index));
+                if (decoded != SKCodecResult.Success) break;
+                distinct.Add(gifBitmap.GetPixel(8, 8).ToString());
+            }
+            Check(distinct.Count == 3, "GIF 프레임별로 서로 다른 픽셀이 복원");
+        }
+    }
+
+    var gifPhotos = new[]
+    {
+        CreateTestImage(work, "gif-a.png", SKColors.CornflowerBlue),
+        CreateTestImage(work, "gif-b.png", SKColors.OrangeRed),
+        CreateTestImage(work, "gif-c.png", SKColors.MediumSeaGreen)
+    };
+    var stubMedia = new StubMediaService();
+    var photoGifResult = await new GifGenerationService(stubMedia).ComposeAsync(
+        new GifGenerateRequest(GifFrameSource.UserPhotos, "사진을 애니메이션으로", "auto", "", 3, 0.2,
+            320, 240, 5, gifPhotos), null, CancellationToken.None);
+    Check(photoGifResult.AnySuccess && photoGifResult.Assets[0].Extension == ".gif" &&
+          photoGifResult.Assets[0].Kind == MediaKind.Video && photoGifResult.Assets[0].Bytes > 100,
+        "사용자 사진 여러 장을 애니메이션 GIF로 합성");
+    if (photoGifResult.Assets.Count > 0)
+    {
+        var gifAsset = photoGifResult.Assets[0];
+        importedMedia.Add(gifAsset.AssetName);
+        var gifPath = ProjectStore.ResolveMedia(gifAsset.AssetName);
+        Check(gifPath is not null && gifPhotos.All(File.Exists),
+            "GIF 자산만 내부에 저장하고 원본 사진은 삭제하지 않음");
+        var gifOptions = ScreenSaverProject.CreateDefault(Templates.ClockText).Options;
+        var gifApply = MediaProjectApplier.Apply(gifOptions, photoGifResult.Assets, "천천히 흐르는 사진 GIF");
+        Check(gifApply.AddedCount == 1 && gifOptions.Template == Templates.Video &&
+              gifOptions.MediaFiles.SequenceEqual([gifAsset.AssetName]) &&
+              Math.Abs(gifOptions.PlaybackRate - 0.5) < 0.001,
+            "GIF 결과를 영상 템플릿과 재생 옵션에 자동 반영");
+    }
+
+    var invalidGif = await new GifGenerationService(stubMedia).ComposeAsync(
+        new GifGenerateRequest(GifFrameSource.UserPhotos, "프레임 부족", "auto", "", 1, 0.2,
+            320, 240, 5, gifPhotos), null, CancellationToken.None);
+    Check(!invalidGif.AnySuccess && invalidGif.Message.Contains("프레임", StringComparison.Ordinal),
+        "GIF 프레임 수 제한을 적용");
+
+    var beforeGifCount = Directory.GetFiles(ProjectStore.MediaDirectory, "*.png").Length;
+    var gifImageStore = new MemoryKeyStore([MediaEntry(MediaProviderKind.Pollinations, "sk-gif-2222")]);
+    var gifImageService = MediaService(
+        new FakeMediaHandler((_, _) => (mediaPng, "image/png", HttpStatusCode.OK)), gifImageStore);
+    var aiGifResult = await new GifGenerationService(gifImageService).ComposeAsync(
+        new GifGenerateRequest(GifFrameSource.AiImages, "별빛 애니메이션", "auto", "", 3, 0.15, 160, 160, 5),
+        null, CancellationToken.None);
+    Check(aiGifResult.AnySuccess && aiGifResult.Assets[0].Extension == ".gif" &&
+          aiGifResult.Assets[0].Bytes > 100, "AI 이미지 프레임을 GIF로 합성");
+    if (aiGifResult.Assets.Count > 0) importedMedia.Add(aiGifResult.Assets[0].AssetName);
+    Check(Directory.GetFiles(ProjectStore.MediaDirectory, "*.png").Length == beforeGifCount &&
+          gifImageStore.Entries.Single().LastSuccess is not null &&
+          !aiGifResult.Message.Contains("sk-gif", StringComparison.Ordinal),
+        "AI 중간 이미지는 정리하고 키 성공 이력·마스킹 규칙은 유지");
+
+    var sourceVideo = Path.Combine(work, "gif-source.mp4");
+    File.WriteAllBytes(sourceVideo, mediaMp4);
+    var stagedVideo = Import(sourceVideo);
+    var stubVideo = new StubMediaService();
+    stubVideo.Result.Assets.Add(new MediaGeneratedAsset(stagedVideo, ".mp4", MediaKind.Video,
+        "테스트", "테스트", mediaMp4.Length, "무대 영상", "key-gif"));
+    stubVideo.Result.Message = "영상 생성 완료";
+    var extractor = new StubVideoFrameExtractor(TestGifFrames(3));
+    var videoGifResult = await new GifGenerationService(stubVideo, extractor).ComposeAsync(
+        new GifGenerateRequest(GifFrameSource.Video, "영상을 GIF로", "auto", "", 3, 0.2, 320, 240, 5),
+        null, CancellationToken.None);
+    Check(videoGifResult.AnySuccess && extractor.Calls == 1 &&
+          videoGifResult.Assets[0].Extension == ".gif",
+        "생성 영상에서 프레임을 추출해 GIF로 합성");
+    if (videoGifResult.Assets.Count > 0) importedMedia.Add(videoGifResult.Assets[0].AssetName);
+
+    // 11. AI 자동 제작의 키 없는 이미지·애니메이션 첨부: 고정 주소·무인증·내부 자산·정리
+    var keylessHandler = new FakeMediaHandler((_, _) => (mediaPng, "image/png", HttpStatusCode.OK));
+    var keyless = new KeylessImageGenerationService(new HttpClient(keylessHandler));
+    var keylessResult = await keyless.GenerateAsync(
+        new MediaGenerateRequest(MediaKind.Image, "겨울 밤 오로라", "auto", null, 1, 5),
+        null, CancellationToken.None);
+    Check(keylessResult.AnySuccess && keylessResult.Assets.Count == 1 &&
+          keylessResult.Assets[0].Kind == MediaKind.Image &&
+          keylessResult.Assets[0].ApiKeyId.Length == 0,
+        "키 없는 이미지가 내부 자산으로 저장되고 키 ID가 없음");
+    if (keylessResult.Assets.Count > 0)
+    {
+        var keylessAsset = keylessResult.Assets[0];
+        importedMedia.Add(keylessAsset.AssetName);
+        Check(keylessAsset.AssetName.EndsWith(".png", StringComparison.Ordinal) &&
+              Guid.TryParseExact(Path.GetFileNameWithoutExtension(keylessAsset.AssetName), "N", out _) &&
+              ProjectStore.ResolveMedia(keylessAsset.AssetName) is not null,
+            "키 없는 이미지 자산은 GUID 이름만 사용");
+        var call = keylessHandler.Calls.Single();
+        Check(call.Method == "GET" && call.Auth is null &&
+              call.Url.StartsWith(KeylessImageGenerationService.DefaultImageEndpoint, StringComparison.Ordinal) &&
+              call.Url.Contains("width=768", StringComparison.Ordinal) &&
+              call.Url.Contains("height=432", StringComparison.Ordinal) &&
+              call.Url.Contains("seed=", StringComparison.Ordinal) &&
+              !call.Url.Contains("key=", StringComparison.Ordinal),
+            "키 없는 이미지 요청은 고정 주소와 인증 없는 GET");
+        Check(call.Url.Contains(Uri.EscapeDataString("겨울 밤 오로라"), StringComparison.Ordinal),
+            "사용자 프롬프트만 URL에 인코딩되어 전달");
+        var keylessOptions = ScreenSaverProject.CreateDefault(Templates.Starfield).Options;
+        var keylessApply = MediaProjectApplier.Apply(keylessOptions, keylessResult.Assets, "겨울 밤 오로라");
+        Check(keylessApply.AddedCount == 1 && keylessOptions.Template == Templates.Slideshow &&
+              keylessOptions.MediaFiles.SequenceEqual([keylessAsset.AssetName]),
+            "키 없는 이미지가 슬라이드쇼 옵션에 안전하게 반영");
+    }
+
+    var invalidKeyless = new KeylessImageGenerationService(new HttpClient(new FakeMediaHandler(
+        (_, _) => (new byte[64], "image/png", HttpStatusCode.OK))));
+    var invalidKeylessResult = await invalidKeyless.GenerateAsync(
+        new MediaGenerateRequest(MediaKind.Image, "잘못된 바이트", "auto", null, 1, 5),
+        null, CancellationToken.None);
+    Check(!invalidKeylessResult.AnySuccess &&
+          invalidKeylessResult.Message.Contains("이미지 형식", StringComparison.Ordinal),
+        "키 없는 이미지도 시그니처 검증을 통과해야 저장");
+
+    var limitedHandler = new FakeMediaHandler(
+        (_, _) => ([], "application/json", HttpStatusCode.PaymentRequired));
+    var limitedResult = await new KeylessImageGenerationService(new HttpClient(limitedHandler)).GenerateAsync(
+        new MediaGenerateRequest(MediaKind.Image, "한도", "auto", null, 1, 5), null, CancellationToken.None);
+    Check(!limitedResult.AnySuccess && limitedResult.Message.Contains("요청 한도", StringComparison.Ordinal),
+        "무료 이미지 한도 초과를 사용자에게 명확히 알림");
+
+    var videoRejected = await keyless.GenerateAsync(
+        new MediaGenerateRequest(MediaKind.Video, "영상", "auto", null, 1, 5), null, CancellationToken.None);
+    Check(!videoRejected.AnySuccess && videoRejected.Message.Contains("GIF", StringComparison.Ordinal) &&
+          keylessHandler.Calls.Count == 1,
+        "키 없는 경로는 외부 호출 없이 영상 대신 GIF 안내");
+
+    try
+    {
+        _ = new KeylessImageGenerationService(endpoint: "file:///C:/secret/");
+        Check(false, "안전하지 않은 이미지 생성 주소 거부");
+    }
+    catch (MediaServiceException) { Check(true, "안전하지 않은 이미지 생성 주소 거부"); }
+
+    using (var source = new SKBitmap(64, 48, SKColorType.Rgba8888, SKAlphaType.Premul))
+    {
+        for (var x = 0; x < source.Width; x++)
+            for (var y = 0; y < source.Height; y++)
+                source.SetPixel(x, y, new SKColor((byte)(x * 4), (byte)(y * 5), 0x80, 0xFF));
+        using var stream = new MemoryStream();
+        source.Encode(stream, SKEncodedImageFormat.Png, 100);
+        var frames = GifFrameLoader.MotionFrames(stream.ToArray(), 4, 0.3, 320, 240);
+        Check(frames.Count == 4 && frames.All(f => f.Width > 0 && f.Height > 0) &&
+              !frames[0].Rgba.SequenceEqual(frames[1].Rgba),
+            "한 장의 이미지에서 서로 다른 애니메이션 프레임 생성");
+    }
+
+    var beforeMotionCount = Directory.GetFiles(ProjectStore.MediaDirectory, "*.png").Length;
+    var motionHandler = new FakeMediaHandler((_, _) => (mediaPng, "image/png", HttpStatusCode.OK));
+    var motionResult = await new GifGenerationService(
+        new KeylessImageGenerationService(new HttpClient(motionHandler))).ComposeAsync(
+        new GifGenerateRequest(GifFrameSource.SingleImageMotion, "움직이는 오로라", "auto", "",
+            3, 0.4, 320, 240, 5), null, CancellationToken.None);
+    Check(motionResult.AnySuccess && motionResult.Assets[0].Extension == ".gif" &&
+          motionHandler.Calls.Count == 1,
+        "키 없는 이미지 한 장으로 애니메이션 GIF 생성");
+    if (motionResult.Assets.Count > 0) importedMedia.Add(motionResult.Assets[0].AssetName);
+    Check(Directory.GetFiles(ProjectStore.MediaDirectory, "*.png").Length == beforeMotionCount,
+        "GIF 합성 후 중간 이미지 자산 정리");
+
+    Check(!ProjectStore.DeleteMedia("../outside.png"), "자산 정리에서 경로가 섞인 이름 거부");
+
+    // DeleteMedia: 내부 자산은 정확한 파일 이름으로만 삭제하고 경로·드라이브·구분자·빈 값은 거부한다.
+    var deleteTemp = Path.Combine(Path.GetTempPath(), $"wssc-del-{Guid.NewGuid():N}.png");
+    File.WriteAllBytes(deleteTemp, mediaPng);
+    var deleteAsset = ProjectStore.ImportMedia(deleteTemp);
+    importedMedia.Add(deleteAsset);
+    try { File.Delete(deleteTemp); } catch { /* 임시 파일 정리 실패는 무시한다. */ }
+    Check(ProjectStore.DeleteMedia(deleteAsset) && ProjectStore.ResolveMedia(deleteAsset) is null,
+        "내부 자산을 파일 이름으로 삭제");
+    Check(!ProjectStore.DeleteMedia(deleteAsset), "이미 삭제된 자산 재삭제는 거부");
+    Check(!ProjectStore.DeleteMedia("a:b.png") && !ProjectStore.DeleteMedia("sub/a.png") &&
+          !ProjectStore.DeleteMedia("sub\\a.png") && !ProjectStore.DeleteMedia("") &&
+          !ProjectStore.DeleteMedia(null), "자산 정리에서 드라이브·구분자·빈 값 거부");
+
+    Console.WriteLine(failures.Count == 0 ? "\n모든 스모크 테스트 통과" : $"\n실패: {string.Join(", ", failures)}");
+    return failures.Count == 0 ? 0 : 1;
+}
+finally
+{
+    foreach (var name in importedMedia)
+        try { File.Delete(Path.Combine(ProjectStore.MediaDirectory, name)); } catch { /* ignore */ }
+    try { Directory.Delete(work, recursive: true); } catch { /* ignore */ }
+}
+
+static int CreateIcon(string path)
+{
+    using var bitmap = new SKBitmap(256, 256, SKColorType.Rgba8888, SKAlphaType.Premul);
+    using var canvas = new SKCanvas(bitmap);
+    canvas.Clear(new SKColor(0x12, 0x15, 0x1E, 0xFF));
+    using (var circle = new SKPaint { Color = new SKColor(0x4F, 0xC3, 0xF7, 0xFF), IsAntialias = true })
+        canvas.DrawCircle(128, 116, 88, circle);
+    using var font = new SKFont
+    {
+        Size = 130,
+        Typeface = SKTypeface.FromFamilyName("Segoe UI", SKFontStyleWeight.Bold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright)
+    };
+    using var textPaint = new SKPaint { Color = SKColors.White, IsAntialias = true };
+    canvas.DrawText("A", 128, 163, SKTextAlign.Center, font, textPaint);
+    using (var underline = new SKPaint { Color = SKColors.White, StrokeWidth = 9, IsAntialias = true })
+        canvas.DrawLine(82, 205, 174, 205, underline);
+
+    using var pngStream = new MemoryStream();
+    if (!bitmap.Encode(pngStream, SKEncodedImageFormat.Png, 100)) return 1;
+    var png = pngStream.ToArray();
+
+    var directory = Path.GetDirectoryName(Path.GetFullPath(path));
+    if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+    using var icon = File.Create(path);
+    using var writer = new BinaryWriter(icon);
+    writer.Write((ushort)0);      // reserved
+    writer.Write((ushort)1);      // type: icon
+    writer.Write((ushort)1);      // image count
+    writer.Write((byte)0);        // width 0 = 256
+    writer.Write((byte)0);        // height 0 = 256
+    writer.Write((byte)0);        // color count
+    writer.Write((byte)0);        // reserved
+    writer.Write((ushort)1);      // planes
+    writer.Write((ushort)32);     // bits per pixel
+    writer.Write((uint)png.Length);
+    writer.Write((uint)22);       // image offset
+    writer.Write(png);
+    Console.WriteLine($"아이콘 생성: {path}");
+    return 0;
+}
+
+static int CreateSamples(string directory)
+{
+    Directory.CreateDirectory(directory);
+    var definitions = new (string File, string Name, string Template, Action<SaverOptions> Configure)[]
+    {
+        ("별빛.ssproj", "별빛", Templates.Starfield, o =>
+        {
+            o.BackgroundColor = "#02030A"; o.Count = 220; o.Speed = 1.2; o.Size = 3;
+            o.SecondaryColor = "#64B5F6"; o.Trail = 0.22; o.Spread = 1.1;
+            o.Nebula = true; o.Twinkle = 0.7;
+        }),
+        ("매트릭스.ssproj", "매트릭스", Templates.Matrix, o =>
+        {
+            o.BackgroundColor = "#000500"; o.Count = 80; o.Size = 14;
+            o.PrimaryColor = "#C8FFC8"; o.SecondaryColor = "#00E676"; o.Trail = 0.18;
+            o.MatrixGlow = 0.7; o.MatrixGlitch = 0.1;
+        }),
+        ("파티클 소용돌이.ssproj", "파티클 소용돌이", Templates.Particles, o =>
+        {
+            o.BackgroundColor = "#080510"; o.Count = 320; o.Speed = 1.4;
+            o.PrimaryColor = "#FFD54F"; o.SecondaryColor = "#EC407A";
+            o.Trail = 0.12; o.ParticleMode = 2; o.ParticleTrail = 0.8;
+        }),
+        ("시계.ssproj", "시계", Templates.ClockText, o =>
+        {
+            o.BackgroundColor = "#000814"; o.FontSize = 84; o.Trail = 0.36;
+            o.MaxFps = 30; o.Text = "Windows Screen SaverCraft"; o.TextGlow = 0.5;
+        }),
+        ("버블.ssproj", "버블", Templates.Bubbles, o =>
+        {
+            o.BackgroundColor = "#041424"; o.Count = 90; o.Size = 5;
+            o.PrimaryColor = "#E1F5FE"; o.SecondaryColor = "#29B6F6"; o.Trail = 0.20;
+            o.BubblePop = true; o.BubbleLife = 8; o.BubbleHighlight = 0.8;
+        }),
+        ("오로라.ssproj", "오로라", Templates.Aurora, o =>
+        {
+            o.BackgroundColor = "#01040C"; o.Count = 6; o.Speed = 0.8; o.Spread = 1.1;
+            o.Palette = "#00E676,#4FC3F7,#7C4DFF,#EC407A"; o.AuroraGlow = 0.8;
+            o.AuroraStars = true; o.Trail = 0.24;
+        }),
+        ("눈내림.ssproj", "눈내림", Templates.Snow, o =>
+        {
+            o.BackgroundColor = "#071426"; o.Count = 260; o.Speed = 0.9;
+            o.SnowWind = 0.5; o.SnowMinSize = 2; o.SnowMaxSize = 9;
+            o.SnowSway = 0.8; o.SnowGradient = true; o.Trail = 0.3;
+        }),
+        ("불꽃놀이.ssproj", "불꽃놀이", Templates.Fireworks, o =>
+        {
+            o.BackgroundColor = "#02030A"; o.LaunchInterval = 0.9; o.BurstParticles = 110;
+            o.FireworksGravity = 0.05; o.Speed = 1.0;
+            o.Palette = "#FFD54F,#FF5252,#4FC3F7,#E040FB"; o.Trail = 0.16;
+        }),
+        ("AI 아트.ssproj", "AI 아트", Templates.AiArt, o =>
+        {
+            o.BackgroundColor = "#040718"; o.Count = 96; o.Size = 7; o.Speed = 1.1;
+            o.Palette = "#4FC3F7,#7C4DFF,#EC407A,#FFFFFF"; o.AiArtStyle = 0;
+            o.AiArtGlow = 0.8; o.AiArtFlow = 1.1; o.AiArtShowText = true;
+            o.Text = "빛이 흐르는 밤|Windows Screen SaverCraft"; o.Trail = 0.2;
+        })
+    };
+
+    foreach (var (file, name, template, configure) in definitions)
+    {
+        var project = ScreenSaverProject.CreateDefault(template);
+        project.Name = name;
+        configure(project.Options);
+        ProjectStore.Save(project, Path.Combine(directory, file));
+        Console.WriteLine($"생성: {file}");
+    }
+    return 0;
+}
+
+static int CountRenderedColors(SaverOptions options, int frames)
+{
+    var engine = new ScreenSaverCraft.App.Rendering.RenderEngine();
+    using var bitmap = new SKBitmap(320, 200, SKColorType.Bgra8888, SKAlphaType.Premul);
+    using var canvas = new SKCanvas(bitmap);
+    var start = Environment.TickCount64;
+    for (var frame = 0; frame < frames; frame++)
+        engine.Render(canvas, bitmap.Width, bitmap.Height, options, start + frame * 50);
+    canvas.Flush();
+
+    var colors = new HashSet<SKColor>();
+    for (var y = 0; y < bitmap.Height; y += 4)
+        for (var x = 0; x < bitmap.Width; x += 4)
+            colors.Add(bitmap.GetPixel(x, y));
+    return colors.Count;
+}
+
+static RegistryValueKind KindOf(RegistryKey key, string name)
+{
+    try { return key.GetValueKind(name); }
+    catch { return RegistryValueKind.String; }
+}
+
+static List<GifFrame> TestGifFrames(int count, int size = 64)
+{
+    var frames = new List<GifFrame>();
+    for (var frame = 0; frame < count; frame++)
+    {
+        var rgba = new byte[size * size * 4];
+        for (var y = 0; y < size; y++)
+            for (var x = 0; x < size; x++)
+            {
+                var pixel = (y * size + x) * 4;
+                rgba[pixel] = (byte)(30 + frame * 70);
+                rgba[pixel + 1] = (byte)(x * 4);
+                rgba[pixel + 2] = (byte)(y * 4);
+                rgba[pixel + 3] = 255;
+            }
+        frames.Add(new GifFrame(size, size, rgba, 0.2));
+    }
+    return frames;
+}
+
+static string CreateTestImage(string directory, string name, SKColor color)
+{
+    var path = Path.Combine(directory, name);
+    using var bitmap = new SKBitmap(64, 64, SKColorType.Rgba8888, SKAlphaType.Premul);
+    using var canvas = new SKCanvas(bitmap);
+    canvas.Clear(color);
+    using var paint = new SKPaint { Color = SKColors.White };
+    canvas.DrawRect(10, 10, 44, 44, paint);
+    using var stream = File.Create(path);
+    bitmap.Encode(stream, SKEncodedImageFormat.Png, 100);
+    return path;
+}
+
+internal static class SmokeNative
+{
+    [DllImport("user32.dll", SetLastError = true)]
+    internal static extern bool SystemParametersInfo(uint action, uint param, IntPtr value, uint flags);
+}
+
+sealed class FakeAiHandler : HttpMessageHandler
+{
+    private readonly Queue<(string Body, HttpStatusCode Status)> _responses;
+
+    public FakeAiHandler(string response, HttpStatusCode status = HttpStatusCode.OK)
+        : this((response, status))
+    {
+    }
+
+    public FakeAiHandler(params (string Body, HttpStatusCode Status)[] responses)
+    {
+        _responses = new Queue<(string Body, HttpStatusCode Status)>(responses);
+    }
+
+    public int CallCount { get; private set; }
+    public string? LastBody { get; private set; }
+
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        CallCount++;
+        LastBody = request.Content is null
+            ? null
+            : await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var next = _responses.Count > 0
+            ? _responses.Dequeue()
+            : (Body: "{}", Status: HttpStatusCode.OK);
+        return new HttpResponseMessage(next.Status)
+        {
+            Content = new StringContent(next.Body, Encoding.UTF8, "application/json")
+        };
+    }
+}
+
+sealed class FakeDirectoryHandler : HttpMessageHandler
+{
+    public FakeDirectoryHandler(string modelListBody, string chatBody,
+        HttpStatusCode chatStatus = HttpStatusCode.OK)
+    {
+        ModelListBody = modelListBody;
+        ChatBody = chatBody;
+        ChatStatus = chatStatus;
+    }
+
+    public string ModelListBody { get; set; }
+    public string ChatBody { get; set; }
+    public HttpStatusCode ChatStatus { get; set; }
+    public Func<string, string?>? ModelListForUrl { get; set; }
+    public List<string> GetUrls { get; } = [];
+    public List<string> PostUrls { get; } = [];
+
+    protected override Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var url = request.RequestUri?.ToString() ?? string.Empty;
+        if (request.Method == HttpMethod.Get)
+        {
+            GetUrls.Add(url);
+            return Task.FromResult(Json(ModelListForUrl?.Invoke(url) ?? ModelListBody, HttpStatusCode.OK));
+        }
+        PostUrls.Add(url);
+        return Task.FromResult(Json(ChatBody, ChatStatus));
+    }
+
+    private static HttpResponseMessage Json(string body, HttpStatusCode status) => new(status)
+    {
+        Content = new StringContent(body, Encoding.UTF8, "application/json")
+    };
+}
+
+sealed class StubMediaService : IMediaGenerationService
+{
+    public MediaGenerationResult Result { get; } = new();
+
+    public Task<MediaGenerationResult> GenerateAsync(
+        MediaGenerateRequest request, IProgress<string>? progress, CancellationToken cancellationToken) =>
+        Task.FromResult(Result);
+
+    public Task<MediaAttempt> CheckAsync(ApiKeyEntry entry, CancellationToken cancellationToken) =>
+        Task.FromResult(new MediaAttempt(true, "테스트", "확인"));
+}
+
+sealed class StubVideoFrameExtractor(IReadOnlyList<GifFrame> frames) : IVideoFrameExtractor
+{
+    public int Calls { get; private set; }
+
+    public Task<IReadOnlyList<GifFrame>> ExtractAsync(
+        string videoPath, int frameCount, double frameDelaySeconds, int maxWidth, int maxHeight,
+        IProgress<string>? progress, CancellationToken cancellationToken)
+    {
+        Calls++;
+        return Task.FromResult(frames);
+    }
+}
+
+sealed class FakeMediaHandler(
+    Func<HttpRequestMessage, int, (byte[] Bytes, string ContentType, HttpStatusCode Status)> reply)
+    : HttpMessageHandler
+{
+    public sealed record Call(
+        string Url, string Method, string? Auth, string? Body, Dictionary<string, string> Headers);
+
+    public List<Call> Calls { get; } = [];
+
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var body = request.Content is null
+            ? null
+            : await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var headers = request.Headers.ToDictionary(
+            header => header.Key,
+            header => string.Join(",", header.Value),
+            StringComparer.OrdinalIgnoreCase);
+        headers.TryGetValue("Authorization", out var auth);
+        Calls.Add(new Call(request.RequestUri?.AbsoluteUri ?? string.Empty, request.Method.Method, auth, body, headers));
+
+        var (bytes, contentType, status) = reply(request, Calls.Count);
+        var content = new ByteArrayContent(bytes);
+        content.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
+        return new HttpResponseMessage(status) { Content = content };
+    }
+}
+
+sealed class MemoryKeyStore(List<ApiKeyEntry> entries) : IApiKeyStore
+{
+    public List<ApiKeyEntry> Entries { get; } = entries;
+    public int SaveCount { get; private set; }
+
+    public List<ApiKeyEntry> Load(out string? warning)
+    {
+        warning = null;
+        return Entries;
+    }
+
+    public void Save(IReadOnlyList<ApiKeyEntry> entries)
+    {
+        SaveCount++;
+        var snapshot = entries.ToList();
+        Entries.Clear();
+        Entries.AddRange(snapshot);
+    }
+}

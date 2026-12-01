@@ -1,0 +1,285 @@
+using ScreenSaverCraft.Core;
+
+namespace ScreenSaverCraft.App.Options;
+
+internal enum FieldType { Integer, Number, Color, Text, Font, Boolean, Select, MediaList }
+
+internal sealed record SelectItem(string Value, string Label);
+
+internal sealed record OptionField(
+    string Key,
+    string Label,
+    FieldType Type,
+    double Min = 0,
+    double Max = 100,
+    double Step = 1,
+    IReadOnlyList<SelectItem>? Items = null,
+    string Hint = "");
+
+internal sealed record TemplateInfo(string Id, string Name, string Icon, string Description);
+
+internal static class TemplateCatalog
+{
+    public static readonly IReadOnlyList<TemplateInfo> Items =
+    [
+        new(Templates.Starfield, "별빛", "✦", "우주를 향해 날아가는 별들"),
+        new(Templates.Bubbles, "버블", "◯", "떠오르는 투명한 방울"),
+        new(Templates.Matrix, "매트릭스", "0", "흐르는 문자 폭포"),
+        new(Templates.Particles, "파티클", "✺", "방사·중력·와류 입자"),
+        new(Templates.Slideshow, "사진 슬라이드", "▣", "이미지를 전환하며 표시"),
+        new(Templates.Video, "영상 / GIF", "▶", "영상 또는 GIF 반복 재생"),
+        new(Templates.ClockText, "시계 / 문구", "◷", "시간, 날짜, 사용자 문구"),
+        new(Templates.Aurora, "오로라", "≋", "흔들리는 빛의 커튼"),
+        new(Templates.Snow, "눈내림", "❄", "바람에 흩날리는 눈송이"),
+        new(Templates.Fireworks, "불꽃놀이", "✺", "하늘을 수놓는 폭발"),
+        new(Templates.AiArt, "AI 아트", "✧", "AI가 제안한 색상과 문구의 빛 흐름"),
+        new(Templates.ThreeDShape, "3D 도형", "◇", "깊이감 있게 회전하는 입체 도형"),
+        new(Templates.ThreeDGalaxy, "3D 은하", "✺", "나선팔과 별 구름이 있는 입체 은하"),
+        new(Templates.ThreeDParticles, "3D 파티클", "✧", "3D 공간을 도는 입자 구름")
+    ];
+
+    public static TemplateInfo Get(string id) => Items.FirstOrDefault(t => t.Id == id) ?? Items[0];
+}
+
+internal static class OptionSchema
+{
+    private static readonly OptionField[] Common =
+    [
+        new("BackgroundColor", "배경색", FieldType.Color, Hint: "예: #05070F"),
+        new("MaxFps", "최대 FPS", FieldType.Integer, 15, 120, 1),
+        new("LockOnExit", "종료 시 컴퓨터 잠금", FieldType.Boolean)
+    ];
+
+    private static readonly OptionField[] Motion =
+    [
+        new("Count", "개수", FieldType.Integer, 20, 500, 10),
+        new("Speed", "속도", FieldType.Number, 0.1, 4, 0.1),
+        new("Size", "크기", FieldType.Integer, 1, 30, 1),
+        new("PrimaryColor", "주 색상", FieldType.Color),
+        new("SecondaryColor", "보조 색상", FieldType.Color),
+        new("Trail", "잔상", FieldType.Number, 0, 1, 0.02),
+        new("Spread", "퍼짐", FieldType.Number, 0.2, 3, 0.1)
+    ];
+
+    public static IReadOnlyList<OptionField> For(string template)
+    {
+        var fields = new List<OptionField>(Common);
+        switch (template)
+        {
+            case Templates.Starfield:
+                fields.InsertRange(0, Motion);
+                fields.AddRange(
+                [
+                    new("Nebula", "성운 배경", FieldType.Boolean),
+                    new("Twinkle", "별 깜빡임", FieldType.Number, 0, 1, 0.05)
+                ]);
+                break;
+            case Templates.Bubbles:
+                fields.InsertRange(0, Motion);
+                fields.AddRange(
+                [
+                    new("BubblePop", "터짐 효과", FieldType.Boolean),
+                    new("BubbleLife", "수명(초)", FieldType.Number, 2, 20, 0.5),
+                    new("BubbleHighlight", "하이라이트", FieldType.Number, 0, 1, 0.05)
+                ]);
+                break;
+            case Templates.Matrix:
+                fields.InsertRange(0, Motion);
+                fields.AddRange(
+                [
+                    new("MatrixCharacters", "문자 셋", FieldType.Text),
+                    new("MatrixGlow", "머리 글자 글로우", FieldType.Number, 0, 1, 0.05),
+                    new("MatrixGlitch", "글리치 빈도", FieldType.Number, 0, 1, 0.02)
+                ]);
+                break;
+            case Templates.Particles:
+                fields.InsertRange(0, Motion);
+                fields.AddRange(
+                [
+                    new OptionField("ParticleMode", "입자 방식", FieldType.Select, Items:
+                    [
+                        new SelectItem("0", "방사"), new SelectItem("1", "중력"), new SelectItem("2", "와류"),
+                        new SelectItem("3", "궤도"), new SelectItem("4", "나비")
+                    ]),
+                    new("ParticleTrail", "꼬리 길이", FieldType.Number, 0, 1, 0.05)
+                ]);
+                break;
+            case Templates.Slideshow:
+                fields.InsertRange(0,
+                [
+                    new("MediaFiles", "이미지", FieldType.MediaList),
+                    new("Transition", "전환 효과", FieldType.Select, Items:
+                    [
+                        new SelectItem("fade", "페이드"), new SelectItem("slide", "슬라이드"),
+                        new SelectItem("zoom", "줌"), new SelectItem("blur", "블러"),
+                        new SelectItem("fadezoom", "페이드+줌"), new SelectItem("none", "없음")
+                    ]),
+                    new("KenBurns", "Ken Burns", FieldType.Boolean),
+                    new("Shuffle", "셔플", FieldType.Boolean),
+                    new("SlideDuration", "표시 시간(초)", FieldType.Number, 1, 30, 0.5),
+                    new("TransitionDuration", "전환 시간(초)", FieldType.Number, 0, 5, 0.1),
+                    new("FitMode", "채우기", FieldType.Select, Items:
+                    [
+                        new SelectItem("contain", "비율 유지"), new SelectItem("cover", "화면 채움"),
+                        new SelectItem("stretch", "늘리기")
+                    ]),
+                    new("Loop", "반복", FieldType.Boolean)
+                ]);
+                break;
+            case Templates.Video:
+                fields.InsertRange(0,
+                [
+                    new("MediaFiles", "영상 / GIF", FieldType.MediaList),
+                    new("Mute", "음소거", FieldType.Boolean),
+                    new("PlaybackRate", "재생 속도", FieldType.Number, 0.25, 3, 0.25),
+                    new("Shuffle", "셔플", FieldType.Boolean),
+                    new("GifFps", "GIF FPS (0=원본)", FieldType.Number, 0, 30, 1),
+                    new("FitMode", "표시 방식", FieldType.Select, Items:
+                    [
+                        new SelectItem("contain", "비율 유지"), new SelectItem("cover", "화면 채움"),
+                        new SelectItem("stretch", "늘리기")
+                    ]),
+                    new("Loop", "반복", FieldType.Boolean)
+                ]);
+                break;
+            case Templates.ClockText:
+                fields.InsertRange(0,
+                [
+                    new("Text", "문구", FieldType.Text, Hint: "여러 줄은 | 로 구분"),
+                    new("AnalogClock", "아날로그 시계", FieldType.Boolean),
+                    new("TextGlow", "문구 글로우", FieldType.Number, 0, 1, 0.05),
+                    new("FontFamilyName", "글꼴", FieldType.Font, Hint: "시스템에 설치된 글꼴을 선택하거나 직접 입력"),
+                    new("FontSize", "글자 크기", FieldType.Integer, 16, 200, 4),
+                    new("ShowClock", "시계 표시", FieldType.Boolean),
+                    new("ShowDate", "날짜 표시", FieldType.Boolean),
+                    new("Use24Hour", "24시간제", FieldType.Boolean),
+                    new("ClockPosition", "위치", FieldType.Select, Items:
+                    [
+                        new SelectItem("top", "위쪽"), new SelectItem("center", "가운데"), new SelectItem("bottom", "아래쪽")
+                    ]),
+                    new("PrimaryColor", "강조 색상", FieldType.Color),
+                    new("SecondaryColor", "보조 색상", FieldType.Color),
+                    new("Trail", "잔상", FieldType.Number, 0, 1, 0.02)
+                ]);
+                break;
+            case Templates.Aurora:
+                fields.InsertRange(0,
+                [
+                    new("Count", "리본 수", FieldType.Integer, 2, 16, 1),
+                    new("Speed", "흐름 속도", FieldType.Number, 0.1, 4, 0.1),
+                    new("Spread", "파동 진폭", FieldType.Number, 0.2, 3, 0.1),
+                    new("Palette", "색상 팔레트", FieldType.Text, Hint: "#RRGGBB를 쉼표로 구분"),
+                    new("AuroraGlow", "글로우", FieldType.Number, 0, 1, 0.05),
+                    new("AuroraStars", "배경 별", FieldType.Boolean),
+                    new("Trail", "잔상", FieldType.Number, 0, 1, 0.02)
+                ]);
+                break;
+            case Templates.Snow:
+                fields.InsertRange(0,
+                [
+                    new("Count", "눈 개수", FieldType.Integer, 20, 800, 20),
+                    new("Speed", "낙하 속도", FieldType.Number, 0.1, 4, 0.1),
+                    new("SnowWind", "바람 강도", FieldType.Number, -2, 2, 0.1),
+                    new("SnowMinSize", "최소 크기", FieldType.Integer, 1, 20, 1),
+                    new("SnowMaxSize", "최대 크기", FieldType.Integer, 2, 30, 1),
+                    new("SnowSway", "흔들림", FieldType.Number, 0, 2, 0.1),
+                    new("SnowGradient", "배경 그라디언트", FieldType.Boolean),
+                    new("PrimaryColor", "눈 색상", FieldType.Color),
+                    new("SecondaryColor", "원거리 색상", FieldType.Color),
+                    new("Trail", "잔상", FieldType.Number, 0, 1, 0.02)
+                ]);
+                break;
+            case Templates.Fireworks:
+                fields.InsertRange(0,
+                [
+                    new("LaunchInterval", "발사 간격(초)", FieldType.Number, 0.3, 5, 0.1),
+                    new("BurstParticles", "폭발 입자 수", FieldType.Integer, 20, 300, 10),
+                    new("FireworksGravity", "중력", FieldType.Number, 0, 0.3, 0.01),
+                    new("Palette", "색상 팔레트", FieldType.Text, Hint: "#RRGGBB를 쉼표로 구분"),
+                    new("Speed", "전체 속도", FieldType.Number, 0.1, 4, 0.1),
+                    new("Trail", "잔상", FieldType.Number, 0, 1, 0.02)
+                ]);
+                break;
+            case Templates.AiArt:
+                fields.InsertRange(0,
+                [
+                    new("Palette", "색상 팔레트", FieldType.Text, Hint: "#RRGGBB를 쉼표로 구분"),
+                    new("Count", "빛 방울 수", FieldType.Integer, 12, 200, 4),
+                    new("Speed", "흐름 속도", FieldType.Number, 0.1, 4, 0.1),
+                    new("Size", "방울 크기", FieldType.Integer, 2, 30, 1),
+                    new("AiArtStyle", "움직임", FieldType.Select, Items:
+                    [
+                        new SelectItem("0", "흐르는 리본"), new SelectItem("1", "소용돌이"),
+                        new SelectItem("2", "파동")
+                    ]),
+                    new("AiArtFlow", "흐름 강도", FieldType.Number, 0.2, 3, 0.1),
+                    new("AiArtGlow", "글로우", FieldType.Number, 0, 1, 0.05),
+                    new("Trail", "잔상", FieldType.Number, 0, 1, 0.02),
+                    new("Text", "화면 문구", FieldType.Text),
+                    new("AiArtShowText", "문구 표시", FieldType.Boolean),
+                    new("FontFamilyName", "글꼴", FieldType.Font),
+                    new("FontSize", "문구 크기", FieldType.Integer, 16, 120, 2)
+                ]);
+                break;
+            case Templates.ThreeDShape:
+                fields.InsertRange(0,
+                [
+                    new OptionField("ThreeDModel", "도형", FieldType.Select, Items:
+                    [
+                        new SelectItem("torus", "토러스"), new SelectItem("knot", "매듭"),
+                        new SelectItem("sphere", "구"), new SelectItem("cube", "정육면체"),
+                        new SelectItem("icosa", "정이십면체"), new SelectItem("random", "무작위")
+                    ]),
+                    new OptionField("ThreeDMode", "표현 방식", FieldType.Select, Items:
+                    [
+                        new SelectItem("solid", "채우기"), new SelectItem("wireframe", "와이어프레임"),
+                        new SelectItem("points", "점")
+                    ]),
+                    new("ThreeDModelCount", "도형 개수", FieldType.Integer, 1, 12, 1),
+                    new("Speed", "회전 속도", FieldType.Number, 0.1, 4, 0.1),
+                    new("ThreeDCameraDistance", "카메라 거리", FieldType.Number, 2, 12, 0.2),
+                    new("ThreeDTilt", "기울기", FieldType.Number, -1, 1, 0.05),
+                    new("ThreeDGlow", "글로우", FieldType.Number, 0, 1, 0.05),
+                    new("ThreeDOrbit", "자동 공전", FieldType.Boolean),
+                    new("PrimaryColor", "주 색상", FieldType.Color),
+                    new("SecondaryColor", "보조 색상", FieldType.Color),
+                    new("Trail", "잔상", FieldType.Number, 0, 1, 0.02)
+                ]);
+                break;
+            case Templates.ThreeDGalaxy:
+                fields.InsertRange(0,
+                [
+                    new("Count", "별 개수", FieldType.Integer, 40, 800, 20),
+                    new("Speed", "회전 속도", FieldType.Number, 0.1, 4, 0.1),
+                    new("ThreeDArms", "나선팔 수", FieldType.Integer, 2, 8, 1),
+                    new("ThreeDCameraDistance", "카메라 거리", FieldType.Number, 2, 12, 0.2),
+                    new("ThreeDTilt", "기울기", FieldType.Number, -1, 1, 0.05),
+                    new("Palette", "색상 팔레트", FieldType.Text, Hint: "#RRGGBB를 쉼표로 구분"),
+                    new("ThreeDGlow", "글로우", FieldType.Number, 0, 1, 0.05),
+                    new("ThreeDOrbit", "자동 공전", FieldType.Boolean),
+                    new("Trail", "잔상", FieldType.Number, 0, 1, 0.02)
+                ]);
+                break;
+            case Templates.ThreeDParticles:
+                fields.InsertRange(0,
+                [
+                    new("Count", "입자 수", FieldType.Integer, 40, 800, 20),
+                    new("Speed", "회전 속도", FieldType.Number, 0.1, 4, 0.1),
+                    new OptionField("ThreeDParticleMode", "입자 방식", FieldType.Select, Items:
+                    [
+                        new SelectItem("orbit", "궤도"), new SelectItem("vortex", "와류"),
+                        new SelectItem("fountain", "분수")
+                    ]),
+                    new("ThreeDCameraDistance", "카메라 거리", FieldType.Number, 2, 12, 0.2),
+                    new("ThreeDTilt", "기울기", FieldType.Number, -1, 1, 0.05),
+                    new("Size", "입자 크기", FieldType.Integer, 1, 20, 1),
+                    new("ThreeDGlow", "글로우", FieldType.Number, 0, 1, 0.05),
+                    new("PrimaryColor", "주 색상", FieldType.Color),
+                    new("SecondaryColor", "보조 색상", FieldType.Color),
+                    new("Trail", "잔상", FieldType.Number, 0, 1, 0.02)
+                ]);
+                break;
+        }
+        return fields;
+    }
+}

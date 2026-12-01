@@ -1,0 +1,518 @@
+#requires -Version 7.0
+<#!
+    기능별 자아성찰 100회 반복 검증.
+
+    각 라운드는 기능 초점을 돌려 다음을 수행한다.
+      1. 버전·브랜드·AI 모델·문서 링크 등 정적 불변식 검사
+      2. 스모크 테스트 전체 실행
+      3. 초점 기능의 실사용 검증(초기 기능 수만큼과 -RealuseEvery 간격마다, 기본 10라운드)
+
+    결과는 docs/self-review-log.md에 라운드별로 기록한다.
+    외부 AI 서비스에는 요청하지 않는다.
+#>
+[CmdletBinding()]
+param(
+    [int]$Rounds = 100,
+    [int]$RealuseEvery = 10,
+    [switch]$SkipRealuse
+)
+
+$ErrorActionPreference = 'Stop'
+if ($RealuseEvery -lt 0) { $RealuseEvery = 10 }
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$OutputEncoding = [Text.UTF8Encoding]::new($false)
+
+$repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+Set-Location $repo
+
+$focus = @(
+    @{ Name = 'AI 자동 제작'; Script = 'Verify-AI.ps1' },
+    @{ Name = '무료 AI 상태'; Script = 'Verify-AiStatus.ps1' },
+    @{ Name = '편집기 UI'; Script = 'Verify-EditorUI.ps1' },
+    @{ Name = '미리보기'; Script = 'Verify-Preview.ps1' },
+    @{ Name = '미디어'; Script = 'Verify-Media.ps1' },
+    @{ Name = '버전'; Script = 'Verify-Version.ps1' },
+    @{ Name = 'About/브랜드'; Script = 'Verify-About.ps1' },
+    @{ Name = '패키징·제거'; Script = 'Verify-Uninstall.ps1' },
+    @{ Name = '절차적 3D'; Script = 'Verify-3D.ps1' },
+    @{ Name = '원형 팔레트'; Script = 'Verify-Color.ps1' },
+    @{ Name = '키 기반 AI 미디어'; Script = 'Verify-MediaAi.ps1' },
+    @{ Name = 'GIF 생성'; Script = 'Verify-MediaAi.ps1' },
+    @{ Name = '템플릿 프리셋'; Script = 'Verify-EditorUI.ps1' }
+)
+
+function Read-Text([string]$relative) {
+    return [IO.File]::ReadAllText((Join-Path $repo $relative), [Text.UTF8Encoding]::new($false))
+}
+
+function Test-StaticInvariants {
+    $state = @{ Pass = 0; Failed = [Collections.Generic.List[string]]::new() }
+    function Assert([bool]$condition, [string]$name) {
+        if ($condition) { $state.Pass++ } else { $state.Failed.Add($name) }
+    }
+
+    $version = (Read-Text 'VERSION').Trim()
+    $semVer = '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$'
+    $coreVersion = [regex]::Match($version, '^\d+\.\d+\.\d+').Value
+    Assert ($version -cmatch $semVer) 'VERSION SemVer 2.0.0 형식'
+    Assert ((Read-Text 'README.md') -match "현재 버전:\*\* $version") 'README 현재 버전 일치'
+    Assert ((Read-Text 'docs/README.md') -match "현재 버전: \*\*$version\*\*") '문서 목차 현재 버전 일치'
+    $noteFile = if (Test-Path (Join-Path $repo "docs\releases\v$version.md")) { $version } else { $coreVersion }
+    Assert (Test-Path (Join-Path $repo "docs\releases\v$noteFile.md")) '패치노트 파일 존재'
+    Assert ((Read-Text 'docs/CHANGELOG.md') -match "## \[$version\]") 'CHANGELOG 최신 섹션'
+    Assert ((Read-Text 'docs/CHANGELOG.md') -match "\[$version\]: releases/v$noteFile.md") 'CHANGELOG 패치노트 링크'
+
+    $providers = Read-Text 'src\ScreenSaverCraft.App\Ai\AiProviders.cs'
+    $newCount = [regex]::Matches($providers, '(?m)^\s{8}new\("').Count
+    Assert ($newCount -eq 11) "키 없는 무료 모델 11개 등록 (실제 $newCount개)"
+    Assert ($providers -notmatch 'sk-[A-Za-z0-9]|Authorization|apiKey\s*=') 'AI 소스에 비밀 키·인증 헤더 없음'
+    foreach ($id in @('pollinations', 'kilo-auto', 'kilo-baidu', 'kilo-beam', 'kilo-lfm',
+                      'kilo-super', 'kilo-openrouter', 'kilo-particle', 'kilo-flint', 'kilo-glyph')) {
+        Assert ($providers -match "new\(\""$id\""") "무료 모델 ID $id 등록"
+    }
+    foreach ($id in @('kilo-dots', 'kilo-north')) {
+        Assert ($providers -notmatch "new\(\""$id\""") "404 모델 ID $id 제거"
+    }
+    Assert ($providers -match 'KiloAltEndpoint') 'Kilo 대체 게이트웨이 등록'
+
+    $directoryModels = Read-Text 'src\ScreenSaverCraft.App\Ai\AiDirectoryModels.cs'
+    Assert ($directoryModels -match 'enum AiDirectoryEventKind' -and $directoryModels -match 'record AiModelHealth' -and
+            $directoryModels -match 'record AiDirectorySettings' -and $directoryModels -match 'record struct AiQualityProbe') `
+        '자동 수집 이벤트·건강도·품질·설정 모델 정의'
+    $directoryStore = Read-Text 'src\ScreenSaverCraft.App\Ai\AiDirectoryStore.cs'
+    Assert ($directoryStore -match 'ai-directory\.json' -and $directoryStore -match 'File\.Move' -and
+            $directoryStore -match 'Uri\.UriSchemeHttps' -and $directoryStore -match 'StoredHealth' -and
+            $directoryStore -match 'StoredEvent') '자동 모델 카탈로그 영속 저장·건강도·이력·안전한 URL 검증'
+    $directoryCatalog = Read-Text 'src\ScreenSaverCraft.App\Ai\AiProviderCatalog.cs'
+    Assert ($directoryCatalog -match 'MaxDiscoveredProviders' -and $directoryCatalog -match 'MaxRetiredProviders' -and
+            $directoryCatalog -match 'UsesCustomEndpoint' -and $directoryCatalog -match 'IsBlockedId' -and
+            $directoryCatalog -match 'ApplyCycle' -and $directoryCatalog -match 'NextHealth') `
+        '자동 등록·종료 제거·차단·건강도 카탈로그와 사용자 지정 예외'
+    $directoryMonitor = Read-Text 'src\ScreenSaverCraft.App\Ai\AiDirectoryMonitor.cs'
+    Assert ($directoryMonitor -match 'PeriodicTimer' -and $directoryMonitor -match 'Parallel\.ForEachAsync' -and
+            $directoryMonitor -match 'AiFailureKind\.ModelUnavailable' -and $directoryMonitor -match 'IsFreeModelId') `
+        '주기 점검·무료 모델 수집·404/410 종료 제거 로직'
+    Assert ($directoryMonitor -match 'FetchPageAsync' -and $directoryMonitor -match 'NormalizeKey' -and
+            $directoryMonitor -match 'ModelListUrls' -and $directoryMonitor -match 'ReviveAsync') `
+        '모델 목록 페이지 추적·별칭 정규화·종료 모델 재활성화 로직'
+    Assert ($directoryMonitor -match 'FailureScale' -and $directoryMonitor -match 'AiCycleBudget\.ForScale' -and
+            $directoryMonitor -match 'EffectiveInterval') '연속 실패 기반 요청 예산·적응형 점검 간격'
+    Assert ($directoryMonitor -match '매 대기마다 현재 EffectiveInterval') `
+        '예산 변경이 다음 대기 간격에 반영'
+    Assert ($directoryModels -match 'record struct AiCycleBudget') '요청 예산 모델 정의'
+    Assert ((Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs') -match
+            '연속 실패 비율에 따라 요청 예산을 100/50/25%로 축소') '요청 예산 축소 스모크 테스트 포함'
+    $diagnostics = Read-Text 'src\ScreenSaverCraft.App\Ai\AiDiagnostics.cs'
+    Assert ($diagnostics -match 'Build\(AiDirectoryMonitor' -and $diagnostics -match '기록하지 않는 항목' -and
+            $diagnostics -match 'UsesCustomEndpoint' -and $diagnostics -match 'SnapshotFailures') `
+        '프롬프트·키·주소를 제외한 지원용 진단 정보 생성'
+    $statusXaml = Read-Text 'src\ScreenSaverCraft.App\Windows\AiStatusWindow.xaml'
+    Assert ($statusXaml -match 'AutomationProperties.AutomationId="ExportDiagnosticsButton"') `
+        '무료 AI 상태 창 진단 내보내기 버튼'
+    Assert ((Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs') -match
+            '진단 내보내기는 상태만 남기고 프롬프트·키·사용자 지정 주소를 제외') '진단 비밀 정보 제외 스모크 테스트 포함'
+    foreach ($id in @('ModelSearchBox', 'ModelSortCombo', 'SortDirectionButton', 'HideBlockedCheck',
+                      'FavoriteToggleButton', 'FilterSummaryText')) {
+        Assert ($statusXaml -match [regex]::Escape('AutomationProperties.AutomationId="' + $id + '"')) `
+            "상태 창 정렬·검색·즐겨찾기 자동화 ID $id"
+    }
+    $catalogCode = Read-Text 'src\ScreenSaverCraft.App\Ai\AiProviderCatalog.cs'
+    Assert ($catalogCode -match 'ToggleFavorite' -and $catalogCode -match 'IsFavoriteId' -and
+            $catalogCode -match 'MaxFavoriteProviders') '즐겨찾기 모델 영속 관리'
+    $storeCode = Read-Text 'src\ScreenSaverCraft.App\Ai\AiDirectoryStore.cs'
+    Assert ($storeCode -match 'Favorites' -and $storeCode -match 'Version = 3') `
+        '즐겨찾기 목록을 포함한 자동 점검 저장 스키마'
+    Assert ((Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs') -match
+            '즐겨찾기 모델은 재시작 후에도 목록 맨 위에 고정') '즐겨찾기 영속 스모크 테스트 포함'
+    $generateXaml = Read-Text 'src\ScreenSaverCraft.App\Windows\AiGenerateWindow.xaml'
+    Assert ($generateXaml -match 'AutomationProperties.AutomationId="ModelReasonText"') `
+        'AI 생성 창 제외·회피 모델 사유 표시 영역'
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Windows\AiGenerateWindow.xaml.cs') -match
+            'AiStatusTracker\.DescribeUnavailable' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Ai\AiStatus.cs') -match 'DescribeUnavailable') `
+        'AI 생성 창에 차단·비활성 사유 연결'
+    Assert ((Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs') -match
+            '생성 창에서 차단·비활성 사유 노출') '생성 창 사유 표시 스모크 테스트 포함'
+    Assert ($directoryMonitor -notmatch 'sk-[A-Za-z0-9]|Authorization') '자동 점검에 비밀 키·인증 헤더 없음'
+    $qualityGenerator = Read-Text 'src\ScreenSaverCraft.App\Ai\RotatingAiGenerator.cs'
+    Assert ($qualityGenerator -match 'ProbeQualityAsync' -and $qualityGenerator -match 'AiProjectValidator\.Validate') `
+        '자동 등록 전 실제 프로젝트 JSON 품질 탐사'
+    Assert ((Read-Text 'tests\ScreenSaverCraft.SmokeTests\ScreenSaverCraft.SmokeTests.csproj') -match
+            'AiDirectoryModels\.cs') '자동 수집 모델 소스의 스모크 테스트 링크'
+    $aiStatusState = Read-Text 'src\ScreenSaverCraft.App\Ai\AiStatus.cs'
+    Assert ($aiStatusState -match 'IsBlocked' -and $aiStatusState -match 'InactiveReason' -and
+            $aiStatusState -match 'IReadOnlyList<AiProvider>\? visible') '차단·종료 사유를 표시하는 상태 목록'
+    $aiApp = Read-Text 'src\ScreenSaverCraft.App\App.xaml.cs'
+    Assert ($aiApp -match 'StartAiDirectoryMonitor' -and $aiApp -match 'OnExit' -and
+            $aiApp -match '_aiDirectoryMonitor\?\.Stop') '앱 시작·종료 시 자동 점검 서비스 관리'
+    $autoWindow = Read-Text 'src\ScreenSaverCraft.App\Windows\AiStatusWindow.xaml'
+    foreach ($id in @('AutoStatusText', 'AutoCheckButton', 'IntervalBox', 'AutoRegisterCheck',
+                      'MaxAutoBox', 'ApplySettingsButton', 'SettingsStatusText', 'AiHistoryList',
+                      'BlockToggleButton')) {
+        Assert ($autoWindow -match [regex]::Escape('AutomationProperties.AutomationId="' + $id + '"')) `
+            "자동 점검 UI 자동화 ID $id"
+    }
+    $smokeForAiDirectory = Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs'
+    Assert ($smokeForAiDirectory -match '모델 목록에서 사용 가능한 무료 모델만 자동 등록' -and
+            $smokeForAiDirectory -match '404/410 모델은 사용 목록에서 제거' -and
+            $smokeForAiDirectory -match '일시적인 5xx 오류는 모델을 제거하지 않고 건강도만 낮춤') `
+        '자동 점검·등록·제거 스모크 테스트 포함'
+    Assert ($smokeForAiDirectory -match '페이지 모델 목록을 따라가고' -and
+            $smokeForAiDirectory -match '연결은 되지만 JSON 생성이 실패한 모델은 자동 등록하지 않음' -and
+            $smokeForAiDirectory -match '404로 제외된 모델도 일정 시간 뒤 연결·품질 확인으로 복원' -and
+            $smokeForAiDirectory -match '사용자 차단 모델은 다음 점검과 재시작 후에도 자동 등록되지 않음' -and
+            $smokeForAiDirectory -match '점검 주기·자동 등록·상한 설정과 변경 이력을 재시작 후 유지') `
+        '발견 범위·품질·재활성화·차단·설정 고도화 스모크 테스트 포함'
+    $realuseAiDirectory = Read-Text 'tests\realuse\Verify-AiStatus.ps1'
+    Assert ($realuseAiDirectory -match '무료 AI 자동 점검 상태 표시' -and
+            $realuseAiDirectory -match '자동 점검 주기 변경이 상태에 반영' -and
+            $realuseAiDirectory -match '자동 수집 이력 목록 표시' -and
+            $realuseAiDirectory -match '모델 차단·해제 버튼 표시') `
+        '자동 점검·설정 UI 실사용 검증 포함'
+
+    $wheel = Read-Text 'src\ScreenSaverCraft.App\Controls\ColorWheel.cs'
+    Assert ($wheel -match 'class ColorWheel' -and $wheel -match 'OnCreateAutomationPeer') `
+        '원형 팔레트 컨트롤과 자동화 노출 등록'
+    $converter = Read-Text 'src\ScreenSaverCraft.App\Controls\HsvColorConverter.cs'
+    Assert ($converter -match 'RgbToHsv' -and $converter -match 'HsvToRgb') 'HSV 변환기 구현'
+    $picker = Read-Text 'src\ScreenSaverCraft.App\Windows\ColorPickerWindow.xaml'
+    Assert ($picker -match 'ColorWheel' -and $picker -match 'PresetColorRing') '색상 선택 창에 원형 팔레트 배치'
+    Assert (Test-Path (Join-Path $repo 'tests\realuse\Verify-Color.ps1')) '원형 팔레트 실사용 검증 스크립트 존재'
+
+    $mediaModels = Read-Text 'src\ScreenSaverCraft.App\MediaAi\MediaAiModels.cs'
+    foreach ($provider in @('Pollinations', 'OpenAI', 'Gemini', 'Runway', 'Custom')) {
+        Assert ($mediaModels -match "enum MediaProviderKind[\s\S]*?\b$provider\b") "미디어 제공자 $provider 등록"
+    }
+    foreach ($model in @('flux.1-schnell', 'veo-3.1-fast', 'gpt-image-2.5-sunburst',
+                         'gemini-nano-banana-2.1', 'seedance2_5')) {
+        Assert ($mediaModels -match [regex]::Escape($model)) "미디어 기본 모델 $model 등록"
+    }
+    $keyStore = Read-Text 'src\ScreenSaverCraft.App\MediaAi\ApiKeyStore.cs'
+    Assert ($keyStore -match 'ProtectedData\.Protect' -and
+            $keyStore -match 'DataProtectionScope\.CurrentUser' -and
+            $keyStore -match 'media-keys\.bin') 'DPAPI CurrentUser 키 파일 저장'
+    Assert ($keyStore -notmatch 'File\.WriteAllText') '키 파일에 평문 기록 없음'
+    $generation = Read-Text 'src\ScreenSaverCraft.App\MediaAi\MediaGenerationService.cs'
+    Assert ($generation -match 'ProjectStore\.ImportMedia' -and
+            $generation -match 'wssc-media-\{Guid\.NewGuid\(\):N\}') '생성 바이트만 내부 자산으로 가져오기'
+    Assert ($generation -match 'Uri\.UriSchemeHttp' -and
+            $generation -match 'Uri\.UriSchemeHttps' -and
+            $generation -match '안전하지 않은 미디어 URL') 'http/https 미디어 URL만 허용'
+    Assert ($generation -match 'Replace\(key, "\*\*\*"') '오류 메시지의 API 키 마스킹'
+    foreach ($pair in @(
+        @('src\ScreenSaverCraft.App\Windows\ApiKeysWindow.xaml', 'ProviderCombo', '키 관리 제공자 선택'),
+        @('src\ScreenSaverCraft.App\Windows\ApiKeysWindow.xaml', 'SaveKeyButton', '키 저장 버튼'),
+        @('src\ScreenSaverCraft.App\Windows\MediaGenerateWindow.xaml', 'GenerateButton', '미디어 생성 버튼'),
+        @('src\ScreenSaverCraft.App\Windows\MediaGenerateWindow.xaml', 'ResultList', '미디어 생성 결과 목록'),
+        @('src\ScreenSaverCraft.App\Windows\EditorWindow.xaml', 'ApiKeysButton', '편집기 키 관리 버튼'),
+        @('src\ScreenSaverCraft.App\Windows\EditorWindow.xaml', 'MediaGenerateButton', '편집기 미디어 생성 버튼'))) {
+        Assert ((Read-Text $pair[0]) -match [regex]::Escape('AutomationProperties.AutomationId="' + $pair[1] + '"')) `
+            "$($pair[2]) 자동화 ID"
+    }
+    Assert (Test-Path (Join-Path $repo 'tests\realuse\Verify-MediaAi.ps1')) '키 기반 미디어 실사용 검증 스크립트 존재'
+    Assert ((Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs') -match 'DPAPI 키 파일 왕복') `
+        'DPAPI 키 저장소 스모크 테스트 포함'
+
+    $gifModels = Read-Text 'src\ScreenSaverCraft.App\MediaAi\GifModels.cs'
+    Assert ($gifModels -match 'enum GifFrameSource' -and $gifModels -match 'AiImages' -and
+            $gifModels -match 'Video' -and $gifModels -match 'UserPhotos') 'GIF 프레임 출처 3종 정의'
+    $gifEncoder = Read-Text 'src\ScreenSaverCraft.App\MediaAi\GifEncoder.cs'
+    Assert ($gifEncoder -match 'GIF89a' -and $gifEncoder -match 'NETSCAPE2\.0' -and
+            $gifEncoder -match 'WriteLzw') '외부 의존성 없는 애니메이션 GIF 인코더'
+    Assert ($gifEncoder -match 'nextCode > \(1 << codeSize\)') 'GIF LZW 코드 폭 증가 규칙'
+    $gifLoader = Read-Text 'src\ScreenSaverCraft.App\MediaAi\GifFrameLoader.cs'
+    Assert ($gifLoader -match 'AllowedExtensions' -and $gifLoader -match 'File\.Exists') '사용자 사진 경로·확장자 검증'
+    $gifService = Read-Text 'src\ScreenSaverCraft.App\MediaAi\GifGenerationService.cs'
+    Assert ($gifService -match 'ProjectStore\.ImportMedia' -and
+            $gifService -match 'ValidateAndGetExtension' -and $gifService -match 'File\.Delete') `
+        'GIF 결과만 내부 자산으로 유지하고 중간 파일 정리'
+    $gifWindow = Read-Text 'src\ScreenSaverCraft.App\Windows\MediaGenerateWindow.xaml'
+    foreach ($id in @('KindCombo', 'GifSourceCombo', 'GifFrameCombo', 'GifDelayBox', 'GifSizeCombo', 'PickPhotosButton')) {
+        Assert ($gifWindow -match [regex]::Escape('AutomationProperties.AutomationId="' + $id + '"')) `
+            "GIF 생성 UI 자동화 ID $id"
+    }
+    $gifCode = Read-Text 'src\ScreenSaverCraft.App\Windows\MediaGenerateWindow.xaml.cs'
+    Assert ($gifCode -match 'GifGenerationService' -and $gifCode -match 'GifGenerateRequest' -and
+            $gifCode -match 'OpenFileDialog') 'GIF 생성 UI와 서비스·사진 선택 연결'
+    $smokeForGif = Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs'
+    Assert ($smokeForGif -match 'GIF 프레임별로 서로 다른 픽셀이 복원' -and
+            $smokeForGif -match '사용자 사진 여러 장을 애니메이션 GIF로 합성' -and
+            $smokeForGif -match 'AI 이미지 프레임을 GIF로 합성' -and
+            $smokeForGif -match '생성 영상에서 프레임을 추출해 GIF로 합성') 'GIF 3출처 스모크 테스트 포함'
+    Assert ((Read-Text 'tests\realuse\Verify-MediaAi.ps1') -match '사용자 사진 여러 장으로 애니메이션 GIF') `
+        'GIF UI 실사용 검증 포함'
+
+    # AI 자동 제작의 키 없는 이미지·애니메이션 첨부
+    $keylessService = Read-Text 'src\ScreenSaverCraft.App\MediaAi\KeylessImageGenerationService.cs'
+    Assert ($keylessService -match 'DefaultImageEndpoint' -and $keylessService -match 'image\.pollinations\.ai' -and
+            $keylessService -notmatch 'Authorization|Bearer|AddBearer') `
+        '키 없는 이미지 서비스는 고정 주소만 사용하고 인증 헤더 없음'
+    Assert ($keylessService -match 'MediaByteValidator\.ValidateAndGetExtension' -and
+            $keylessService -match 'ProjectStore\.ImportMedia' -and
+            $keylessService -match 'wssc-media-\{Guid\.NewGuid\(\):N\}') `
+        '키 없는 이미지도 시그니처 검증 후 GUID 내부 자산으로 저장'
+    Assert ($keylessService -match '안전하지 않은 이미지 생성 주소' -and
+            $keylessService -match 'string\.Empty') '키 없는 이미지 주소 검증과 빈 키 ID 유지'
+    Assert ($generateXaml -match 'AutomationProperties.AutomationId="AttachMediaCheck"' -and
+            $generateXaml -match 'AutomationProperties.AutomationId="MediaKindCombo"' -and
+            $generateXaml -match 'AutomationProperties.AutomationId="ResultMedia"') `
+        'AI 생성 창의 키 없는 미디어 옵션·결과 표시 자동화 ID'
+    $generateCode = Read-Text 'src\ScreenSaverCraft.App\Windows\AiGenerateWindow.xaml.cs'
+    Assert ($generateCode -match 'KeylessImageGenerationService' -and
+            $generateCode -match 'GifFrameSource\.SingleImageMotion' -and
+            $generateCode -match 'MediaProjectApplier\.Apply' -and
+            $generateCode -match 'ReleaseGeneratedAssets') `
+        'AI 생성 창이 키 없는 이미지/GIF를 편집기에 안전하게 연결'
+    Assert ($generateCode -match 'BuildMediaPrompt' -and $generateCode -notmatch 'result\.MediaFiles') `
+        '이미지 프롬프트는 사용자 입력에서 만들고 AI가 파일을 지정할 수 없음'
+    Assert ($gifModels -match 'SingleImageMotion' -and
+            (Read-Text 'src\ScreenSaverCraft.App\MediaAi\GifFrameLoader.cs') -match 'MotionFrames') `
+        '한 장의 이미지에서 모션 프레임을 만드는 애니메이션 GIF 경로'
+    $projectStore = Read-Text 'src\ScreenSaverCraft.Core\ProjectStore.cs'
+    Assert ($projectStore -match 'public static bool DeleteMedia' -and
+            $projectStore -match 'name\.Contains\("\.\."') '취소·되돌리기 자산 정리도 내부 파일 이름만 허용'
+    $keylessSmoke = Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs'
+    Assert ($keylessSmoke -match '키 없는 이미지가 내부 자산으로 저장되고 키 ID가 없음' -and
+            $keylessSmoke -match '키 없는 이미지 한 장으로 애니메이션 GIF 생성') `
+        '키 없는 미디어 스모크 테스트 포함'
+    $realuseAi = Read-Text 'tests\realuse\Verify-AI.ps1'
+    Assert ($realuseAi -match 'AttachMediaCheck' -and $realuseAi -match 'WSSC_AI_IMAGE_ENDPOINT' -and
+            $realuseAi -match '키 없는 이미지 요청에 인증 헤더 없음') '키 없는 미디어 실사용 검증 포함'
+
+    # 1.14.1 자아성찰 수정: 누수·표시 불일치·프로젝트 유실·선택 UI 연동
+    Assert ($keylessService -match 'static readonly HttpClient SharedClient' -and
+            $keylessService -match 'httpClient \?\? SharedClient' -and
+            $keylessService -match 'TimeSpan\.FromSeconds\(120\)') `
+        '키 없는 이미지 서비스가 공용 HTTP 클라이언트를 재사용'
+    Assert ($generateCode -match 'BuildOptionSummary\(options' -and
+            $generateCode -match 'mediaApplied') `
+        'AI 생성 결과 옵션 요약이 실제 적용본 기준으로 계산됨'
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml.cs') -match 'mediaWarning' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml.cs') -notmatch '생성된 미디어를 추가할 수 없습니다[\s\S]{0,160}return;') `
+        '미디어를 붙이지 못해도 AI 텍스트 프로젝트는 유지'
+    Assert ($generateXaml -match 'x:Name="MediaKindCombo"[\s\S]{0,320}IsEnabled="\{Binding IsChecked, ElementName=AttachMediaCheck\}"') `
+        '미디어 종류 콤보가 자동 첨부 선택과 연동'
+    Assert ($keylessSmoke -match '내부 자산을 파일 이름으로 삭제' -and
+            $keylessSmoke -match '자산 정리에서 드라이브·구분자·빈 값 거부') `
+        '자산 정리 경계 스모크 테스트 포함'
+
+    $presets = Read-Text 'src\ScreenSaverCraft.App\Options\TemplatePresets.cs'
+    Assert ([regex]::Matches($presets, 'P\(Templates\.').Count -eq 42) '14종 템플릿 × 3종 프리셋 카탈로그'
+    Assert ($presets -match 'ForbiddenKeys[\s\S]{0,240}MediaFiles[\s\S]{0,120}LockOnExit' -and
+            $presets -match 'MatchId' -and $presets -match 'IdFromName' -and $presets -match 'ResolveId') `
+        '프리셋의 차단 키·복원·추천 규칙'
+    $optionsXaml = Read-Text 'src\ScreenSaverCraft.App\Controls\OptionsPanel.xaml'
+    Assert ($optionsXaml -match 'AutomationProperties.AutomationId="PresetCombo"') '옵션 패널 프리셋 자동화 ID'
+    $optionsCode = Read-Text 'src\ScreenSaverCraft.App\Controls\OptionsPanel.xaml.cs'
+    Assert ($optionsCode -match 'Preset_SelectionChanged' -and
+            $optionsCode -match 'TemplatePresetCatalog\.Apply' -and
+            $optionsCode -match 'TemplatePresetCatalog\.MatchId') '프리셋 선택·템플릿 전환 복원 구현'
+    $validatorCode = Read-Text 'src\ScreenSaverCraft.App\Ai\AiProjectValidator.cs'
+    Assert ($validatorCode -match 'string PresetId' -and $validatorCode -match 'preset\.Name') `
+        'AI 추천 근거에 프리셋 포함'
+    $generatorCode = Read-Text 'src\ScreenSaverCraft.App\Ai\PresetProjectGenerator.cs'
+    Assert ($generatorCode -match 'TemplatePresetCatalog\.Apply' -and $generatorCode -match 'preset\.Name') `
+        '규칙 기반 생성도 프리셋에서 시작'
+    $mediaApplier = Read-Text 'src\ScreenSaverCraft.App\MediaAi\MediaProjectApplier.cs'
+    Assert ($mediaApplier -match 'IsInternalAsset' -and $mediaApplier -match 'seen\.Add' -and
+            $mediaApplier -match 'applied\.PresetId|MediaApplyResult\(target, candidates\.Count, preset\.Id') `
+        '생성 미디어의 안전한 자산 검사와 프리셋 전달'
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Windows\MediaGenerateWindow.xaml.cs') -match 'GenerationPrompt') `
+        '생성 프롬프트를 옵션 추천에 재사용'
+    $editorCode = Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml.cs'
+    Assert ($editorCode -match 'applied\.PresetId' -and $editorCode -match 'IdFromName') `
+        '편집기가 AI·미디어 프리셋을 패널에 반영'
+    $aiGenerate = Read-Text 'src\ScreenSaverCraft.App\Windows\AiGenerateWindow.xaml'
+    foreach ($id in @('ResultChanges', 'UndoButton')) {
+        Assert ($aiGenerate -match [regex]::Escape('AutomationProperties.AutomationId="' + $id + '"')) `
+            "AI 생성 결과 미리보기 자동화 ID $id"
+    }
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Windows\AiGenerateWindow.xaml.cs') -match 'Undo_Click' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Ai\AiProjectValidator.cs') -match 'DescribeChanges') `
+        'AI 생성 결과 되돌리기·변경 내역 연결'
+    $generateCode = Read-Text 'src\ScreenSaverCraft.App\Windows\AiGenerateWindow.xaml.cs'
+    Assert ($generateCode -match 'Catalog\.SettingsChanged' -and $generateCode -match 'Catalog_SettingsChanged') `
+        '상태 창 설정 변경 시 생성 창 모델 목록 즉시 갱신'
+    $reviewScript = Read-Text 'tests\realuse\Invoke-SelfReview.ps1'
+    Assert ($reviewScript -match [regex]::Escape('$RealuseEvery') -and
+            $reviewScript -match [regex]::Escape('$round % $RealuseEvery -eq 0')) `
+        '자아성찰의 실사용 검증 병행 간격 설정'
+    Assert ($reviewScript -match '항목: ' -and
+            $reviewScript.Contains('$_ -replace ''^FAIL')) `
+        '실사용 실패 시 실패 항목 이름 기록'
+    $smokeCode = Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs'
+    Assert ($smokeCode -match '14종 템플릿 × 3종 프리셋 등록' -and
+            $smokeCode -match '안전한 자산이 없으면 템플릿·프리셋·잠금 설정을 바꾸지 않음') `
+        '프리셋·미디어 안전성 스모크 테스트 포함'
+    Assert ((Read-Text 'tests\realuse\Verify-EditorUI.ps1') -match 'PresetCombo') `
+        '프리셋 UI 실사용 검증 포함'
+
+    foreach ($url in @('https://github.com/ahbiyout-all/windows-screen-SaverCraft',
+                       'https://ahbiyoutvibe.blogspot.com/')) {
+        Assert ((Read-Text 'README.md') -match [regex]::Escape($url)) "브랜드 링크 $url"
+    }
+    $about = Read-Text 'src\ScreenSaverCraft.App\Windows\AboutWindow.xaml'
+    Assert ($about -match 'AhBiYout|청운정보시스템') 'About 창 제작자 표기'
+    Assert ((Read-Text 'README.md') -match 'MIT License|MIT 라이선스') 'MIT 라이선스 표기'
+    $releaseGuide = Read-Text 'docs\RELEASE.md'
+    Assert ($releaseGuide -match '검증 결과 수치는 실행 로그를 확인한 뒤에만 기재' -and
+            $releaseGuide -match '미실행 항목은 `미실행`으로 표시' -and
+            $releaseGuide -match '실제 실행 로그') '배포 문서의 검증 결과 기재 규칙'
+    Assert ((Read-Text 'docs\releases\TEMPLATE.md') -match '검증을 실제로 실행한 뒤') `
+        '패치노트 템플릿의 검증 결과 기재 규칙'
+
+    $appXaml = Read-Text 'src\ScreenSaverCraft.App\App.xaml'
+    Assert ($appXaml -match 'IsEnabled" Value="False"[\s\S]{0,120}#FF374151') `
+        '비활성 버튼의 어두운 글자 지정'
+    $aiXaml = Read-Text 'src\ScreenSaverCraft.App\Windows\AiGenerateWindow.xaml'
+    $moodCombo = [regex]::Match($aiXaml, '<ComboBox x:Name="MoodCombo"[\s\S]*?</ComboBox>').Value
+    Assert ($moodCombo -ne '' -and $moodCombo -notmatch 'Foreground="White"') `
+        '분위기 콤보의 밝은 배경에 흰 글자 금지'
+    $statusXaml = Read-Text 'src\ScreenSaverCraft.App\Windows\AiStatusWindow.xaml'
+    Assert ($statusXaml -match 'GridViewColumnHeader[\s\S]{0,300}Foreground" Value="White"') `
+        'AI 상태 열 머리글의 대비색 지정'
+    Assert ($statusXaml -match 'VirtualizingStackPanel\.IsVirtualizing="False"') `
+        'AI 상태 목록의 전체 행 UI 자동화 노출'
+
+    $options = Read-Text 'src\ScreenSaverCraft.Core\SaverOptions.cs'
+    foreach ($template in @('starfield', 'bubbles', 'matrix', 'particles', 'slideshow', 'video',
+                            'clocktext', 'aurora', 'snow', 'fireworks', 'aiart',
+                            'threedshape', 'threedgalaxy', 'threedparticles')) {
+        Assert ($options -match [regex]::Escape("`"$template`"")) "템플릿 $template 등록"
+    }
+
+    foreach ($file in @('publish\Windows Screen SaverCraft.exe', 'publish\Windows Screen SaverCraft.scr',
+                        'installer\output\Windows Screen SaverCraft Setup.exe')) {
+        Assert (Test-Path (Join-Path $repo $file)) "빌드 산출물 $file"
+    }
+
+    $installed = Join-Path $env:LOCALAPPDATA 'Programs\Windows Screen SaverCraft\Windows Screen SaverCraft.exe'
+    if (Test-Path $installed) {
+        $fileVersion = (Get-Item $installed).VersionInfo.ProductVersion
+        Assert ($fileVersion -eq $version) "설치본 제품 버전 $fileVersion"
+    }
+
+    $broken = @()
+    Get-ChildItem -Recurse -Include *.md -Path $repo |
+        Where-Object { $_.FullName -notmatch '\\(bin|obj|publish|installer)\\' } |
+        ForEach-Object {
+            foreach ($m in [regex]::Matches([IO.File]::ReadAllText($_.FullName), '\[[^\]]*\]\(([^)\s]+)\)')) {
+                $target = ($m.Groups[1].Value -split '#')[0]
+                if ($target -eq '' -or $target -match '^(https?:|mailto:)') { continue }
+                $path = [IO.Path]::GetFullPath((Join-Path $_.Directory.FullName ($target -replace '%20', ' ')))
+                if (-not (Test-Path $path)) { $broken += $target }
+            }
+        }
+    Assert ($broken.Count -eq 0) "깨진 문서 링크 $($broken.Count)건"
+
+    return @{ Pass = $state.Pass; Failed = $state.Failed.ToArray() }
+}
+
+function Invoke-Smoke {
+    try {
+        $out = & dotnet run --project tests/ScreenSaverCraft.SmokeTests -c Release --no-build 2>&1
+        $code = $LASTEXITCODE
+        $passes = @($out | Select-String -SimpleMatch 'PASS').Count
+        $fails = @($out | Select-String -SimpleMatch 'FAIL').Count
+        return @{ Ok = ($code -eq 0 -and $fails -eq 0); Pass = $passes; Fail = $fails }
+    }
+    catch {
+        return @{ Ok = $false; Pass = 0; Fail = 1 }
+    }
+}
+
+function Invoke-Realuse([string]$script) {
+    try {
+        $out = @(& pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo "tests\realuse\$script") 2>&1 |
+            ForEach-Object { $_.ToString() })
+        $code = $LASTEXITCODE
+        $passes = @($out | Where-Object { $_ -like 'PASS *' }).Count
+        $failLines = @($out | Where-Object { $_ -like 'FAIL *' })
+        # 어느 검증 항목이 실패했는지 로그에 남겨 간헐적 실패의 원인을 추적할 수 있게 한다.
+        $names = @($failLines | ForEach-Object { ($_ -replace '^FAIL\s+', '').Trim() } | Where-Object { $_ -ne '' })
+        return @{ Ok = ($code -eq 0 -and $failLines.Count -eq 0); Pass = $passes; Fail = $failLines.Count; Names = $names }
+    }
+    catch {
+        return @{ Ok = $false; Pass = 0; Fail = 1; Names = @('스크립트 예외') }
+    }
+}
+
+# --no-build로 반복 실행하므로 최신 소스를 한 번 빌드해 둔다.
+& dotnet build 'Windows Screen SaverCraft.slnx' -c Release 2>&1 | Out-Null
+if ($LASTEXITCODE -ne 0) { throw '사전 빌드에 실패했습니다.' }
+
+$rows = [Collections.Generic.List[string]]::new()
+$allFailed = [Collections.Generic.List[string]]::new()
+$executedReal = [Collections.Generic.List[string]]::new()
+$sw = [Diagnostics.Stopwatch]::StartNew()
+
+for ($round = 1; $round -le $Rounds; $round++) {
+    $item = $focus[($round - 1) % $focus.Count]
+    $static = Test-StaticInvariants
+    $smoke = Invoke-Smoke
+    $real = $null
+    $shouldRunReal = -not $SkipRealuse -and
+        ($round -le $focus.Count -or ($RealuseEvery -gt 0 -and $round % $RealuseEvery -eq 0))
+    if ($shouldRunReal) {
+        $real = Invoke-Realuse $item.Script
+        $executedReal.Add($item.Script)
+    }
+
+    foreach ($f in $static.Failed) {
+        $message = "라운드 $round 정적: $f"
+        $allFailed.Add($message)
+        Write-Host "FAIL $message"
+    }
+    if (-not $smoke.Ok) {
+        $message = "라운드 $round 스모크: PASS=$($smoke.Pass) FAIL=$($smoke.Fail)"
+        $allFailed.Add($message)
+        Write-Host "FAIL $message"
+    }
+    if ($real -and -not $real.Ok) {
+        $items = if ($real.Names.Count -gt 0) { " (항목: $(($real.Names | Select-Object -Unique) -join ', '))" } else { '' }
+        $message = "라운드 $round 실사용($($item.Script)): PASS=$($real.Pass) FAIL=$($real.Fail)$items"
+        $allFailed.Add($message)
+        # 로그는 마지막에 기록되므로 장시간 실행 도중 실패해도 즉시 확인할 수 있게 출력한다.
+        Write-Host "FAIL $message"
+    }
+
+    $realText = if ($real) { "$($real.Pass)/$($real.Fail)" } else { '-' }
+    $rows.Add("| $round | $($item.Name) | $($static.Pass) / $($static.Failed.Count) | $($smoke.Pass) / $($smoke.Fail) | $realText |")
+    if ($round % 10 -eq 0 -or $round -eq $Rounds) {
+        Write-Host ("라운드 {0}/{1} 완료 ({2:N0}초, 누적 실패 {3})" -f $round, $Rounds, $sw.Elapsed.TotalSeconds, $allFailed.Count)
+    }
+}
+
+$lines = [Collections.Generic.List[string]]::new()
+$lines.Add("# 기능별 자아성찰 ${Rounds}회 반복 로그")
+$lines.Add('')
+$lines.Add("- 실행 날짜: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')")
+$lines.Add("- 반복 횟수: $Rounds")
+$lines.Add("- 실패 건수: $($allFailed.Count)")
+$lines.Add("- 총 소요 시간: $([math]::Round($sw.Elapsed.TotalSeconds))초")
+$lines.Add("- 실사용 검증 생략: $($SkipRealuse.IsPresent)")
+$lines.Add("- 실사용 검증 간격: ${RealuseEvery}라운드(초기 기능 수 $($focus.Count)개에 대해서는 반복 시작부터 포함)")
+$lines.Add("- 실행한 실사용 스크립트: $(if ($executedReal.Count -eq 0) { '없음' } else { (($executedReal | Group-Object | ForEach-Object { "$($_.Name) $($_.Count)회" }) -join ', ') })")
+$lines.Add('')
+$realNote = if ($SkipRealuse) {
+    '실사용 검증은 생략하고 정적 불변식과 스모크 테스트만 반복했습니다.'
+} else {
+    "기능 초점을 돌려 실사용 검증을 병행했습니다(초기 기능 수만큼 + 이후 ${RealuseEvery}라운드마다; 이번 ${Rounds}회에서는 $(@($executedReal | Select-Object -Unique).Count)종 실행)."
+}
+$lines.Add("매 라운드마다 버전·브랜드·AI 모델·템플릿·문서 링크 등 정적 불변식을 검사하고 스모크 테스트를 실행했습니다. $realNote")
+$lines.Add('')
+$lines.Add('| 라운드 | 기능 초점 | 정적 PASS/FAIL | 스모크 PASS/FAIL | 실사용 PASS/FAIL |')
+$lines.Add('| ---: | --- | ---: | ---: | ---: |')
+foreach ($r in $rows) { $lines.Add($r) }
+$lines.Add('')
+if ($allFailed.Count -eq 0) {
+    $lines.Add('모든 라운드에서 실패가 없었습니다.')
+} else {
+    $lines.Add('## 실패 상세')
+    $lines.Add('')
+    foreach ($f in $allFailed) { $lines.Add("- $f") }
+}
+[IO.File]::WriteAllText((Join-Path $repo 'docs\self-review-log.md'), (($lines -join "`n") + "`n"), [Text.UTF8Encoding]::new($false))
+
+Write-Host ("자아성찰 완료: {0}회, 실패 {1}건, 로그 docs/self-review-log.md" -f $Rounds, $allFailed.Count)
+if ($allFailed.Count -gt 0) { exit 1 }

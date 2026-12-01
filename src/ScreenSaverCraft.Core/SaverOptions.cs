@@ -1,0 +1,131 @@
+namespace ScreenSaverCraft.Core;
+
+/// <summary>템플릿 종류.</summary>
+public static class Templates
+{
+    public const string Starfield = "starfield";
+    public const string Bubbles = "bubbles";
+    public const string Matrix = "matrix";
+    public const string Particles = "particles";
+    public const string Slideshow = "slideshow";
+    public const string Video = "video";
+    public const string ClockText = "clocktext";
+    public const string Aurora = "aurora";
+    public const string Snow = "snow";
+    public const string Fireworks = "fireworks";
+    public const string AiArt = "aiart";
+    public const string ThreeDShape = "threedshape";
+    public const string ThreeDGalaxy = "threedgalaxy";
+    public const string ThreeDParticles = "threedparticles";
+
+    public static readonly string[] All =
+    [
+        Starfield, Bubbles, Matrix, Particles, Slideshow, Video, ClockText,
+        Aurora, Snow, Fireworks, AiArt,
+        ThreeDShape, ThreeDGalaxy, ThreeDParticles
+    ];
+}
+
+/// <summary>모든 템플릿이 공유하는 설정. JSON 직렬화에 적합한 단순 형식만 사용한다.</summary>
+public sealed class SaverOptions
+{
+    public string Template { get; set; } = Templates.Starfield;
+    public string BackgroundColor { get; set; } = "#05070F";
+
+    // 공통 애니메이션 옵션
+    public int Count { get; set; } = 160;
+    public double Speed { get; set; } = 1.0;
+    public int Size { get; set; } = 3;
+    public string PrimaryColor { get; set; } = "#FFFFFF";
+    public string SecondaryColor { get; set; } = "#4FC3F7";
+    public double Trail { get; set; } = 0.28;
+    public double Spread { get; set; } = 1.0;
+    public int MaxFps { get; set; } = 60;
+
+    // Matrix
+    public string MatrixCharacters { get; set; } = "0101101012103456789ABCDEFGHIJKLMNOPQRSTUVWXYZ가나다라마바사아자차카타파하";
+    public double MatrixGlow { get; set; } = 0.6;
+    public double MatrixGlitch { get; set; } = 0.08;
+
+    // Bubbles
+    public bool BubblePop { get; set; } = true;
+    public double BubbleLife { get; set; } = 6.0;
+    public double BubbleHighlight { get; set; } = 0.7;
+
+    // Particles
+    public int ParticleMode { get; set; } = 0; // 0: 방사, 1: 중력, 2: 와류, 3: 궤도, 4: 나비
+    public double ParticleTrail { get; set; } = 0.6;
+
+    // 시계 / 텍스트
+    public string Text { get; set; } = "Windows Screen SaverCraft";
+    public string FontFamilyName { get; set; } = "Malgun Gothic";
+    public int FontSize { get; set; } = 64;
+    public bool ShowClock { get; set; } = true;
+    public bool ShowDate { get; set; } = true;
+    public bool Use24Hour { get; set; } = true;
+    public string ClockPosition { get; set; } = "center";
+
+    // 이미지 / 영상
+    public string Transition { get; set; } = "fade";
+    public double SlideDuration { get; set; } = 5.0;
+    public double TransitionDuration { get; set; } = 1.0;
+    public string FitMode { get; set; } = "contain";
+    public bool Loop { get; set; } = true;
+    public bool Mute { get; set; } = true;
+    public double PlaybackRate { get; set; } = 1.0;
+    public bool Shuffle { get; set; } = false;
+    public bool KenBurns { get; set; } = true;
+    public double GifFps { get; set; } = 0; // 0: 원본 프레임레이트 사용
+    public List<string> MediaFiles { get; set; } = [];
+
+    // 별빛 고도화
+    public bool Nebula { get; set; } = true;
+    public double Twinkle { get; set; } = 0.6;
+
+    // 오로라
+    public string Palette { get; set; } = "#00E676,#4FC3F7,#7C4DFF,#EC407A";
+    public double AuroraGlow { get; set; } = 0.7;
+    public bool AuroraStars { get; set; } = true;
+
+    // 눈내림
+    public double SnowWind { get; set; } = 0.3;
+    public int SnowMinSize { get; set; } = 2;
+    public int SnowMaxSize { get; set; } = 8;
+    public double SnowSway { get; set; } = 0.5;
+    public bool SnowGradient { get; set; } = true;
+
+    // 불꽃놀이
+    public double LaunchInterval { get; set; } = 1.2;
+    public int BurstParticles { get; set; } = 90;
+    public double FireworksGravity { get; set; } = 0.05;
+
+    // 시계 / 문구 고도화
+    public bool AnalogClock { get; set; } = false;
+    public double TextGlow { get; set; } = 0.5;
+
+    // AI 아트 (AI 자동 제작 전용 템플릿)
+    public int AiArtStyle { get; set; } = 0; // 0: 흐르는 리본, 1: 소용돌이, 2: 파동
+    public double AiArtGlow { get; set; } = 0.7;
+    public double AiArtFlow { get; set; } = 1.0;
+    public bool AiArtShowText { get; set; } = true;
+
+    // 절차적 3D 템플릿 (외부 모델 파일 없이 코드로 메시를 만든다)
+    public string ThreeDModel { get; set; } = "torus"; // torus, knot, sphere, cube, icosa, random
+    public string ThreeDMode { get; set; } = "solid"; // solid, wireframe, points
+    public int ThreeDModelCount { get; set; } = 3;
+    public double ThreeDCameraDistance { get; set; } = 6.0;
+    public double ThreeDTilt { get; set; } = 0.25;
+    public double ThreeDGlow { get; set; } = 0.6;
+    public bool ThreeDOrbit { get; set; } = true;
+    public int ThreeDArms { get; set; } = 4;
+    public string ThreeDParticleMode { get; set; } = "orbit"; // orbit, vortex, fountain
+
+    // 런타임
+    public bool LockOnExit { get; set; } = false;
+
+    public SaverOptions Clone()
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(this);
+        return System.Text.Json.JsonSerializer.Deserialize<SaverOptions>(json)!;
+    }
+}

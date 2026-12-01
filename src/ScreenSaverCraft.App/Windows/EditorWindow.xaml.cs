@@ -1,0 +1,450 @@
+using ScreenSaverCraft.App.MediaAi;
+using ScreenSaverCraft.App.Options;
+using ScreenSaverCraft.Core;
+using Microsoft.Win32;
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+
+namespace ScreenSaverCraft.App.Windows;
+
+public partial class EditorWindow : Window
+{
+    // 실제 허용 범위(60~86400초) 안에서 자주 쓰는 값만 목록으로 제공하고 나머지는 직접 입력한다.
+    private static readonly int[] IdlePresets = [60, 120, 180, 300, 600, 900, 1200, 1800, 3600, 7200, 14400, 86400];
+
+    private ScreenSaverProject _project = ScreenSaverProject.CreateDefault();
+    private string? _currentFilePath;
+    private string? _exportedPath;
+    private bool _dirty;
+    private bool _loading = true;
+    private bool _idleUpdating;
+    private bool _idleInvalid;
+
+    public EditorWindow()
+    {
+        InitializeComponent();
+        TemplateList.ItemsSource = TemplateCatalog.Items;
+        IdleBox.ItemsSource = IdlePresets;
+        PreviewView.Options = _project.Options;
+        OptionsPane.SetOptions(_project.Options);
+        OptionsPane.OptionsChanged += MarkProjectChanged;
+        // 미디어는 같은 SaverOptions 객체의 목록을 직접 수정하므로 프리뷰에 소스 재설정을 알린다.
+        OptionsPane.MediaChanged += () => PreviewView.Refresh();
+        TemplateList.SelectedIndex = 0;
+        NameBox.Text = _project.Name;
+        SetIdleText(_project.IdleSeconds);
+        _loading = false;
+        UpdateStatus();
+        Closing += EditorWindow_Closing;
+    }
+
+    private void EditorWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (!ConfirmDiscard("종료하시겠습니까?")) e.Cancel = true;
+        else Application.Current.Shutdown();
+    }
+
+    /// <summary>저장하지 않은 변경을 버리는 작업 전에 공통으로 확인한다.</summary>
+    private bool ConfirmDiscard(string action)
+    {
+        if (!_dirty) return true;
+        return MessageBox.Show($"저장하지 않은 변경사항이 있습니다. {action}", "Windows Screen SaverCraft",
+            MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+    }
+
+    /// <summary>프로젝트가 바뀌면 이전에 내보낸 .scr은 더 이상 현재 설정과 일치하지 않는다.</summary>
+    private void MarkProjectChanged()
+    {
+        _dirty = true;
+        _exportedPath = null;
+        // 렌더 엔진이 옵션 시그니처를 직접 감지하므로 매 입력마다 리셋하지 않는다.
+        // 리셋은 프로젝트를 통째로 바꾸는 적용 지점에서 한 번만 수행한다.
+    }
+
+    private void SetIdleText(int seconds)
+    {
+        _idleUpdating = true;
+        IdleBox.Text = seconds.ToString(CultureInfo.InvariantCulture);
+        _idleUpdating = false;
+        _idleInvalid = false;
+    }
+
+    private bool EnsureIdleValid()
+    {
+        if (!_idleInvalid) return true;
+        MessageBox.Show("대기 시간은 60~86400초의 숫자여야 합니다. 이전 값으로 복원합니다.",
+            "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+        SetIdleText(_project.IdleSeconds);
+        return false;
+    }
+
+    private void Template_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || TemplateList.SelectedItem is not TemplateInfo info) return;
+        _project.Options.Template = info.Id;
+        OptionsPane.SetOptions(_project.Options);
+        // 템플릿도 같은 옵션 객체를 수정하므로 영상 레이어를 다시 구성한다.
+        PreviewView.Refresh();
+        MarkProjectChanged();
+    }
+
+    private void Name_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (_loading) return;
+        _project.Name = NameBox.Text;
+        MarkProjectChanged();
+    }
+
+    /// <summary>ComboBox에서 항목을 고르거나 직접 입력한 값을 프로젝트에 반영한다.</summary>
+    private bool TryApplyIdle()
+    {
+        if (int.TryParse(IdleBox.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) &&
+            seconds is >= 60 and <= 86400)
+        {
+            if (_project.IdleSeconds != seconds)
+            {
+                _project.IdleSeconds = seconds;
+                MarkProjectChanged();
+            }
+            _idleInvalid = false;
+            return true;
+        }
+        _idleInvalid = true;
+        return false;
+    }
+
+    private void Idle_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || _idleUpdating) return;
+        TryApplyIdle();
+    }
+
+    private void Idle_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        TryApplyIdle();
+        EnsureIdleValid();
+    }
+
+    private void New_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ConfirmDiscard("새 프로젝트로 바꾸시겠습니까?")) return;
+        _project = ScreenSaverProject.CreateDefault();
+        _currentFilePath = null;
+        _exportedPath = null;
+        NameBox.Text = _project.Name;
+        SetIdleText(_project.IdleSeconds);
+        TemplateList.SelectedIndex = 0;
+        OptionsPane.SetOptions(_project.Options);
+        PreviewView.Options = _project.Options;
+        _dirty = false;
+        UpdateStatus("새 프로젝트를 만들었습니다.");
+    }
+
+    private void Open_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Filter = $"Windows Screen SaverCraft 프로젝트|*{ProjectStore.FileExtension}|모든 파일|*.*"
+        };
+        if (dialog.ShowDialog() != true) return;
+        if (!ConfirmDiscard("선택한 프로젝트를 여시겠습니까?")) return;
+        try
+        {
+            _project = ProjectStore.Load(dialog.FileName);
+            _currentFilePath = dialog.FileName;
+            _exportedPath = null;
+            var index = TemplateCatalog.Items.ToList().FindIndex(t => t.Id == _project.Options.Template);
+            _loading = true;
+            try
+            {
+                NameBox.Text = _project.Name;
+                SetIdleText(_project.IdleSeconds);
+                // 목록에 없는 템플릿을 0번으로 바꾸면 열기 즉시 프로젝트가 손상된다.
+                TemplateList.SelectedIndex = index;
+                OptionsPane.SetOptions(_project.Options);
+                PreviewView.Options = _project.Options;
+            }
+            finally { _loading = false; }
+            PreviewView.Refresh();
+            _dirty = false;
+            UpdateStatus(index < 0
+                ? $"'{Path.GetFileName(dialog.FileName)}'을(를) 열었습니다. (알 수 없는 템플릿은 원본 값을 유지)"
+                : $"'{Path.GetFileName(dialog.FileName)}'을(를) 열었습니다.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"프로젝트를 열 수 없습니다: {ex.Message}", "오류", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void Save_Click(object sender, RoutedEventArgs e)
+    {
+        if (!EnsureIdleValid()) return;
+        var path = _currentFilePath;
+        if (string.IsNullOrEmpty(path))
+        {
+            var dialog = new SaveFileDialog
+            {
+                Filter = $"Windows Screen SaverCraft 프로젝트|*{ProjectStore.FileExtension}",
+                FileName = SafeFileName(_project.Name) + ProjectStore.FileExtension
+            };
+            if (dialog.ShowDialog() != true) return;
+            path = dialog.FileName;
+        }
+        try
+        {
+            ProjectStore.Save(_project, path);
+            _currentFilePath = path;
+            _dirty = false;
+            UpdateStatus($"'{Path.GetFileName(path)}'에 저장했습니다.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"저장할 수 없습니다: {ex.Message}", "오류", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+
+        // 기본 화면보호기 설정 갱신은 별도 단계다. 실패해도 사용자가 선택한 파일은 이미 저장되었다.
+        try
+        {
+            ProjectStore.EnsureDirectories();
+            File.Copy(path, RuntimeProjectLoader.ActiveProjectPath, overwrite: true);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"프로젝트 파일은 저장했지만 기본 설정을 갱신하지 못했습니다: {ex.Message}",
+                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void AiGenerate_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new AiGenerateWindow { Owner = this };
+        bool? accepted;
+        // 모달 동안 편집기 미리보기와 동영상 재생을 멈춰 CPU/디코더 경합을 줄인다.
+        PreviewView.Pause();
+        try { accepted = dialog.ShowDialog(); }
+        finally { PreviewView.Resume(); }
+        if (accepted != true || dialog.GeneratedProject is null) return;
+        if (!ConfirmDiscard("생성한 프로젝트로 바꾸시겠습니까?"))
+        {
+            dialog.ReleaseGeneratedAssets();
+            return;
+        }
+
+        var project = dialog.GeneratedProject;
+        var assets = dialog.GeneratedAssets.ToList();
+        MediaApplyResult? mediaApplied = null;
+        var mediaWarning = string.Empty;
+        if (assets.Count > 0)
+        {
+            mediaApplied = MediaProjectApplier.Apply(project.Options, assets, dialog.GenerationPrompt);
+            if (mediaApplied.AddedCount == 0)
+            {
+                // 미디어를 붙이지 못해도 AI가 만든 텍스트 프로젝트는 버리지 않는다.
+                dialog.ReleaseGeneratedAssets();
+                mediaApplied = null;
+                mediaWarning = " 생성된 미디어는 안전하게 추가할 수 없어 이번에는 적용하지 않았습니다.";
+            }
+        }
+
+        _project = project;
+        _currentFilePath = null;
+        _exportedPath = null;
+        var templateId = mediaApplied?.Template ?? _project.Options.Template;
+        var presetId = mediaApplied?.PresetId ?? TemplatePresetCatalog.IdFromName(_project.Name);
+        var index = TemplateCatalog.Items.ToList().FindIndex(t => t.Id == templateId);
+        _loading = true;
+        try
+        {
+            NameBox.Text = _project.Name;
+            SetIdleText(_project.IdleSeconds);
+            // 알 수 없는 템플릿이면 0번으로 덮어쓰지 않고 생성된 값을 유지한다.
+            TemplateList.SelectedIndex = index;
+            OptionsPane.SetOptions(_project.Options, presetId);
+            PreviewView.Options = _project.Options;
+        }
+        finally { _loading = false; }
+        PreviewView.Refresh();
+        _dirty = true;
+        var baseStatus = dialog.UsedFallback
+            ? "AI 연결 대신 기본 프리셋으로 생성했습니다."
+            : "AI가 프로젝트를 생성했습니다.";
+        var mediaStatus = mediaApplied is null
+            ? mediaWarning
+            : $" 키 없는 미디어 {mediaApplied.AddedCount}개를 추가했습니다.{mediaApplied.Summary}";
+        UpdateStatus((index < 0
+            ? baseStatus + " (알 수 없는 템플릿은 생성 값을 유지했습니다.)"
+            : baseStatus) + mediaStatus);
+    }
+
+    private void AiStatus_Click(object sender, RoutedEventArgs e)
+    {
+        new AiStatusWindow { Owner = this }.ShowDialog();
+    }
+
+    private void ApiKeys_Click(object sender, RoutedEventArgs e)
+    {
+        new ApiKeysWindow { Owner = this }.ShowDialog();
+    }
+
+    private void MediaGenerate_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new MediaGenerateWindow { Owner = this };
+        bool? accepted;
+        PreviewView.Pause();
+        try { accepted = dialog.ShowDialog(); }
+        finally { PreviewView.Resume(); }
+        if (accepted != true) return;
+
+        var assets = dialog.GeneratedAssets.ToList();
+        if (assets.Count == 0) return;
+        var applied = MediaProjectApplier.Apply(_project.Options, assets, dialog.GenerationPrompt);
+        if (applied.AddedCount == 0)
+        {
+            UpdateStatus("생성 결과를 추가할 수 없습니다. 안전한 내부 자산인지 확인해 주세요.");
+            return;
+        }
+
+        var index = TemplateCatalog.Items.ToList().FindIndex(t => t.Id == applied.Template);
+        _loading = true;
+        try
+        {
+            if (index >= 0) TemplateList.SelectedIndex = index;
+            OptionsPane.SetOptions(_project.Options, applied.PresetId);
+            PreviewView.Options = _project.Options;
+        }
+        finally { _loading = false; }
+        PreviewView.Refresh();
+        MarkProjectChanged();
+        UpdateStatus($"AI가 생성한 {applied.AddedCount}개 미디어를 추가했습니다.{applied.Summary}");
+    }
+
+    private void Test_Click(object sender, RoutedEventArgs e)
+    {
+        // 전체화면 테스트에서는 실제 작업 세션을 잠그지 않는다.
+        new RuntimeWindow(_project.Options.Clone(), shutdownOnClose: false, allowLock: false).Show();
+    }
+
+    private void Export_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Filter = "Windows 화면보호기|*.scr",
+            FileName = SafeFileName(_project.Name) + ".scr"
+        };
+        if (dialog.ShowDialog() != true) return;
+
+        var runtime = FindRuntimeBinary();
+        if (runtime is null)
+        {
+            MessageBox.Show("내보내기용 기본 .scr 파일을 찾을 수 없습니다.\n먼저 solution을 게시(publish)하거나 원본 런타임 .scr을 선택해 주세요.",
+                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Information);
+            var picker = new OpenFileDialog { Filter = "기본 런타임 .scr|*.scr" };
+            if (picker.ShowDialog() != true) return;
+            runtime = picker.FileName;
+        }
+        if (ScrPacker.HasEmbeddedPackage(runtime))
+        {
+            MessageBox.Show("이미 설정이 포함된 .scr입니다. 원본 런타임 .scr을 선택해 주세요.",
+                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        try
+        {
+            var package = ProjectStore.CreatePackage(_project);
+            ScrPacker.Pack(runtime, package, dialog.FileName);
+            _exportedPath = dialog.FileName;
+            UpdateStatus($"'{Path.GetFileName(dialog.FileName)}'로 내보냈습니다.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"내보내기 실패: {ex.Message}", "오류", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void Apply_Click(object sender, RoutedEventArgs e)
+    {
+        if (!EnsureIdleValid()) return;
+        var path = _exportedPath;
+        if (string.IsNullOrEmpty(path) || !File.Exists(path))
+        {
+            var picker = new OpenFileDialog { Filter = "화면보호기|*.scr" };
+            if (picker.ShowDialog() != true) return;
+            path = picker.FileName;
+        }
+        try
+        {
+            ScreensaverInstaller.Apply(path, _project.IdleSeconds);
+            _exportedPath = path;
+            UpdateStatus();
+            MessageBox.Show("화면보호기가 Windows에 적용되었습니다.", "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"적용 실패: {ex.Message}", "오류", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void Remove_Click(object sender, RoutedEventArgs e)
+    {
+        if (MessageBox.Show("화면보호기 설정을 해제하시겠습니까?", "Windows Screen SaverCraft",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        try
+        {
+            ScreensaverInstaller.Remove();
+            UpdateStatus();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"해제 실패: {ex.Message}", "오류", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void About_Click(object sender, RoutedEventArgs e)
+    {
+        new AboutWindow { Owner = this }.ShowDialog();
+    }
+
+    private void UpdateStatus(string? message = null)
+    {
+        var status = ScreensaverInstaller.GetStatus();
+        var appliedPath = status.ScreenSaverPath?.Trim().Trim('"').Trim();
+        var isOurs = appliedPath is not null && (
+            string.Equals(appliedPath, _exportedPath, StringComparison.OrdinalIgnoreCase) ||
+            appliedPath.StartsWith(AppContext.BaseDirectory.TrimEnd(
+                Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase));
+        var idleText = status.IdleFromFallback
+            ? $"대기 값 없음(기본 {status.IdleSeconds}초)"
+            : $"{status.IdleSeconds}초";
+        var installed = status.Active && appliedPath is not null
+            ? isOurs
+                ? $"적용됨: {Path.GetFileName(appliedPath)} ({idleText})"
+                : $"다른 화면보호기가 적용됨: {Path.GetFileName(appliedPath)} ({idleText})"
+            : "Windows 화면보호기: 미적용";
+        StatusText.Text = string.IsNullOrEmpty(message) ? installed : $"{message}  |  {installed}";
+    }
+
+    private static string SafeFileName(string name)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var result = new string(name.Select(c => invalid.Contains(c) ? '_' : c).ToArray());
+        return string.IsNullOrWhiteSpace(result) ? "Windows Screen SaverCraft" : result;
+    }
+
+    private static string? FindRuntimeBinary()
+    {
+        string[] candidates =
+        [
+            // publish.ps1과 설치본이 만드는 실제 파일명만 확인한다.
+            Path.Combine(AppContext.BaseDirectory, "publish", "Windows Screen SaverCraft.scr"),
+            Path.Combine(AppContext.BaseDirectory, "Windows Screen SaverCraft.scr")
+        ];
+        return candidates.FirstOrDefault(File.Exists);
+    }
+}

@@ -1,0 +1,343 @@
+#requires -Version 7.0
+<#!
+    편집기 UI를 UI Automation으로 실제 조작하여 다음을 검증한다.
+      1. 샘플 프로젝트 열기
+      2. '.scr 내보내기' 버튼으로 독립형 .scr 생성
+      3. 'Windows에 적용' 버튼으로 HKCU 레지스트리 변경
+      4. '적용 해제' 버튼으로 해제
+    레지스트리는 검증 전 상태로 반드시 복원한다.
+#>
+[CmdletBinding()]
+param(
+    [string]$ProjectPath = (Join-Path $PSScriptRoot '..\..\samples\버블.ssproj'),
+    [string]$OutputPath = (Join-Path ([IO.Path]::GetTempPath()) 'wssc_ui_verify\UIExport.scr')
+)
+
+$ErrorActionPreference = 'Stop'
+if (Test-Path $OutputPath) { Remove-Item $OutputPath -Force }
+$outDir = Split-Path $OutputPath -Parent
+if (-not (Test-Path $outDir)) { [IO.Directory]::CreateDirectory($outDir) | Out-Null }
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class WsscNative
+{
+    public delegate bool EnumProc(IntPtr hWnd, IntPtr lParam);
+    [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc callback, IntPtr lParam);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int maxCount);
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+    public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wParam, string lParam,
+        uint flags, uint timeout, out IntPtr result);
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SystemParametersInfo(uint action, uint param, IntPtr value, uint flags);
+
+    public static IntPtr Find(uint targetPid, string title)
+    {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows((h, _) =>
+        {
+            uint pid;
+            GetWindowThreadProcessId(h, out pid);
+            if (pid == targetPid)
+            {
+                var text = new StringBuilder(512);
+                GetWindowText(h, text, text.Capacity);
+                if (text.ToString() == title) { found = h; return false; }
+            }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+}
+'@
+
+$failures = [System.Collections.Generic.List[string]]::new()
+function Check([bool]$condition, [string]$name) {
+    Write-Host ("{0}  {1}" -f $(if ($condition) { 'PASS' } else { 'FAIL' }), $name)
+    if (-not $condition) { $failures.Add($name) }
+}
+function Wait-For([scriptblock]$predicate, [int]$timeoutMs = 12000, [int]$intervalMs = 200) {
+    $deadline = [Diagnostics.Stopwatch]::StartNew()
+    while ($deadline.ElapsedMilliseconds -lt $timeoutMs) {
+        $value = & $predicate
+        if ($value) { return $value }
+        Start-Sleep -Milliseconds $intervalMs
+    }
+    return $null
+}
+function Find-ById($parent, [string]$id, $controlType = $null) {
+    $condition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, $id)
+    if ($controlType) {
+        $condition = [System.Windows.Automation.AndCondition]::new($condition,
+            [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::ControlTypeProperty, $controlType))
+    }
+    return $parent.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+}
+function Invoke-Required($parent, [string]$id, [string]$description) {
+    $element = Find-ById $parent $id ([System.Windows.Automation.ControlType]::Button)
+    if ($null -eq $element) { throw "$description 버튼을 찾을 수 없습니다." }
+    $element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+}
+function Get-FileEdit($parent) {
+    # 파일 대화상자의 '파일 이름' 입력란: 열기=1148, 저장=1001
+    $edit = Find-ById $parent '1148' ([System.Windows.Automation.ControlType]::Edit)
+    if ($null -eq $edit) { $edit = Find-ById $parent '1001' ([System.Windows.Automation.ControlType]::Edit) }
+    return $edit
+}
+function Set-Value($element, [string]$value) {
+    if ($null -eq $element) { throw '입력 요소를 찾을 수 없습니다.' }
+    $element.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($value)
+}
+function Get-Value($element) {
+    return $element.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+}
+function Submit-FileDialog($parent, [string]$path, [string]$description) {
+    $edit = Wait-For { Get-FileEdit $parent }
+    if ($null -eq $edit) { throw "$description 대화상자가 열리지 않았습니다." }
+    Set-Value $edit $path
+    Invoke-Required $parent '1' "$description 확인"
+    $closed = Wait-For { $null -eq (Get-FileEdit $parent) }
+    if (-not $closed) { throw "$description 대화상자가 닫히지 않았습니다. (경로 확인: $path)" }
+}
+
+$ProjectPath = [IO.Path]::GetFullPath($ProjectPath)
+$OutputPath = [IO.Path]::GetFullPath($OutputPath)
+[IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($OutputPath)) | Out-Null
+
+# 레지스트리 스냅샷 (값 + 형식 + 존재 여부)
+$valueNames = @('ScreenSaveActive', 'SCRNSAVE.EXE', 'ScreenSaveTimeOut')
+$snapshot = @{}
+$readKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Control Panel\Desktop', $false)
+foreach ($name in $valueNames) {
+    $exists = $readKey.GetValueNames() -contains $name
+    $snapshot[$name] = [pscustomobject]@{
+        Exists = $exists
+        Value  = if ($exists) { $readKey.GetValue($name) } else { $null }
+        Kind   = if ($exists) { $readKey.GetValueKind($name) } else { $null }
+    }
+}
+$readKey.Close()
+if (-not ($snapshot['ScreenSaveActive'].Exists -and $snapshot['ScreenSaveTimeOut'].Exists)) {
+    throw '화면보호기 레지스트리 스냅샷을 만들 수 없어 검증을 중단합니다.'
+}
+
+$logPath = Join-Path $env:LOCALAPPDATA 'Windows Screen SaverCraft\error.log'
+$logBefore = if (Test-Path $logPath) { (Get-Item $logPath).LastWriteTime } else { $null }
+$exe = Join-Path $env:LOCALAPPDATA 'Programs\Windows Screen SaverCraft\Windows Screen SaverCraft.exe'
+$proc = $null
+
+try {
+    Check (Test-Path $ProjectPath) '샘플 프로젝트 존재'
+    Check (Test-Path $exe) '설치된 편집기 존재'
+
+    $proc = Start-Process -FilePath $exe -PassThru
+    $root = [System.Windows.Automation.AutomationElement]::RootElement
+    $pidCond = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $proc.Id)
+    $win = Wait-For {
+        $root.FindAll([System.Windows.Automation.TreeScope]::Children, $pidCond) | Select-Object -First 1
+    } 15000
+    Check ($null -ne $win) '편집기 창 표시'
+    if ($null -eq $win) { throw '편집기 창이 표시되지 않았습니다.' }
+
+    # 1. 프로젝트 열기
+    Invoke-Required $win 'OpenButton' '열기'
+    Submit-FileDialog $win $ProjectPath '열기'
+    $nameBox = Wait-For {
+        $box = Find-ById $win 'NameBox'
+        if ($box -and (Get-Value $box) -eq '버블') { $box }
+    }
+    Check ($null -ne $nameBox) '샘플 프로젝트 열림 (이름=버블)'
+
+    # 1-0. 템플릿 프리셋을 실제로 펼쳐 선택할 수 있어야 한다.
+    $presetCombo = Find-ById $win 'PresetCombo' ([System.Windows.Automation.ControlType]::ComboBox)
+    Check ($null -ne $presetCombo) '템플릿 프리셋 선택형 표시'
+    if ($null -eq $presetCombo) {
+        Check $false '프리셋 3종 목록 표시'
+        Check $false '프리셋 선택값 변경 반영'
+    }
+    else {
+        try {
+            $presetCombo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+            $presetItems = @($presetCombo.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                [System.Windows.Automation.PropertyCondition]::new(
+                    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                    [System.Windows.Automation.ControlType]::ListItem)))
+            Check ($presetItems.Count -ge 3) "프리셋 3종 목록 표시 ($($presetItems.Count)개)"
+            $selectionPattern = [System.Windows.Automation.SelectionPattern]::Pattern
+            $beforePreset = @($presetCombo.GetCurrentPattern($selectionPattern).Current.GetSelection())
+            $beforeName = if ($beforePreset.Count -gt 0) { $beforePreset[0].Current.Name } else { '' }
+            if ($presetItems.Count -ge 3) {
+                $presetItems[1].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            }
+            $presetCombo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse()
+            $afterPreset = @($presetCombo.GetCurrentPattern($selectionPattern).Current.GetSelection())
+            $afterName = if ($afterPreset.Count -gt 0) { $afterPreset[0].Current.Name } else { '' }
+            Check ($afterName -ne '' -and $afterName -ne $beforeName) '프리셋 선택값 변경 반영'
+        }
+        catch {
+            Check $false '프리셋 3종 목록 표시'
+            Check $false '프리셋 선택값 변경 반영'
+        }
+    }
+
+    # 1-1. 상단 대기(초)를 마우스로 선택할 수 있어야 한다.
+    $idleBox = Find-ById $win 'IdleBox' ([System.Windows.Automation.ControlType]::ComboBox)
+    Check ($null -ne $idleBox) '대기(초) 클릭 선택형 콤보박스 표시'
+    $idleSeconds = 600
+    if ($idleBox) {
+        try { $idleSeconds = [int](Get-Value $idleBox) } catch { }
+        try {
+            $idleBox.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+            $idleItem = Wait-For {
+                $cond = [System.Windows.Automation.PropertyCondition]::new(
+                    [System.Windows.Automation.AutomationElement]::NameProperty, '900')
+                $idleBox.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+            } 5000
+            Check ($null -ne $idleItem) '대기(초) 목록에서 900 선택 항목 표시'
+            if ($idleItem) {
+                $idleItem.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+                $idleBox.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse()
+                $idleSeconds = 900
+                Check ((Get-Value $idleBox) -eq '900') '대기(초) 선택 값 반영'
+            }
+        }
+        catch { Check $false '대기(초) 목록 선택 조작' }
+    }
+
+    # 1-2. 전체화면 테스트 창을 닫아도 편집기가 함께 종료되지 않는지 확인
+    # RuntimeWindow 제목은 'Windows Screen SaverCraft', 편집기는 'Windows Screen SaverCraft - 화면보호기 제작'이다.
+    # 전체화면 창이 늦게 뜨거나 첫 클릭이 씹히는 세션이 있어 짧게 재시도한다.
+    $testWindow = $null
+    for ($attempt = 0; $attempt -lt 3 -and $null -eq $testWindow; $attempt++) {
+        if ($attempt -eq 0) { Invoke-Required $win 'TestButton' '전체화면 테스트' }
+        else { Invoke-Required $win 'TestButton' '전체화면 테스트 재시도' }
+        $testWindow = Wait-For {
+        $windows = @($root.FindAll([System.Windows.Automation.TreeScope]::Children, $pidCond))
+        $found = $windows | Where-Object { $_.Current.Name -eq 'Windows Screen SaverCraft' } | Select-Object -First 1
+        if ($found) { return $found }
+        # 전체화면 창은 UIA 컨트롤 뷰 최상위 목록에 잡히지 않는 세션이 있다. Win32 핸들로 찾아 element를 만든다.
+        $handle = [WsscNative]::Find([uint32]$proc.Id, 'Windows Screen SaverCraft')
+        if ($handle -ne [IntPtr]::Zero) {
+            try { return [System.Windows.Automation.AutomationElement]::FromHandle($handle) } catch { }
+        }
+            $null
+        } 8000
+    }
+    Check ($null -ne $testWindow) '전체화면 테스트 창 표시'
+    # 예전에는 이 창이 닫히면 Application.Shutdown()이 호출되어 편집기까지 종료되었다.
+    # UIA Close가 간헐적으로 적용되지 않으면 Win32 WM_CLOSE로 재시도한다.
+    $testClosed = $false
+    for ($attempt = 0; $null -ne $testWindow -and $attempt -lt 25 -and -not $testClosed; $attempt++) {
+        $windows = @($root.FindAll([System.Windows.Automation.TreeScope]::Children, $pidCond))
+        $runtime = $windows | Where-Object { $_.Current.Name -eq 'Windows Screen SaverCraft' } | Select-Object -First 1
+        if ($null -eq $runtime) { $testClosed = $true; break }
+        if ($attempt -eq 0) {
+            try { $runtime.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close() }
+            catch { }
+        } else {
+            $handle = [WsscNative]::Find([uint32]$proc.Id, 'Windows Screen SaverCraft')
+            if ($handle -ne [IntPtr]::Zero) {
+                [void][WsscNative]::PostMessage($handle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
+            }
+        }
+        Start-Sleep -Milliseconds 400
+    }
+    Check ($null -ne $testWindow -and $testClosed) '테스트 창 닫힘'
+    Check (-not $proc.HasExited) '테스트 창 종료 후에도 편집기 프로세스 유지'
+    Check ($null -ne (Find-ById $win 'NameBox')) '테스트 종료 후 편집기 UI 유지'
+
+    # 2. .scr 내보내기
+    Invoke-Required $win 'ExportButton' '내보내기'
+    Submit-FileDialog $win $OutputPath '내보내기'
+    $exported = Wait-For { if (Test-Path $OutputPath) { Get-Item $OutputPath } } 30000
+    Check ($null -ne $exported -and $exported.Length -gt 50MB) 'UI 내보내기로 .scr 생성'
+    if ($exported) {
+        $fs = [IO.File]::OpenRead($OutputPath)
+        try {
+            $footer = [byte[]]::new(16)
+            [void]$fs.Seek(-16, [IO.SeekOrigin]::End)
+            [void]$fs.ReadExactly($footer, 0, 16)
+            $magic = [Text.Encoding]::ASCII.GetString($footer, 0, 8)
+            $packageLength = [BitConverter]::ToInt64($footer, 8)
+            Check ($magic -eq 'WSSCRAFT' -and $packageLength -gt 100) '내보낸 .scr 푸터/패키지 확인'
+        }
+        finally { $fs.Dispose() }
+    }
+
+    # 3. Windows에 적용
+    Invoke-Required $win 'ApplyButton' '적용'
+    $applyConfirm = Wait-For { Find-ById $win '1' ([System.Windows.Automation.ControlType]::Button) }
+    if ($applyConfirm) { $applyConfirm.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+    Start-Sleep -Milliseconds 700
+    $current = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Control Panel\Desktop', $false)
+    Check ($current.GetValue('SCRNSAVE.EXE') -eq $OutputPath) 'Windows 적용 경로'
+    Check ($current.GetValue('ScreenSaveActive') -eq '1') 'Windows 적용 활성화'
+    Check ($current.GetValue('ScreenSaveTimeOut') -eq [string]$idleSeconds) "Windows 적용 대기시간 ($idleSeconds 초)"
+    $current.Close()
+
+    # 4. 적용 해제
+    Invoke-Required $win 'RemoveButton' '적용 해제'
+    $yes = Wait-For { Find-ById $win '6' ([System.Windows.Automation.ControlType]::Button) }
+    Check ($null -ne $yes) '해제 확인 메시지 박스'
+    if ($yes) { $yes.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+    Start-Sleep -Milliseconds 700
+    $current = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Control Panel\Desktop', $false)
+    Check ($current.GetValue('ScreenSaveActive') -eq '0') '적용 해제 후 비활성화'
+    Check ($null -eq $current.GetValue('SCRNSAVE.EXE')) '적용 해제 후 경로 삭제'
+    $current.Close()
+
+    $logAfter = if (Test-Path $logPath) { (Get-Item $logPath).LastWriteTime } else { $null }
+    Check ($logBefore -eq $logAfter) '오류 로그 미기록'
+}
+catch {
+    Write-Host "FAIL  예외: $($_.Exception.Message)"
+    $failures.Add('예외 없이 완료')
+}
+finally {
+    # 적용 상태 원복 (값 종류까지 유지)
+    $writeKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Control Panel\Desktop', $true)
+    foreach ($name in $valueNames) {
+        $item = $snapshot[$name]
+        if ($item.Exists) { $writeKey.SetValue($name, $item.Value, $item.Kind) }
+        else { $writeKey.DeleteValue($name, $false) }
+    }
+    $writeKey.Close()
+    # 레지스트리만 되돌리면 현재 세션은 적용된 값으로 남으므로 SPI로도 복원한다.
+    [void][WsscNative]::SystemParametersInfo(0x0011,
+        [uint32]$(if ($snapshot['ScreenSaveActive'].Value -eq '1') { 1 } else { 0 }),
+        [IntPtr]::Zero, 3)
+    [uint32]$timeoutValue = 0
+    if ([uint32]::TryParse([string]$snapshot['ScreenSaveTimeOut'].Value, [ref]$timeoutValue)) {
+        [void][WsscNative]::SystemParametersInfo(0x000F, $timeoutValue, [IntPtr]::Zero, 3)
+    }
+    $result = [IntPtr]::Zero
+    [void][WsscNative]::SendMessageTimeout([IntPtr]0xffff, 0x001A, [IntPtr]::Zero,
+        'Control Panel\Desktop', 2, 2000, [ref]$result)
+    $restored = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Control Panel\Desktop', $false)
+    Write-Host ("RESTORE  Active={0} Scr={1} Timeout={2}" -f $restored.GetValue('ScreenSaveActive'),
+        $restored.GetValue('SCRNSAVE.EXE'), $restored.GetValue('ScreenSaveTimeOut'))
+    $restored.Close()
+
+    if ($proc -and -not $proc.HasExited) {
+        $proc.CloseMainWindow() | Out-Null
+        Start-Sleep -Milliseconds 600
+        if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+    }
+}
+
+if ($failures.Count -gt 0) {
+    Write-Host "실패: $($failures.Count)건"
+    exit 1
+}
+Write-Host '편집기 UI 실사용 검증 통과'
+exit 0

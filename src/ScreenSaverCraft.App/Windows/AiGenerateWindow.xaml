@@ -1,0 +1,133 @@
+<Window x:Class="ScreenSaverCraft.App.Windows.AiGenerateWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:ScreenSaverCraft.App.Controls"
+        Title="AI 자동 제작" Height="700" Width="600" MinWidth="480" MinHeight="540"
+        Background="#FF12151E" WindowStartupLocation="CenterOwner">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Background="#FF1B1F2A" Padding="12" BorderBrush="#FF2C3444" BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="ModelStatusButton" Content="모델 상태" Width="100" Margin="0,0,8,0"
+                        Click="ModelStatus_Click" AutomationProperties.AutomationId="ModelStatusButton" />
+                <Button x:Name="CloseButton" Content="닫기" Width="100" Click="Close_Click"
+                        AutomationProperties.AutomationId="CloseButton" />
+                <Button x:Name="ApplyButton" Content="편집기에 적용" Width="140" IsEnabled="False" Click="Apply_Click"
+                        AutomationProperties.AutomationId="ApplyButton" />
+            </StackPanel>
+        </Border>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="20">
+                <TextBlock Text="AI 자동 제작" FontSize="21" FontWeight="SemiBold" Foreground="White" />
+                <TextBlock Margin="0,6,0,16" Foreground="#FF9FB0C8" FontSize="12" TextWrapping="Wrap"
+                           Text="원하는 화면보호기의 분위기를 한국어로 적어주세요. 키·가입 없이 사용 가능한 무료 AI가 템플릿·색상·속도·문구를 제안합니다. 원하면 키 없이 실제 이미지나 애니메이션 GIF도 함께 만들 수 있습니다." />
+
+                <TextBlock Text="요구 사항" Foreground="White" FontWeight="SemiBold" Margin="0,0,0,6" />
+                <TextBox x:Name="PromptBox" Height="90" AcceptsReturn="True" TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto" Background="#FF0E1118" Foreground="White"
+                         BorderBrush="#FF3D485E" Padding="8"
+                         AutomationProperties.AutomationId="PromptBox"
+                         AutomationProperties.Name="요구 사항" />
+
+                <TextBlock Text="분위기" Foreground="White" FontWeight="SemiBold" Margin="0,14,0,6" />
+                <ComboBox x:Name="MoodCombo" BorderBrush="#FF3D485E"
+                          AutomationProperties.AutomationId="MoodCombo"
+                          AutomationProperties.Name="분위기">
+                    <!-- 기본 테마의 닫힌 ComboBox는 내부 토글 배경이 밝고 Foreground가 상속된다.
+                         흰 글자를 지정하면 선택된 분위기가 보이지 않으므로 Foreground는 기본(어두운) 값을 쓴다.
+                         드롭다운 항목은 아래 스타일에서 어두운 배경+흰 글자를 명시한다. -->
+                    <ComboBox.ItemContainerStyle>
+                        <Style TargetType="ComboBoxItem">
+                            <Setter Property="Background" Value="#FF0E1118" />
+                            <Setter Property="Foreground" Value="White" />
+                            <Setter Property="Padding" Value="6,4" />
+                        </Style>
+                    </ComboBox.ItemContainerStyle>
+                </ComboBox>
+
+                <TextBlock Text="화면 문구 (선택)" Foreground="White" FontWeight="SemiBold" Margin="0,14,0,6" />
+                <TextBox x:Name="CustomTextBox" Background="#FF0E1118" Foreground="White"
+                         BorderBrush="#FF3D485E" Padding="8"
+                         AutomationProperties.AutomationId="CustomTextBox"
+                         AutomationProperties.Name="화면 문구" />
+
+                <CheckBox x:Name="UseAiCheck" Content="무료 AI 사용 (해제하면 규칙 기반 프리셋으로 생성)"
+                          Foreground="#FFCFD8E3" IsChecked="True" Margin="0,14,0,0"
+                          AutomationProperties.AutomationId="UseAiCheck" />
+
+                <CheckBox x:Name="AttachMediaCheck" Content="이미지·애니메이션 GIF 자동 첨부 (키 없이 외부 서비스에 요청)"
+                          Foreground="#FFCFD8E3" IsChecked="False" Margin="0,8,0,0"
+                          AutomationProperties.AutomationId="AttachMediaCheck" />
+                <ComboBox x:Name="MediaKindCombo" Width="210" HorizontalAlignment="Left" Margin="0,6,0,0"
+                          BorderBrush="#FF3D485E" SelectedIndex="0"
+                          IsEnabled="{Binding IsChecked, ElementName=AttachMediaCheck}"
+                          AutomationProperties.AutomationId="MediaKindCombo"
+                          AutomationProperties.Name="미디어 종류">
+                    <ComboBox.ItemContainerStyle>
+                        <Style TargetType="ComboBoxItem">
+                            <Setter Property="Background" Value="#FF0E1118" />
+                            <Setter Property="Foreground" Value="White" />
+                            <Setter Property="Padding" Value="6,4" />
+                        </Style>
+                    </ComboBox.ItemContainerStyle>
+                    <ComboBoxItem Content="정적 이미지" />
+                    <ComboBoxItem Content="애니메이션 GIF" />
+                </ComboBox>
+                <TextBlock Foreground="#FF8FA0B8" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"
+                           Text="기본 해제이며, 무료 서비스에 요청하므로 한도에 걸리면 프로젝트 생성은 유지되고 미디어만 건너뜁니다." />
+
+                <TextBlock x:Name="ModelListText" Foreground="#FF8FA0B8" FontSize="11" TextWrapping="Wrap"
+                           Margin="0,8,0,0" AutomationProperties.AutomationId="ModelListText" />
+
+                <TextBlock Text="제외되거나 잠시 회피 중인 모델" Foreground="#FF8FA0B8" FontSize="11"
+                           Margin="0,12,0,2" />
+                <TextBlock x:Name="ModelReasonText" Foreground="#FFFFB74D" FontSize="11" TextWrapping="Wrap"
+                           AutomationProperties.AutomationId="ModelReasonText" />
+
+                <Button x:Name="GenerateButton" Content="AI로 생성" Height="40" Margin="0,18,0,0"
+                        FontSize="14" FontWeight="SemiBold" Click="Generate_Click"
+                        AutomationProperties.AutomationId="GenerateButton" />
+
+                <Border x:Name="ResultPanel" Visibility="Collapsed" Margin="0,18,0,0" Padding="14"
+                        Background="#FF171D28" BorderBrush="#FF3D485E" BorderThickness="1" CornerRadius="4">
+                    <StackPanel>
+                        <TextBlock x:Name="StatusText" Foreground="#FF4FC3F7" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="StatusText" />
+                        <TextBlock x:Name="ResultSource" Foreground="#FFB0BEC5" FontSize="11" Margin="0,6,0,0"
+                                   TextWrapping="Wrap" AutomationProperties.AutomationId="ResultSource" />
+                        <TextBlock x:Name="ResultFailures" Foreground="#FFFFB74D" FontSize="11" Margin="0,6,0,0"
+                                   TextWrapping="Wrap" AutomationProperties.AutomationId="ResultFailures" />
+                        <TextBlock x:Name="ResultMedia" Foreground="#FF81C784" FontSize="11" Margin="0,6,0,0"
+                                   TextWrapping="Wrap" AutomationProperties.AutomationId="ResultMedia" />
+                        <Border Height="170" Margin="0,12,0,0" Background="#FF05070F" BorderBrush="#FF3D485E"
+                                BorderThickness="1" CornerRadius="3">
+                            <controls:SaverView x:Name="ResultPreview"
+                                                AutomationProperties.AutomationId="ResultPreview" />
+                        </Border>
+                        <TextBlock Text="미리보기는 생성된 옵션을 복사해 표시합니다. 적용 전에도 실제 렌더 결과를 확인하세요."
+                                   Foreground="#FF8FA0B8" FontSize="10" Margin="0,4,0,0" />
+                        <TextBlock Text="프로젝트 이름" Foreground="#FF8FA0B8" FontSize="11" Margin="0,12,0,2" />
+                        <TextBlock x:Name="ResultName" Foreground="White" FontWeight="SemiBold"
+                                   AutomationProperties.AutomationId="ResultName" />
+                        <TextBlock Text="선택된 템플릿" Foreground="#FF8FA0B8" FontSize="11" Margin="0,10,0,2" />
+                        <TextBlock x:Name="ResultTemplate" Foreground="White"
+                                   AutomationProperties.AutomationId="ResultTemplate" />
+                        <TextBlock Text="선택 이유" Foreground="#FF8FA0B8" FontSize="11" Margin="0,10,0,2" />
+                        <TextBlock x:Name="ResultDescription" Foreground="#FFCFD8E3" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="ResultDescription" />
+                        <TextBlock Text="적용할 옵션" Foreground="#FF8FA0B8" FontSize="11" Margin="0,10,0,2" />
+                        <TextBlock x:Name="ResultOptions" Foreground="#FFCFD8E3" FontSize="12"
+                                   TextWrapping="Wrap" FontFamily="Consolas"
+                                   AutomationProperties.AutomationId="ResultOptions" />
+                        <TextBlock Text="변경·보정 내역" Foreground="#FF8FA0B8" FontSize="11" Margin="0,10,0,2" />
+                        <TextBlock x:Name="ResultChanges" Foreground="#FFCFD8E3" FontSize="11"
+                                   TextWrapping="Wrap" AutomationProperties.AutomationId="ResultChanges" />
+                        <Button x:Name="UndoButton" Content="이전 결과로 되돌리기" Width="150" Margin="0,12,0,0"
+                                IsEnabled="False" Click="Undo_Click"
+                                AutomationProperties.AutomationId="UndoButton" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>
