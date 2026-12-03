@@ -126,6 +126,8 @@ public partial class OptionsPanel : UserControl
             IsSnapToTickEnabled = true,
             Value = value
         };
+        AutomationProperties.SetAutomationId(slider, "Option" + field.Key);
+        AutomationProperties.SetName(slider, field.Label);
         var label = new TextBlock
         {
             Text = Format(value, field),
@@ -151,7 +153,7 @@ public partial class OptionsPanel : UserControl
     private UIElement CreateColorField(OptionField field)
     {
         var text = new TextBox { Text = (Get(field.Key) ?? Default(field.Key))?.ToString() ?? string.Empty };
-        AutomationProperties.SetAutomationId(text, "Color" + field.Key);
+        AutomationProperties.SetAutomationId(text, "Option" + field.Key);
         AutomationProperties.SetName(text, field.Label);
         var swatch = new Border
         {
@@ -159,7 +161,7 @@ public partial class OptionsPanel : UserControl
             Background = TryParseBrush(text.Text)
         };
         var button = new Button { Content = "선택", Width = 50, Margin = new Thickness(4, 0, 0, 0) };
-        AutomationProperties.SetAutomationId(button, "ColorButton" + field.Key);
+        AutomationProperties.SetAutomationId(button, "Option" + field.Key + "Button");
         AutomationProperties.SetName(button, field.Label + " 선택");
 
         text.TextChanged += (_, _) =>
@@ -191,6 +193,8 @@ public partial class OptionsPanel : UserControl
     private UIElement CreateTextBox(OptionField field)
     {
         var text = new TextBox { Text = (Get(field.Key) ?? Default(field.Key))?.ToString() ?? string.Empty, AcceptsReturn = false };
+        AutomationProperties.SetAutomationId(text, "Option" + field.Key);
+        AutomationProperties.SetName(text, field.Label);
         text.TextChanged += (_, _) => { if (!_loading) Set(field.Key, text.Text); };
         return text;
     }
@@ -247,6 +251,8 @@ public partial class OptionsPanel : UserControl
             SelectedValue = current,
             ToolTip = field.Hint
         };
+        AutomationProperties.SetAutomationId(combo, "Option" + field.Key);
+        AutomationProperties.SetName(combo, field.Label);
         combo.SelectionChanged += (_, _) =>
         {
             if (!_loading && combo.SelectedValue is string family) Set(field.Key, family);
@@ -272,6 +278,8 @@ public partial class OptionsPanel : UserControl
             Foreground = Brushes.White,
             Margin = new Thickness(0, 10, 0, 0)
         };
+        AutomationProperties.SetAutomationId(check, "Option" + field.Key);
+        AutomationProperties.SetName(check, field.Label);
         check.Checked += (_, _) => { if (!_loading) Set(field.Key, true); };
         check.Unchecked += (_, _) => { if (!_loading) Set(field.Key, false); };
         return check;
@@ -286,6 +294,8 @@ public partial class OptionsPanel : UserControl
             SelectedValuePath = nameof(SelectItem.Value),
             SelectedValue = (Get(field.Key) ?? Default(field.Key))?.ToString() ?? field.Items?.FirstOrDefault()?.Value
         };
+        AutomationProperties.SetAutomationId(combo, "Option" + field.Key);
+        AutomationProperties.SetName(combo, field.Label);
         combo.SelectionChanged += (_, _) =>
         {
             if (!_loading && combo.SelectedValue is not null) Set(field.Key, combo.SelectedValue.ToString()!);

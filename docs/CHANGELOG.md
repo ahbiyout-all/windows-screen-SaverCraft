@@ -2,6 +2,36 @@
 
 이 프로젝트의 모든 버전은 [Semantic Versioning 2.0.0](VERSIONING.md)을 따릅니다. 항목 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 참고했습니다. 최신 버전이 맨 위에 있습니다.
 
+## [1.15.0] - 2026-12-03
+
+14종 템플릿의 연출을 한 단계 끌어올리고, 모든 템플릿이 함께 쓰는 블룸·비네트·그레인 후처리와 시간 기반 시뮬레이션을 추가했습니다. 42개 프리셋은 새 옵션을 포함하도록 확장했지만 기본 프리셋의 기존 외형은 그대로 유지합니다.
+
+### 추가됨
+
+- 모든 템플릿 공통 후처리 `Bloom`, `Vignette`, `Grain`(기본 0)과 4K 제한·자동 해상도/품질 완화
+- 별빛 `NebulaDrift`·`ShootingStars`, 버블 `BubbleDepth`, 매트릭스 `MatrixMutation`, 파티클 `ParticleWind`·`ParticleGlow`, 오로라 `AuroraReflection`
+- 눈 `SnowGust`·`SnowAccumulate`, 불꽃놀이 `FireworkShape`·`FireworkSecondary`·`FireworkFinale`
+- 사진 슬라이드 `BlurBackground`·`KenBurnsStyle`, 영상/GIF 다중 파일 순환과 다음 GIF 사전 로드
+- 시계/문구 `ShowSeconds`·`TextAlignment`·`LineSpacing`·`DateFormat`·`AnalogSweep`·`TextOutline`, `ClockPosition` 9개 위치
+- AI 아트 `AiArtPulse`·`AiArtTextMotion`·`AiArtPaletteCycle`과 성운·궤도 스타일
+- 3D 도형 `ThreeDMaterial`·`ThreeDOutline`·`ThreeDReflection`, 3D 은하 `ThreeDDifferential`·`ThreeDDust`, 3D 파티클 `ThreeDConnect`·`ThreeDDepthFog`
+- `--bench-render`로 1080p/4K 후처리 렌더 성능을 측정하는 진단 명령
+
+### 변경됨
+
+- 모든 애니메이션을 실제 경과 시간(`dt`) 기반으로 바꿔 30/120fps에서 같은 속도로 움직이도록 통일
+- 1080p를 기준으로 절대 픽셀 크기를 확대·축소하는 해상도 스케일 도입
+- GIF 플레이어를 현재/다음 프레임만 유지하는 구조로 교체해 다중 GIF와 루프 경계 전환을 지원
+- 3D 메시에 공유 모서리 와이어프레임·면/패스 버퍼 재사용·공간 그리드 연결선(상한 1200개) 적용
+- 후처리 합성은 비트맵 한 장을 굽는 방식으로 바꾸고, 저해상도 확대는 픽셀 경계를 유지해 4K 비용을 절감
+- 동적 옵션 컨트롤에 `Option{Key}` 자동화 ID를 부여해 UI 자동 검증과 접근성 보강
+
+### 호환성
+
+- 기존 `*.ssproj`와 `.scr`은 그대로 열립니다. 새 옵션은 1.14.1 외형을 보존하는 중립값이 기본입니다.
+- 1.15.0 이전 프로젝트의 프리셋 표시는 새 키를 무시하는 legacy `MatchId`로 복원합니다.
+- AI 응답 스키마는 `Name`, `Template`, `Description`, `Options`만 유지하며 `LockOnExit`, `MediaFiles`, `FieldType.MediaList` 차단 규칙도 그대로입니다.
+
 ## [1.14.1] - 2026-12-01
 
 1.14.0의 키 없는 이미지·GIF 첨부를 자아성찰로 다시 점검해 발견한 문제를 수정했습니다. 미디어 적용 실패 시 AI 텍스트 프로젝트가 버려지던 문제, 결과 옵션 요약이 실제 적용 템플릿과 어긋나던 문제, 창을 열 때마다 HTTP 클라이언트가 누적되던 문제를 고쳤습니다.
@@ -454,6 +484,7 @@ AI 자동 제작 기능을 추가하고, API 키 없이 쓸 수 있는 무료 �
 - 애니메이션 GIF 재생 시 원본 스트림 유지
 - 새 프로젝트 푸터 `WSSCRAFT` 적용 및 기존 `ABYSFPRJ` 읽기 호환 유지
 
+[1.15.0]: releases/v1.15.0.md
 [1.14.1]: releases/v1.14.1.md
 [1.14.0]: releases/v1.14.0.md
 [1.13.0]: releases/v1.13.0.md

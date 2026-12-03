@@ -47,7 +47,10 @@ internal static class OptionSchema
     [
         new("BackgroundColor", "배경색", FieldType.Color, Hint: "예: #05070F"),
         new("MaxFps", "최대 FPS", FieldType.Integer, 15, 120, 1),
-        new("LockOnExit", "종료 시 컴퓨터 잠금", FieldType.Boolean)
+        new("LockOnExit", "종료 시 컴퓨터 잠금", FieldType.Boolean),
+        new("Bloom", "블룸", FieldType.Number, 0, 1, 0.05, Hint: "밝은 영역을 부드럽게 번지게 합니다."),
+        new("Vignette", "비네트", FieldType.Number, 0, 1, 0.05, Hint: "가장자리를 어둡게 만듭니다."),
+        new("Grain", "그레인", FieldType.Number, 0, 1, 0.05, Hint: "필름 같은 미세 노이즈를 더합니다.")
     ];
 
     private static readonly OptionField[] Motion =
@@ -71,7 +74,9 @@ internal static class OptionSchema
                 fields.AddRange(
                 [
                     new("Nebula", "성운 배경", FieldType.Boolean),
-                    new("Twinkle", "별 깜빡임", FieldType.Number, 0, 1, 0.05)
+                    new("Twinkle", "별 깜빡임", FieldType.Number, 0, 1, 0.05),
+                    new("NebulaDrift", "성운 흐름", FieldType.Number, 0, 1, 0.05),
+                    new("ShootingStars", "유성", FieldType.Boolean)
                 ]);
                 break;
             case Templates.Bubbles:
@@ -80,7 +85,8 @@ internal static class OptionSchema
                 [
                     new("BubblePop", "터짐 효과", FieldType.Boolean),
                     new("BubbleLife", "수명(초)", FieldType.Number, 2, 20, 0.5),
-                    new("BubbleHighlight", "하이라이트", FieldType.Number, 0, 1, 0.05)
+                    new("BubbleHighlight", "하이라이트", FieldType.Number, 0, 1, 0.05),
+                    new("BubbleDepth", "깊이 층", FieldType.Integer, 1, 3, 1)
                 ]);
                 break;
             case Templates.Matrix:
@@ -89,7 +95,8 @@ internal static class OptionSchema
                 [
                     new("MatrixCharacters", "문자 셋", FieldType.Text),
                     new("MatrixGlow", "머리 글자 글로우", FieldType.Number, 0, 1, 0.05),
-                    new("MatrixGlitch", "글리치 빈도", FieldType.Number, 0, 1, 0.02)
+                    new("MatrixGlitch", "글리치 빈도", FieldType.Number, 0, 1, 0.02),
+                    new("MatrixMutation", "문자 변이", FieldType.Number, 0, 1, 0.05)
                 ]);
                 break;
             case Templates.Particles:
@@ -101,7 +108,9 @@ internal static class OptionSchema
                         new SelectItem("0", "방사"), new SelectItem("1", "중력"), new SelectItem("2", "와류"),
                         new SelectItem("3", "궤도"), new SelectItem("4", "나비")
                     ]),
-                    new("ParticleTrail", "꼬리 길이", FieldType.Number, 0, 1, 0.05)
+                    new("ParticleTrail", "꼬리 길이", FieldType.Number, 0, 1, 0.05),
+                    new("ParticleWind", "바람", FieldType.Number, -2, 2, 0.1),
+                    new("ParticleGlow", "글로우", FieldType.Number, 0, 1, 0.05)
                 ]);
                 break;
             case Templates.Slideshow:
@@ -115,6 +124,12 @@ internal static class OptionSchema
                         new SelectItem("fadezoom", "페이드+줌"), new SelectItem("none", "없음")
                     ]),
                     new("KenBurns", "Ken Burns", FieldType.Boolean),
+                    new("KenBurnsStyle", "Ken Burns 방식", FieldType.Select, Items:
+                    [
+                        new SelectItem("in", "확대"), new SelectItem("out", "축소"),
+                        new SelectItem("pan", "이동")
+                    ]),
+                    new("BlurBackground", "배경 블러", FieldType.Boolean),
                     new("Shuffle", "셔플", FieldType.Boolean),
                     new("SlideDuration", "표시 시간(초)", FieldType.Number, 1, 30, 0.5),
                     new("TransitionDuration", "전환 시간(초)", FieldType.Number, 0, 5, 0.1),
@@ -132,6 +147,7 @@ internal static class OptionSchema
                     new("MediaFiles", "영상 / GIF", FieldType.MediaList),
                     new("Mute", "음소거", FieldType.Boolean),
                     new("PlaybackRate", "재생 속도", FieldType.Number, 0.25, 3, 0.25),
+                    new("BlurBackground", "배경 블러", FieldType.Boolean),
                     new("Shuffle", "셔플", FieldType.Boolean),
                     new("GifFps", "GIF FPS (0=원본)", FieldType.Number, 0, 30, 1),
                     new("FitMode", "표시 방식", FieldType.Select, Items:
@@ -152,11 +168,30 @@ internal static class OptionSchema
                     new("FontSize", "글자 크기", FieldType.Integer, 16, 200, 4),
                     new("ShowClock", "시계 표시", FieldType.Boolean),
                     new("ShowDate", "날짜 표시", FieldType.Boolean),
+                    new("ShowSeconds", "초 표시", FieldType.Boolean),
                     new("Use24Hour", "24시간제", FieldType.Boolean),
+                    new("AnalogSweep", "부드러운 초침", FieldType.Boolean),
                     new("ClockPosition", "위치", FieldType.Select, Items:
                     [
-                        new SelectItem("top", "위쪽"), new SelectItem("center", "가운데"), new SelectItem("bottom", "아래쪽")
+                        new SelectItem("topleft", "위쪽 왼쪽"), new SelectItem("top", "위쪽 가운데"),
+                        new SelectItem("topright", "위쪽 오른쪽"),
+                        new SelectItem("left", "가운데 왼쪽"), new SelectItem("center", "가운데"),
+                        new SelectItem("right", "가운데 오른쪽"),
+                        new SelectItem("bottomleft", "아래쪽 왼쪽"), new SelectItem("bottom", "아래쪽 가운데"),
+                        new SelectItem("bottomright", "아래쪽 오른쪽")
                     ]),
+                    new("TextAlignment", "문구 정렬", FieldType.Select, Items:
+                    [
+                        new SelectItem("left", "왼쪽"), new SelectItem("center", "가운데"),
+                        new SelectItem("right", "오른쪽")
+                    ]),
+                    new("LineSpacing", "줄 간격", FieldType.Number, 0.6, 2.0, 0.05),
+                    new("DateFormat", "날짜 형식", FieldType.Select, Items:
+                    [
+                        new SelectItem("ko", "한글 요일"), new SelectItem("long", "한글 날짜"),
+                        new SelectItem("iso", "ISO"), new SelectItem("short", "짧게")
+                    ]),
+                    new("TextOutline", "문구 외곽선", FieldType.Number, 0, 1, 0.05),
                     new("PrimaryColor", "강조 색상", FieldType.Color),
                     new("SecondaryColor", "보조 색상", FieldType.Color),
                     new("Trail", "잔상", FieldType.Number, 0, 1, 0.02)
@@ -171,6 +206,7 @@ internal static class OptionSchema
                     new("Palette", "색상 팔레트", FieldType.Text, Hint: "#RRGGBB를 쉼표로 구분"),
                     new("AuroraGlow", "글로우", FieldType.Number, 0, 1, 0.05),
                     new("AuroraStars", "배경 별", FieldType.Boolean),
+                    new("AuroraReflection", "지면 반사", FieldType.Boolean),
                     new("Trail", "잔상", FieldType.Number, 0, 1, 0.02)
                 ]);
                 break;
@@ -184,6 +220,8 @@ internal static class OptionSchema
                     new("SnowMaxSize", "최대 크기", FieldType.Integer, 2, 30, 1),
                     new("SnowSway", "흔들림", FieldType.Number, 0, 2, 0.1),
                     new("SnowGradient", "배경 그라디언트", FieldType.Boolean),
+                    new("SnowGust", "돌풍", FieldType.Number, 0, 2, 0.1),
+                    new("SnowAccumulate", "바닥 적설", FieldType.Boolean),
                     new("PrimaryColor", "눈 색상", FieldType.Color),
                     new("SecondaryColor", "원거리 색상", FieldType.Color),
                     new("Trail", "잔상", FieldType.Number, 0, 1, 0.02)
@@ -196,6 +234,13 @@ internal static class OptionSchema
                     new("BurstParticles", "폭발 입자 수", FieldType.Integer, 20, 300, 10),
                     new("FireworksGravity", "중력", FieldType.Number, 0, 0.3, 0.01),
                     new("Palette", "색상 팔레트", FieldType.Text, Hint: "#RRGGBB를 쉼표로 구분"),
+                    new OptionField("FireworkShape", "폭발 형태", FieldType.Select, Items:
+                    [
+                        new SelectItem("peony", "모란"), new SelectItem("ring", "링"),
+                        new SelectItem("willow", "버드나무"), new SelectItem("palm", "야자")
+                    ]),
+                    new("FireworkSecondary", "2차 폭발", FieldType.Boolean),
+                    new("FireworkFinale", "피날레", FieldType.Boolean),
                     new("Speed", "전체 속도", FieldType.Number, 0.1, 4, 0.1),
                     new("Trail", "잔상", FieldType.Number, 0, 1, 0.02)
                 ]);
@@ -210,10 +255,18 @@ internal static class OptionSchema
                     new("AiArtStyle", "움직임", FieldType.Select, Items:
                     [
                         new SelectItem("0", "흐르는 리본"), new SelectItem("1", "소용돌이"),
-                        new SelectItem("2", "파동")
+                        new SelectItem("2", "파동"), new SelectItem("3", "성운"),
+                        new SelectItem("4", "궤도")
                     ]),
                     new("AiArtFlow", "흐름 강도", FieldType.Number, 0.2, 3, 0.1),
                     new("AiArtGlow", "글로우", FieldType.Number, 0, 1, 0.05),
+                    new("AiArtPulse", "맥동", FieldType.Number, 0, 1, 0.05),
+                    new("AiArtPaletteCycle", "팔레트 순환", FieldType.Number, 0, 1, 0.05),
+                    new("AiArtTextMotion", "문구 움직임", FieldType.Select, Items:
+                    [
+                        new SelectItem("static", "고정"), new SelectItem("fade", "페이드"),
+                        new SelectItem("slide", "슬라이드"), new SelectItem("pulse", "맥동")
+                    ]),
                     new("Trail", "잔상", FieldType.Number, 0, 1, 0.02),
                     new("Text", "화면 문구", FieldType.Text),
                     new("AiArtShowText", "문구 표시", FieldType.Boolean),
@@ -240,6 +293,12 @@ internal static class OptionSchema
                     new("ThreeDCameraDistance", "카메라 거리", FieldType.Number, 2, 12, 0.2),
                     new("ThreeDTilt", "기울기", FieldType.Number, -1, 1, 0.05),
                     new("ThreeDGlow", "글로우", FieldType.Number, 0, 1, 0.05),
+                    new OptionField("ThreeDMaterial", "재질", FieldType.Select, Items:
+                    [
+                        new SelectItem("matte", "무광"), new SelectItem("metal", "금속")
+                    ]),
+                    new("ThreeDOutline", "외곽선", FieldType.Number, 0, 1, 0.05),
+                    new("ThreeDReflection", "바닥 반사", FieldType.Boolean),
                     new("ThreeDOrbit", "자동 공전", FieldType.Boolean),
                     new("PrimaryColor", "주 색상", FieldType.Color),
                     new("SecondaryColor", "보조 색상", FieldType.Color),
@@ -256,6 +315,8 @@ internal static class OptionSchema
                     new("ThreeDTilt", "기울기", FieldType.Number, -1, 1, 0.05),
                     new("Palette", "색상 팔레트", FieldType.Text, Hint: "#RRGGBB를 쉼표로 구분"),
                     new("ThreeDGlow", "글로우", FieldType.Number, 0, 1, 0.05),
+                    new("ThreeDDifferential", "차등 자전", FieldType.Number, 0, 1, 0.05),
+                    new("ThreeDDust", "먼지 레인", FieldType.Number, 0, 1, 0.05),
                     new("ThreeDOrbit", "자동 공전", FieldType.Boolean),
                     new("Trail", "잔상", FieldType.Number, 0, 1, 0.02)
                 ]);
@@ -274,6 +335,8 @@ internal static class OptionSchema
                     new("ThreeDTilt", "기울기", FieldType.Number, -1, 1, 0.05),
                     new("Size", "입자 크기", FieldType.Integer, 1, 20, 1),
                     new("ThreeDGlow", "글로우", FieldType.Number, 0, 1, 0.05),
+                    new("ThreeDConnect", "연결선", FieldType.Boolean),
+                    new("ThreeDDepthFog", "깊이 안개", FieldType.Number, 0, 1, 0.05),
                     new("PrimaryColor", "주 색상", FieldType.Color),
                     new("SecondaryColor", "보조 색상", FieldType.Color),
                     new("Trail", "잔상", FieldType.Number, 0, 1, 0.02)

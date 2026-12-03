@@ -69,6 +69,47 @@ if (args.Length >= 2 && args[0] == "--check-gif")
     }
 }
 
+// 후처리 포함 렌더 성능을 1080p/4K에서 측정한다. 합격 기준은 없고 결과만 출력한다.
+// 사용법: --bench-render [프레임수]
+if (args.Length >= 1 && args[0] == "--bench-render")
+{
+    var frames = args.Length >= 2 && int.TryParse(args[1], out var parsed)
+        ? Math.Clamp(parsed, 10, 600) : 60;
+    foreach (var (width, height) in new[] { (1920, 1080), (3840, 2160) })
+    {
+        foreach (var (label, bloom, vignette, grain) in new[]
+        {
+            ("없음", 0.0, 0.0, 0.0),
+            ("블룸", 0.5, 0.0, 0.0),
+            ("비네트", 0.0, 0.25, 0.0),
+            ("그레인", 0.0, 0.0, 0.1),
+            ("전체", 0.5, 0.25, 0.1)
+        })
+        {
+            var options = ScreenSaverProject.CreateDefault(Templates.Starfield).Options;
+            TemplatePresetCatalog.Apply(options,
+                TemplatePresetCatalog.Get(Templates.Starfield, TemplatePresetCatalog.Vivid)!,
+                Templates.Starfield);
+            options.Bloom = bloom;
+            options.Vignette = vignette;
+            options.Grain = grain;
+            using var engine = new ScreenSaverCraft.App.Rendering.RenderEngine();
+            using var bitmap = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
+            using var canvas = new SKCanvas(bitmap);
+            for (var warmup = 0; warmup < 5; warmup++)
+                engine.Render(canvas, width, height, options, warmup * 16);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            for (var frame = 0; frame < frames; frame++)
+                engine.Render(canvas, width, height, options, 1000 + watch.ElapsedMilliseconds);
+            watch.Stop();
+            var average = watch.Elapsed.TotalMilliseconds / frames;
+            Console.WriteLine($"{width}x{height} {label,-6} " +
+                $"평균 {average:F2}ms ({1000 / Math.Max(0.01, average):F1}fps)");
+        }
+    }
+    return 0;
+}
+
 // 애니메이션 GIF 모듈이 만든 파일을 --check-gif로 다시 검증할 때 사용한다.
 // 사용법: --create-gif <animated.gif>
 if (args.Length >= 2 && args[0] == "--create-gif")
@@ -375,7 +416,7 @@ try
         using var sentSystem = JsonDocument.Parse(okHandler.LastBody!);
         var systemPrompt = sentSystem.RootElement.GetProperty("messages")[0].GetProperty("content").GetString();
         Check(systemPrompt?.Contains("step") == true, "AI 프롬프트에 옵션 범위와 step 전달");
-        Check(systemPrompt?.Contains("ClockPosition(select: top|center|bottom)") == true,
+        Check(systemPrompt?.Contains("ClockPosition(select: topleft|top|topright|left|center|right|bottomleft|bottom|bottomright)") == true,
             "AI 프롬프트에 선택형 허용 값 전달");
 
         var preset = PresetProjectGenerator.Create(new AiGenerateRequest { Prompt = "눈 내리는 겨울", Mood = "차가움" });
@@ -1812,6 +1853,232 @@ try
           !ProjectStore.DeleteMedia("sub\\a.png") && !ProjectStore.DeleteMedia("") &&
           !ProjectStore.DeleteMedia(null), "자산 정리에서 드라이브·구분자·빈 값 거부");
 
+    // 13. 1.15.0 공통 기반: 후처리·4K 제한·시간 기반 동등성·신규 프리셋 키
+    var fitFullHd = ScreenSaverCraft.App.Rendering.FrameEffects.FitScene(1920, 1080);
+    var fitUhd = ScreenSaverCraft.App.Rendering.FrameEffects.FitScene(3840, 2160);
+    var fit8K = ScreenSaverCraft.App.Rendering.FrameEffects.FitScene(7680, 4320);
+    Check(fitFullHd == (1920, 1080) && fitUhd == (3840, 2160) && fit8K == (3840, 2160),
+        "4K 이하 화면은 그대로, 4K 초과만 비율을 지켜 축소");
+
+    static SKBitmap UniformGray(double vignette, double grain)
+    {
+        var options = ScreenSaverProject.CreateDefault(Templates.Starfield).Options;
+        options.Count = 0;
+        options.Nebula = false;
+        options.Trail = 1.0;
+        options.BackgroundColor = "#808080";
+        options.Vignette = vignette;
+        options.Grain = grain;
+        return RenderBitmap(options, 10_000);
+    }
+
+    using (var vignette = UniformGray(1.0, 0))
+    {
+        var center = vignette.GetPixel(vignette.Width / 2, vignette.Height / 2);
+        var corner = vignette.GetPixel(2, 2);
+        Check(Luminance(corner) + 20 < Luminance(center), "비네트가 화면 가장자리를 어둡게 만듦");
+    }
+    using (var grain = UniformGray(0, 0.9))
+        Check(LuminanceVariance(grain, 60, 40, 200, 120) > 10, "그레인이 균일 배경에 미세 노이즈를 더함");
+
+    var bloomBase = ScreenSaverProject.CreateDefault(Templates.Starfield).Options;
+    bloomBase.Count = 120;
+    bloomBase.Nebula = false;
+    bloomBase.Twinkle = 0;
+    bloomBase.Trail = 1.0;
+    var bloomOn = bloomBase.Clone();
+    bloomOn.Bloom = 0.8;
+    using (var plain = RenderBitmap(bloomBase, 4_000))
+    using (var glowing = RenderBitmap(bloomOn, 4_000))
+        Check(MeanLuminance(glowing) > MeanLuminance(plain) * 1.02, "블룸이 밝은 영역을 부드럽게 번지게 함");
+
+    var fpsOptions = ScreenSaverProject.CreateDefault(Templates.Starfield).Options;
+    fpsOptions.Count = 80;
+    fpsOptions.Speed = 1.0;
+    fpsOptions.Twinkle = 0;
+    fpsOptions.Nebula = false;
+    fpsOptions.ShootingStars = false;
+    fpsOptions.Trail = 1.0;
+    // 화면 밖으로 나간 별의 재활용은 프레임 경계에 따라 난수 소비 순서가 달라지므로
+    // 순수한 시간 적분만 비교하기 위해 중심에 고정한다.
+    fpsOptions.Spread = 0;
+    var stars30 = StarSnapshotAt(fpsOptions, 30, 200);
+    var stars120 = StarSnapshotAt(fpsOptions, 120, 200);
+    var fpsDelta = 0.0;
+    for (var i = 0; i < Math.Min(stars30.Length, stars120.Length); i++)
+        fpsDelta = Math.Max(fpsDelta, Math.Abs(stars30[i] - stars120[i]));
+    Check(stars30.Length == stars120.Length && stars30.Length > 0 && fpsDelta < 1e-6,
+        "30fps와 120fps가 같은 시간에 같은 시뮬레이션 상태");
+
+    var newKeyCoverage = true;
+    var baseNeutral = true;
+    foreach (var template in Templates.All)
+    {
+        var newKeys = OptionSchema.For(template)
+            .Select(field => field.Key)
+            .Where(key => TemplatePresetCatalog.NewKeys.Contains(key))
+            .ToArray();
+        var defaults = ScreenSaverProject.CreateDefault(template).Options;
+        foreach (var preset in TemplatePresetCatalog.For(template))
+        {
+            newKeyCoverage &= newKeys.All(key => preset.Values.Any(value =>
+                string.Equals(value.Key, key, StringComparison.OrdinalIgnoreCase)));
+            if (preset.Id != TemplatePresetCatalog.Base) continue;
+            foreach (var key in newKeys)
+            {
+                var neutral = preset.Values.First(value =>
+                    string.Equals(value.Key, key, StringComparison.OrdinalIgnoreCase)).Value;
+                baseNeutral &= SameOption(Opt(defaults, key), neutral);
+            }
+        }
+    }
+    Check(newKeyCoverage, "1.15.0 신규 옵션이 42개 프리셋에 모두 명시됨");
+    Check(baseNeutral, "기본 프리셋은 신규 옵션을 1.14.1 중립값으로 유지");
+
+    var legacyCalm = ScreenSaverProject.CreateDefault(Templates.Starfield).Options;
+    legacyCalm.Count = 100;
+    legacyCalm.Speed = 0.5;
+    legacyCalm.Size = 2;
+    legacyCalm.Trail = 0.5;
+    legacyCalm.Twinkle = 0.3;
+    legacyCalm.Nebula = true;
+    legacyCalm.NebulaDrift = 0.7;
+    legacyCalm.ShootingStars = true;
+    legacyCalm.Bloom = 0.4;
+    Check(TemplatePresetCatalog.MatchId(legacyCalm, Templates.Starfield) == TemplatePresetCatalog.Calm,
+        "1.15.0 이전 프로젝트는 새 키를 무시하고 프리셋 복원");
+
+    var clockNorm = ScreenSaverProject.CreateDefault(Templates.ClockText).Options;
+    clockNorm.ClockPosition = "diagonal";
+    clockNorm.DateFormat = "nope";
+    clockNorm.TextAlignment = "justify";
+    clockNorm.LineSpacing = 99;
+    clockNorm.TextOutline = -3;
+    AiProjectValidator.NormalizeOptions(clockNorm, Templates.ClockText);
+    Check(clockNorm.ClockPosition == "topleft" && clockNorm.DateFormat == "ko" &&
+          clockNorm.TextAlignment == "left" &&
+          Math.Abs(clockNorm.LineSpacing - 2.0) < 0.001 && clockNorm.TextOutline == 0,
+        "새 선택형·수치 옵션을 편집기 범위로 정규화");
+
+    var fireworkNorm = ScreenSaverProject.CreateDefault(Templates.Fireworks).Options;
+    fireworkNorm.FireworkShape = "dragon";
+    fireworkNorm.FireworkSecondary = true;
+    fireworkNorm.FireworkFinale = true;
+    AiProjectValidator.NormalizeOptions(fireworkNorm, Templates.Fireworks);
+    Check(fireworkNorm.FireworkShape == "peony" && fireworkNorm.FireworkSecondary &&
+          fireworkNorm.FireworkFinale,
+        "불꽃놀이 선택형은 기본값으로, 새 토글은 유지");
+
+    var threeDNorm = ScreenSaverProject.CreateDefault(Templates.ThreeDShape).Options;
+    threeDNorm.ThreeDMaterial = "glass";
+    threeDNorm.ThreeDOutline = 5;
+    threeDNorm.ThreeDReflection = true;
+    AiProjectValidator.NormalizeOptions(threeDNorm, Templates.ThreeDShape);
+    Check(threeDNorm.ThreeDMaterial == "matte" && Math.Abs(threeDNorm.ThreeDOutline - 1) < 0.001 &&
+          threeDNorm.ThreeDReflection,
+        "3D 재질 정규화와 외곽선 범위 보정");
+
+    var aiModern = AiProjectValidator.Validate(new AiGeneratedProject
+    {
+        Template = Templates.ClockText,
+        Options = new Dictionary<string, JsonElement>
+        {
+            ["ClockPosition"] = JsonSerializer.SerializeToElement("bottomright"),
+            ["ShowSeconds"] = JsonSerializer.SerializeToElement(false),
+            ["DateFormat"] = JsonSerializer.SerializeToElement("iso"),
+            ["TextOutline"] = JsonSerializer.SerializeToElement(0.6),
+            ["Bloom"] = JsonSerializer.SerializeToElement(0.4),
+            ["LockOnExit"] = JsonSerializer.SerializeToElement(true)
+        }
+    }, new AiGenerateRequest { Prompt = "시계" });
+    Check(aiModern.Options.ClockPosition == "bottomright" && !aiModern.Options.ShowSeconds &&
+          aiModern.Options.DateFormat == "iso" &&
+          Math.Abs(aiModern.Options.TextOutline - 0.6) < 0.001 &&
+          Math.Abs(aiModern.Options.Bloom - 0.4) < 0.001 && !aiModern.Options.LockOnExit,
+        "AI가 새 시계·후처리 옵션을 적용하고 잠금은 차단");
+
+    var modern = ScreenSaverProject.CreateDefault(Templates.Fireworks);
+    modern.Name = "1.15 옵션 왕복";
+    modern.Options.FireworkShape = "willow";
+    modern.Options.FireworkSecondary = true;
+    modern.Options.FireworkFinale = true;
+    modern.Options.Bloom = 0.35;
+    modern.Options.Vignette = 0.2;
+    modern.Options.Grain = 0.1;
+    modern.Options.ShowSeconds = false;
+    modern.Options.LineSpacing = 1.4;
+    modern.Options.ThreeDConnect = true;
+    modern.Options.AiArtTextMotion = "slide";
+    var modernPath = Path.Combine(work, "modern.ssproj");
+    ProjectStore.Save(modern, modernPath);
+    var modernLoaded = ProjectStore.Load(modernPath);
+    Check(modernLoaded.Options.FireworkShape == "willow" &&
+          modernLoaded.Options.FireworkSecondary && modernLoaded.Options.FireworkFinale &&
+          Math.Abs(modernLoaded.Options.Bloom - 0.35) < 0.001 &&
+          Math.Abs(modernLoaded.Options.Vignette - 0.2) < 0.001 &&
+          Math.Abs(modernLoaded.Options.Grain - 0.1) < 0.001 &&
+          !modernLoaded.Options.ShowSeconds &&
+          Math.Abs(modernLoaded.Options.LineSpacing - 1.4) < 0.001 &&
+          modernLoaded.Options.ThreeDConnect &&
+          modernLoaded.Options.AiArtTextMotion == "slide",
+        "신규 후처리·시계·3D 옵션 프로젝트 왕복");
+
+    var metalShape = ScreenSaverProject.CreateDefault(Templates.ThreeDShape).Options;
+    metalShape.ThreeDMaterial = "metal";
+    metalShape.ThreeDOutline = 0.6;
+    metalShape.ThreeDReflection = true;
+    var dustyGalaxy = ScreenSaverProject.CreateDefault(Templates.ThreeDGalaxy).Options;
+    dustyGalaxy.ThreeDDifferential = 0.7;
+    dustyGalaxy.ThreeDDust = 0.9;
+    var linkedCloud = ScreenSaverProject.CreateDefault(Templates.ThreeDParticles).Options;
+    linkedCloud.ThreeDConnect = true;
+    linkedCloud.ThreeDDepthFog = 0.7;
+    Check(CountRenderedColors(metalShape, 12) > 3 && CountRenderedColors(dustyGalaxy, 12) > 3 &&
+          CountRenderedColors(linkedCloud, 12) > 3,
+        "3D 재질·외곽선·반사·차등 자전·먼지·연결선 렌더 출력");
+
+    var shooting = ScreenSaverProject.CreateDefault(Templates.Starfield).Options;
+    shooting.ShootingStars = true;
+    shooting.NebulaDrift = 0.8;
+    var depthBubbles = ScreenSaverProject.CreateDefault(Templates.Bubbles).Options;
+    depthBubbles.BubbleDepth = 3;
+    var mutatingMatrix = ScreenSaverProject.CreateDefault(Templates.Matrix).Options;
+    mutatingMatrix.MatrixMutation = 0.8;
+    var windyParticles = ScreenSaverProject.CreateDefault(Templates.Particles).Options;
+    windyParticles.ParticleWind = 1.5;
+    windyParticles.ParticleGlow = 0.8;
+    var reflectingAurora = ScreenSaverProject.CreateDefault(Templates.Aurora).Options;
+    reflectingAurora.AuroraReflection = true;
+    var gustySnow = ScreenSaverProject.CreateDefault(Templates.Snow).Options;
+    gustySnow.SnowGust = 1.5;
+    gustySnow.SnowAccumulate = true;
+    var nebulaArt = ScreenSaverProject.CreateDefault(Templates.AiArt).Options;
+    nebulaArt.AiArtStyle = 3;
+    nebulaArt.AiArtPulse = 0.7;
+    nebulaArt.AiArtTextMotion = "slide";
+    nebulaArt.AiArtPaletteCycle = 0.6;
+    var orbitArt = ScreenSaverProject.CreateDefault(Templates.AiArt).Options;
+    orbitArt.AiArtStyle = 4;
+    orbitArt.AiArtPulse = 0.5;
+    Check(CountRenderedColors(shooting, 30) > 3 && CountRenderedColors(depthBubbles, 30) > 3 &&
+          CountRenderedColors(mutatingMatrix, 20) > 3 && CountRenderedColors(windyParticles, 20) > 3 &&
+          CountRenderedColors(reflectingAurora, 12) > 3 && CountRenderedColors(gustySnow, 20) > 3 &&
+          CountRenderedColors(nebulaArt, 20) > 3 && CountRenderedColors(orbitArt, 20) > 3,
+        "별빛·버블·매트릭스·파티클·오로라·눈·AI 아트 신규 연출 렌더 출력");
+
+    var panSlide = ScreenSaverProject.CreateDefault(Templates.Slideshow).Options;
+    panSlide.MediaFiles.AddRange(
+    [
+        Import(CreateTestImage(work, "modern-a.png", SKColors.CornflowerBlue)),
+        Import(CreateTestImage(work, "modern-b.png", SKColors.OrangeRed))
+    ]);
+    panSlide.KenBurnsStyle = "pan";
+    panSlide.BlurBackground = true;
+    panSlide.SlideDuration = 0.4;
+    panSlide.TransitionDuration = 0.15;
+    panSlide.Transition = "fadezoom";
+    Check(CountRenderedColors(panSlide, 30) > 3, "슬라이드 Ken Burns 이동·배경 블러 렌더 출력");
+
     Console.WriteLine(failures.Count == 0 ? "\n모든 스모크 테스트 통과" : $"\n실패: {string.Join(", ", failures)}");
     return failures.Count == 0 ? 0 : 1;
 }
@@ -1950,6 +2217,63 @@ static int CountRenderedColors(SaverOptions options, int frames)
         for (var x = 0; x < bitmap.Width; x += 4)
             colors.Add(bitmap.GetPixel(x, y));
     return colors.Count;
+}
+
+static SKBitmap RenderBitmap(SaverOptions options, long nowMs, int width = 320, int height = 200,
+    int seed = 1701)
+{
+    var engine = new ScreenSaverCraft.App.Rendering.RenderEngine();
+    engine.Seed(seed);
+    var bitmap = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
+    using (var canvas = new SKCanvas(bitmap))
+    {
+        engine.Render(canvas, width, height, options, nowMs);
+        canvas.Flush();
+    }
+    engine.Dispose();
+    return bitmap;
+}
+
+static double Luminance(SKColor color) => (color.Red + color.Green + color.Blue) / 3.0;
+
+static double MeanLuminance(SKBitmap bitmap)
+{
+    double total = 0;
+    long count = 0;
+    for (var y = 0; y < bitmap.Height; y += 2)
+        for (var x = 0; x < bitmap.Width; x += 2)
+        {
+            total += Luminance(bitmap.GetPixel(x, y));
+            count++;
+        }
+    return count == 0 ? 0 : total / count;
+}
+
+static double LuminanceVariance(SKBitmap bitmap, int left, int top, int width, int height)
+{
+    var values = new List<double>();
+    for (var y = top; y < top + height && y < bitmap.Height; y += 2)
+        for (var x = left; x < left + width && x < bitmap.Width; x += 2)
+            values.Add(Luminance(bitmap.GetPixel(x, y)));
+    if (values.Count == 0) return 0;
+    var mean = values.Average();
+    return values.Sum(value => (value - mean) * (value - mean)) / values.Count;
+}
+
+static double[] StarSnapshotAt(SaverOptions options, int fps, int milliseconds, int seed = 4242)
+{
+    var engine = new ScreenSaverCraft.App.Rendering.RenderEngine();
+    engine.Seed(seed);
+    using var bitmap = new SKBitmap(320, 200, SKColorType.Bgra8888, SKAlphaType.Premul);
+    using var canvas = new SKCanvas(bitmap);
+    const long start = 1_000_000;
+    engine.Render(canvas, 320, 200, options, start);
+    var step = 1000.0 / fps;
+    for (var elapsed = step; elapsed <= milliseconds + 0.001; elapsed += step)
+        engine.Render(canvas, 320, 200, options, start + (long)Math.Round(elapsed));
+    var snapshot = engine.StarSnapshot();
+    engine.Dispose();
+    return snapshot;
 }
 
 static RegistryValueKind KindOf(RegistryKey key, string name)

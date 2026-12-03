@@ -33,6 +33,8 @@ internal sealed class Mesh3D
 {
     public List<Vec3> Vertices { get; } = [];
     public List<Face3> Faces { get; } = [];
+    /// <summary>면이 공유하는 모서리만 모은 목록. 와이어프레임에서 같은 선을 세 번 그리지 않는다.</summary>
+    public List<(int A, int B)> Edges { get; } = [];
 }
 
 /// <summary>
@@ -55,7 +57,27 @@ internal static class Geometry3D
             _ => Torus(budget, Math.Max(5, budget / 2))
         };
         EnsureOutwardWinding(mesh);
+        BuildEdges(mesh);
         return mesh;
+    }
+
+    private static void BuildEdges(Mesh3D mesh)
+    {
+        var seen = new HashSet<long>();
+        foreach (var face in mesh.Faces)
+        {
+            AddEdge(mesh, seen, face.A, face.B);
+            AddEdge(mesh, seen, face.B, face.C);
+            AddEdge(mesh, seen, face.C, face.A);
+        }
+    }
+
+    private static void AddEdge(Mesh3D mesh, HashSet<long> seen, int a, int b)
+    {
+        var low = Math.Min(a, b);
+        var high = Math.Max(a, b);
+        var key = ((long)low << 32) | (uint)high;
+        if (seen.Add(key)) mesh.Edges.Add((low, high));
     }
 
     /// <summary>

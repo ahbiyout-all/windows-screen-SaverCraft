@@ -27,7 +27,7 @@ internal sealed class RenderEngine : IDisposable
     private string _stateSignature = string.Empty;
     private int _width;
     private int _height;
-    private readonly Random _random = new();
+    private Random _random = new();
 
     private readonly List<Star> _stars = [];
     private readonly List<Bubble> _bubbles = [];
@@ -38,21 +38,44 @@ internal sealed class RenderEngine : IDisposable
     private readonly List<Spark> _sparks = [];
     private readonly List<AmbientStar> _ambientStars = [];
     private readonly List<Ripple> _ripples = [];
+    private readonly List<Meteor> _meteors = [];
     private readonly List<string> _gifPaths = [];
-    private readonly List<int> _playlist = [];
+    private readonly List<SlideItem> _slides = [];
     private readonly List<SKBitmap> _images = [];
     private readonly List<Mesh3D> _threeDModels = [];
     private readonly List<Vec3> _threeDPoints = [];
+    private readonly List<Vec3> _threeDDustPoints = [];
     private readonly List<SKBitmap> _threeDGlowSprites = [];
     private string _threeDKind = "torus";
     private SKBitmap? _background;
     private SKBitmap? _bubbleSpriteA;
     private SKBitmap? _bubbleSpriteB;
+    private SKBitmap? _slideBlurCache;
+    private int _slideBlurOwner = -1;
     private int _slideIndex;
     private long _slideStart;
     private long _lastNow;
     private double _launchTimer;
-    private readonly GifPlayer _gif = new();
+    private double _finaleTimer;
+    private double _meteorTimer;
+    private double _snowAccum;
+    private double _driftX;
+    private double _driftY;
+    private double _dt = 1.0 / 60.0;
+    private double _frameScale = 1.0;
+    private double _scale = 1.0;
+    private bool _effectsActive;
+    private readonly FrameEffects _effects = new();
+    private GifPlayer _gifActive = new();
+    private GifPlayer _gifStandby = new();
+    private int _gifIndex = -1;
+    private int _gifNextIndex = -1;
+    private GifPlayer _slideGif = new();
+    private GifPlayer _slideNextGif = new();
+    private int _slideGifOwner = -1;
+    private int _slideNextGifOwner = -1;
+    private readonly List<PendingBurst> _pendingBursts = [];
+    private readonly List<ProjectedScreen> _projectedPoints = [];
     private readonly Dictionary<string, SKTypeface?> _fonts = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<char, SKTypeface?> _fallbackFonts = [];
 
@@ -60,10 +83,13 @@ internal sealed class RenderEngine : IDisposable
     private sealed class Bubble
     {
         public double X, Y, R, Speed, Phase, Life, MaxLife;
+        public int Depth = 1;
         public bool UseSecondary;
     }
     private sealed class Ripple { public double X, Y, R, Alpha; }
+    private sealed class Meteor { public double X, Y, VX, VY, Life, MaxLife; }
     private sealed class MatrixColumn { public int Index; public double Y, Speed; }
+    private sealed class SlideItem { public int ImageIndex = -1; public string? GifPath; public bool IsGif => GifPath is not null; }
     private sealed class Particle
     {
         public double X, Y, OldX, OldY, VX, VY, Life, MaxLife;
@@ -72,8 +98,16 @@ internal sealed class RenderEngine : IDisposable
     }
     private sealed class Snowflake { public double X, Y, R, Speed, Phase; public int Depth; }
     private sealed class Rocket { public double X, Y, VY, TargetY; public SKColor Color; }
-    private sealed class Spark { public double X, Y, VX, VY, Life, MaxLife; public SKColor Color; }
+    private sealed class Spark
+    {
+        public double X, Y, VX, VY, Life, MaxLife;
+        public double Width = 1;
+        public double Gravity = 1;
+        public SKColor Color;
+    }
+    private sealed class PendingBurst { public double X, Y, Delay; public SKColor Color; }
     private sealed class AmbientStar { public double X, Y, R, Phase; }
+    private struct ProjectedScreen { public float X, Y; }
 
     public void Reset()
     {
@@ -82,34 +116,78 @@ internal sealed class RenderEngine : IDisposable
         _stateSignature = string.Empty;
     }
 
+    /// <summary>테스트에서 같은 난수 배치를 재현하기 위한 훅. 배포 경로에서는 호출하지 않는다.</summary>
+    internal void Seed(int seed) => _random = new Random(seed);
+
+    /// <summary>시간 기반 시뮬레이션이 프레임 수와 무관한지 확인하기 위한 별 좌표 스냅숏.</summary>
+    internal double[] StarSnapshot()
+    {
+        var snapshot = new double[_stars.Count * 3];
+        for (var i = 0; i < _stars.Count; i++)
+        {
+            var star = _stars[i];
+            snapshot[i * 3] = star.X;
+            snapshot[i * 3 + 1] = star.Y;
+            snapshot[i * 3 + 2] = star.Z;
+        }
+        return snapshot;
+    }
+
     public void Render(SKCanvas canvas, int width, int height, SaverOptions options, long nowMs)
     {
         var signature = string.Join("|", options.MediaFiles ?? []);
         var state = StateSignature(options);
-        if (_template != options.Template || _mediaSignature != signature || _stateSignature != state ||
-            _width != width || _height != height)
+        var effectsNow = options.Bloom > 0.001 || options.Vignette > 0.001 || options.Grain > 0.001;
+        var effectsToggled = effectsNow != _effectsActive;
+        var (fitWidth, fitHeight) = effectsNow
+            ? FrameEffects.FitScene(width, height)
+            : (width, height);
+        // 느린 장비에서는 후처리 비용을 줄이기 위해 장면 자체를 낮은 해상도로 그린 뒤 한 번만 확대한다.
+        var renderScale = effectsNow ? _effects.RenderScale : 1.0;
+        var sceneWidth = Math.Max(1, (int)Math.Round(fitWidth * renderScale));
+        var sceneHeight = Math.Max(1, (int)Math.Round(fitHeight * renderScale));
+
+        var contentReset = _template != options.Template || _mediaSignature != signature || _stateSignature != state;
+        var reset = contentReset || _width != sceneWidth || _height != sceneHeight;
+        // 1080p를 기준으로 절대 픽셀 크기만 확대·축소한다. 정규화 좌표는 건드리지 않는다.
+        _scale = Math.Clamp(Math.Min(sceneWidth / 1920.0, sceneHeight / 1080.0), 0.25, 3.0);
+        if (reset) ResetState(sceneWidth, sceneHeight, options, signature, nowMs);
+
+        // 모든 템플릿이 같은 시간 기반 속도를 쓰도록 프레임 간격을 60fps 기준으로 정규화한다.
+        var elapsed = (nowMs - _lastNow) / 1000.0;
+        _dt = elapsed <= 0 ? 1.0 / 60.0 : Math.Clamp(elapsed, 0, 0.1);
+        _frameScale = Math.Clamp(_dt * 60.0, 0, 3.0);
+
+        var target = canvas;
+        if (effectsNow)
         {
-            ResetState(width, height, options, signature);
+            _effects.EnsureScene(sceneWidth, sceneHeight,
+                ParseColor(options.BackgroundColor, SKColors.Black),
+                contentReset || effectsToggled);
+            target = _effects.Canvas!;
         }
+        _effectsActive = effectsNow;
 
         switch (options.Template)
         {
-            case Templates.Starfield: DrawStarfield(canvas, width, height, options, nowMs); break;
-            case Templates.Bubbles: DrawBubbles(canvas, width, height, options, nowMs); break;
-            case Templates.Matrix: DrawMatrix(canvas, width, height, options, nowMs); break;
-            case Templates.Particles: DrawParticles(canvas, width, height, options, nowMs); break;
-            case Templates.Slideshow: DrawSlideshow(canvas, width, height, options, nowMs); break;
-            case Templates.Video: DrawVideoTemplate(canvas, width, height, options, nowMs); break;
-            case Templates.ClockText: DrawClockText(canvas, width, height, options, nowMs); break;
-            case Templates.Aurora: DrawAurora(canvas, width, height, options, nowMs); break;
-            case Templates.Snow: DrawSnow(canvas, width, height, options, nowMs); break;
-            case Templates.Fireworks: DrawFireworks(canvas, width, height, options, nowMs); break;
-            case Templates.AiArt: DrawAiArt(canvas, width, height, options, nowMs); break;
-            case Templates.ThreeDShape: DrawThreeDShape(canvas, width, height, options, nowMs); break;
-            case Templates.ThreeDGalaxy: DrawThreeDGalaxy(canvas, width, height, options, nowMs); break;
-            case Templates.ThreeDParticles: DrawThreeDParticles(canvas, width, height, options, nowMs); break;
-            default: canvas.Clear(ParseColor(options.BackgroundColor, SKColors.Black)); break;
+            case Templates.Starfield: DrawStarfield(target, sceneWidth, sceneHeight, options, nowMs); break;
+            case Templates.Bubbles: DrawBubbles(target, sceneWidth, sceneHeight, options, nowMs); break;
+            case Templates.Matrix: DrawMatrix(target, sceneWidth, sceneHeight, options, nowMs); break;
+            case Templates.Particles: DrawParticles(target, sceneWidth, sceneHeight, options, nowMs); break;
+            case Templates.Slideshow: DrawSlideshow(target, sceneWidth, sceneHeight, options, nowMs); break;
+            case Templates.Video: DrawVideoTemplate(target, sceneWidth, sceneHeight, options, nowMs); break;
+            case Templates.ClockText: DrawClockText(target, sceneWidth, sceneHeight, options, nowMs); break;
+            case Templates.Aurora: DrawAurora(target, sceneWidth, sceneHeight, options, nowMs); break;
+            case Templates.Snow: DrawSnow(target, sceneWidth, sceneHeight, options, nowMs); break;
+            case Templates.Fireworks: DrawFireworks(target, sceneWidth, sceneHeight, options, nowMs); break;
+            case Templates.AiArt: DrawAiArt(target, sceneWidth, sceneHeight, options, nowMs); break;
+            case Templates.ThreeDShape: DrawThreeDShape(target, sceneWidth, sceneHeight, options, nowMs); break;
+            case Templates.ThreeDGalaxy: DrawThreeDGalaxy(target, sceneWidth, sceneHeight, options, nowMs); break;
+            case Templates.ThreeDParticles: DrawThreeDParticles(target, sceneWidth, sceneHeight, options, nowMs); break;
+            default: target.Clear(ParseColor(options.BackgroundColor, SKColors.Black)); break;
         }
+
+        if (effectsNow) _effects.Compose(canvas, width, height, options, nowMs, _dt);
         _lastNow = nowMs;
     }
 
@@ -118,6 +196,9 @@ internal sealed class RenderEngine : IDisposable
     {
         _background?.Dispose();
         _background = null;
+        _slideBlurCache?.Dispose();
+        _slideBlurCache = null;
+        _slideBlurOwner = -1;
         _bubbleSpriteA?.Dispose();
         _bubbleSpriteB?.Dispose();
         _bubbleSpriteA = _bubbleSpriteB = null;
@@ -125,7 +206,11 @@ internal sealed class RenderEngine : IDisposable
         _threeDGlowSprites.Clear();
         foreach (var image in _images) image.Dispose();
         _images.Clear();
-        _gif.Dispose();
+        _gifActive.Dispose();
+        _gifStandby.Dispose();
+        _slideGif.Dispose();
+        _slideNextGif.Dispose();
+        _effects.Dispose();
         foreach (var typeface in _fonts.Values) typeface?.Dispose();
         _fonts.Clear();
         foreach (var typeface in _fallbackFonts.Values) typeface?.Dispose();
@@ -137,21 +222,26 @@ internal sealed class RenderEngine : IDisposable
 
     private static string StateSignature(SaverOptions o) => string.Join("|",
         o.Template, o.Count, o.Size, o.SnowMinSize, o.SnowMaxSize, o.ParticleMode,
-        o.BubbleLife, o.BubblePop, o.Shuffle, o.KenBurns, o.Transition,
+        o.BubbleLife, o.BubblePop, o.BubbleDepth, o.Shuffle, o.KenBurns, o.Transition,
         o.BackgroundColor, o.Palette, o.Nebula, o.SnowGradient, o.AuroraStars,
         o.ThreeDModel, o.ThreeDMode, o.ThreeDModelCount, o.ThreeDCameraDistance,
         o.ThreeDTilt, o.ThreeDGlow, o.ThreeDOrbit, o.ThreeDArms, o.ThreeDParticleMode,
-        o.PrimaryColor, o.SecondaryColor);
+        o.ThreeDDust, o.PrimaryColor, o.SecondaryColor);
 
-    private void ResetState(int width, int height, SaverOptions o, string signature)
+    private void ResetState(int width, int height, SaverOptions o, string signature, long nowMs)
     {
         _template = o.Template;
         _mediaSignature = signature;
         _stateSignature = StateSignature(o);
         _width = width;
         _height = height;
-        _lastNow = Environment.TickCount64;
+        _lastNow = nowMs;
         _launchTimer = 0;
+        _finaleTimer = 0;
+        _meteorTimer = 0;
+        _snowAccum = 0;
+        _driftX = 0;
+        _driftY = 0;
 
         var count = Math.Clamp(o.Count, 0, MaxParticleCount);
         _stars.Clear();
@@ -163,7 +253,7 @@ internal sealed class RenderEngine : IDisposable
             _bubbles.Add(NewBubble(o, true));
 
         _columns.Clear();
-        var cell = Math.Max(8, o.Size * 2);
+        var cell = Math.Max(8, (int)Math.Round(o.Size * 2 * _scale));
         for (var i = 0; i < Math.Max(1, width / cell); i++)
             _columns.Add(new MatrixColumn { Index = i, Y = Next(-20, 4), Speed = Next(0.15, 0.6) });
 
@@ -191,6 +281,8 @@ internal sealed class RenderEngine : IDisposable
         _sparks.Clear();
         _ambientStars.Clear();
         _ripples.Clear();
+        _meteors.Clear();
+        _pendingBursts.Clear();
         if (o.Template == Templates.Aurora && o.AuroraStars)
         {
             for (var i = 0; i < Math.Max(60, count * 3); i++)
@@ -203,6 +295,7 @@ internal sealed class RenderEngine : IDisposable
         // 3D 메시와 점 구름은 여기서 한 번만 만들고, 매 프레임에는 변환만 한다.
         _threeDModels.Clear();
         _threeDPoints.Clear();
+        _threeDDustPoints.Clear();
         foreach (var sprite in _threeDGlowSprites) sprite.Dispose();
         _threeDGlowSprites.Clear();
         if (o.Template is Templates.ThreeDShape or Templates.ThreeDGalaxy or Templates.ThreeDParticles)
@@ -220,6 +313,12 @@ internal sealed class RenderEngine : IDisposable
             else if (o.Template == Templates.ThreeDGalaxy)
             {
                 _threeDPoints.AddRange(Geometry3D.CreateGalaxy(count, o.ThreeDArms, _random));
+                var dust = Math.Clamp((int)(count * 0.6 * Math.Clamp(o.ThreeDDust, 0, 1)), 0, 500);
+                if (dust > 0)
+                {
+                    var dustArms = Math.Clamp(o.ThreeDArms + 2, 2, 8);
+                    _threeDDustPoints.AddRange(Geometry3D.CreateGalaxy(dust, dustArms, _random));
+                }
             }
             else
             {
@@ -263,11 +362,21 @@ internal sealed class RenderEngine : IDisposable
 
         foreach (var image in _images) image.Dispose();
         _images.Clear();
-        _gif.Dispose();
+        _gifActive.Dispose();
+        _gifStandby.Dispose();
+        _slideGif.Dispose();
+        _slideNextGif.Dispose();
+        _slideBlurCache?.Dispose();
+        _slideBlurCache = null;
+        _slideBlurOwner = -1;
+        _slideGifOwner = -1;
+        _slideNextGifOwner = -1;
         _gifPaths.Clear();
-        _playlist.Clear();
+        _slides.Clear();
+        _gifIndex = -1;
+        _gifNextIndex = -1;
         _slideIndex = 0;
-        _slideStart = Environment.TickCount64;
+        _slideStart = nowMs;
 
         foreach (var asset in o.MediaFiles)
         {
@@ -276,11 +385,18 @@ internal sealed class RenderEngine : IDisposable
             try
             {
                 if (Path.GetExtension(path).Equals(".gif", StringComparison.OrdinalIgnoreCase))
+                {
                     _gifPaths.Add(path);
+                    _slides.Add(new SlideItem { GifPath = path });
+                }
                 else
                 {
                     var bitmap = SKBitmap.Decode(path);
-                    if (bitmap is not null) _images.Add(bitmap);
+                    if (bitmap is not null)
+                    {
+                        _images.Add(bitmap);
+                        _slides.Add(new SlideItem { ImageIndex = _images.Count - 1 });
+                    }
                 }
             }
             catch
@@ -290,9 +406,70 @@ internal sealed class RenderEngine : IDisposable
         }
 
         if (o.Shuffle) ShuffleList(_gifPaths);
-        if (_gifPaths.Count > 0) _gif.Load(_gifPaths[0]);
-        for (var i = 0; i < _images.Count; i++) _playlist.Add(i);
-        if (o.Shuffle) ShuffleList(_playlist);
+        if (o.Template == Templates.Video) LoadVideoGif(0, nowMs);
+        if (o.Shuffle) ShuffleList(_slides);
+        if (o.Template == Templates.Slideshow) LoadSlideGif(0, nowMs);
+        if (o.Template == Templates.Slideshow) LoadSlideNextGif(1, nowMs);
+    }
+
+    /// <summary>영상 템플릿에서 현재 GIF를 준비하고 다음 GIF 하나만 미리 읽는다.</summary>
+    private void LoadVideoGif(int index, long nowMs)
+    {
+        if (_gifPaths.Count == 0)
+        {
+            _gifIndex = -1;
+            _gifNextIndex = -1;
+            return;
+        }
+        index = ((index % _gifPaths.Count) + _gifPaths.Count) % _gifPaths.Count;
+        _gifIndex = index;
+        _gifActive.Load(_gifPaths[index], nowMs);
+        _gifStandby.Dispose();
+        _gifNextIndex = _gifPaths.Count > 1 ? (index + 1) % _gifPaths.Count : -1;
+        if (_gifNextIndex >= 0) _gifStandby.Load(_gifPaths[_gifNextIndex], nowMs);
+    }
+
+    private void AdvanceVideoGif(long nowMs)
+    {
+        if (_gifNextIndex < 0) return;
+        (_gifActive, _gifStandby) = (_gifStandby, _gifActive);
+        _gifIndex = _gifNextIndex;
+        _gifActive.Restart(nowMs);
+        _gifStandby.Dispose();
+        _gifNextIndex = _gifPaths.Count > 1 ? (_gifIndex + 1) % _gifPaths.Count : -1;
+        if (_gifNextIndex >= 0) _gifStandby.Load(_gifPaths[_gifNextIndex], nowMs);
+    }
+
+    private void LoadSlideGif(int slideIndex, long nowMs)
+    {
+        if (slideIndex < 0 || slideIndex >= _slides.Count || !_slides[slideIndex].IsGif)
+        {
+            if (_slideGifOwner >= 0)
+            {
+                _slideGif.Dispose();
+                _slideGifOwner = -1;
+            }
+            return;
+        }
+        if (_slideGifOwner == slideIndex) return;
+        _slideGif.Load(_slides[slideIndex].GifPath!, nowMs);
+        _slideGifOwner = slideIndex;
+    }
+
+    private void LoadSlideNextGif(int slideIndex, long nowMs)
+    {
+        if (slideIndex < 0 || slideIndex >= _slides.Count || !_slides[slideIndex].IsGif)
+        {
+            if (_slideNextGifOwner >= 0)
+            {
+                _slideNextGif.Dispose();
+                _slideNextGifOwner = -1;
+            }
+            return;
+        }
+        if (_slideNextGifOwner == slideIndex) return;
+        _slideNextGif.Load(_slides[slideIndex].GifPath!, nowMs);
+        _slideNextGifOwner = slideIndex;
     }
 
     private void ShuffleList<T>(IList<T> items)
@@ -306,17 +483,19 @@ internal sealed class RenderEngine : IDisposable
 
     private Bubble NewBubble(SaverOptions o, bool anywhere)
     {
-        var radius = Math.Max(2, Next(o.Size, o.Size * 4));
+        var radius = Math.Max(2, Next(o.Size, o.Size * 4) * _scale);
         var life = Math.Max(2, o.BubbleLife) * Next(0.7, 1.3) / Math.Max(0.1, o.Speed);
+        var depth = _random.Next(1, Math.Clamp(o.BubbleDepth, 1, 3) + 1);
         return new Bubble
         {
             X = Next(0, 1),
             Y = anywhere ? Next(0, 1) : 1.1,
             R = radius,
-            Speed = Next(0.00015, 0.0006) * Math.Max(0.1, o.Speed),
+            Speed = Next(0.00015, 0.0006) * Math.Max(0.1, o.Speed) * (0.7 + depth * 0.3),
             Phase = Next(0, Math.PI * 2),
             Life = anywhere ? Next(0, life) : life,
             MaxLife = life,
+            Depth = depth,
             UseSecondary = _random.Next(2) == 0
         };
     }
@@ -371,6 +550,12 @@ internal sealed class RenderEngine : IDisposable
 
     private void DrawStarfield(SKCanvas canvas, int w, int h, SaverOptions o, long nowMs)
     {
+        var drift = Math.Clamp(o.NebulaDrift, 0, 1);
+        if (drift > 0)
+        {
+            _driftX = (_driftX + 0.0007 * drift * _frameScale) % 1.0;
+            _driftY = (_driftY + 0.0003 * drift * _frameScale) % 1.0;
+        }
         Fade(canvas, w, h, o);
         using var paint = new SKPaint { IsAntialias = true, StrokeCap = SKStrokeCap.Round };
         var primary = ParseColor(o.PrimaryColor, SKColors.White);
@@ -380,7 +565,7 @@ internal sealed class RenderEngine : IDisposable
 
         foreach (var star in _stars)
         {
-            var step = 0.02 * speed;
+            var step = 0.02 * speed * _frameScale;
             var previousZ = Math.Min(1.0, star.Z + step);
             var cx = w / 2.0 + star.X / star.Z * w * 0.45 * o.Spread;
             var cy = h / 2.0 + star.Y / star.Z * h * 0.45 * o.Spread;
@@ -389,10 +574,10 @@ internal sealed class RenderEngine : IDisposable
 
             var twinkle = 1 - o.Twinkle * 0.5 * (1 + Math.Sin(seconds * 3 + star.X * 12));
             paint.Color = WithAlpha(star.Z > 0.7 ? primary : secondary, (byte)Math.Clamp(255 * twinkle, 0, 255));
-            paint.StrokeWidth = (float)Math.Clamp((1 - star.Z) * o.Size, 0.6, 14);
+            paint.StrokeWidth = (float)Math.Clamp((1 - star.Z) * o.Size * _scale, 0.6, 14 * _scale);
             canvas.DrawLine((float)px, (float)py, (float)cx, (float)cy, paint);
 
-            star.Z -= 0.0015 * speed;
+            star.Z -= 0.0015 * speed * _frameScale;
             if (star.Z <= 0.02 || cx < -50 || cx > w + 50 || cy < -50 || cy > h + 50)
             {
                 star.X = Next(-1, 1);
@@ -400,27 +585,76 @@ internal sealed class RenderEngine : IDisposable
                 star.Z = 1;
             }
         }
+
+        DrawShootingStars(canvas, w, h, o);
+    }
+
+    private void DrawShootingStars(SKCanvas canvas, int w, int h, SaverOptions o)
+    {
+        if (o.ShootingStars)
+        {
+            _meteorTimer += _dt;
+            if (_meteorTimer > Next(0.7, 2.4))
+            {
+                _meteorTimer = 0;
+                var fromLeft = _random.Next(2) == 0;
+                var life = Next(0.8, 1.6);
+                _meteors.Add(new Meteor
+                {
+                    X = (fromLeft ? Next(-0.1, 0.55) : Next(0.45, 1.1)) * w,
+                    Y = Next(0.04, 0.38) * h,
+                    VX = (fromLeft ? 1 : -1) * Next(620, 1180) * _scale,
+                    VY = Next(160, 420) * _scale,
+                    Life = life,
+                    MaxLife = life
+                });
+            }
+        }
+
+        if (_meteors.Count == 0) return;
+        using var paint = new SKPaint { IsAntialias = true, StrokeCap = SKStrokeCap.Round };
+        for (var i = _meteors.Count - 1; i >= 0; i--)
+        {
+            var meteor = _meteors[i];
+            meteor.X += meteor.VX * _dt;
+            meteor.Y += meteor.VY * _dt;
+            meteor.Life -= _dt;
+            if (meteor.Life <= 0 || meteor.Y > h + 60 || meteor.X < -160 || meteor.X > w + 160)
+            {
+                _meteors.RemoveAt(i);
+                continue;
+            }
+            var ratio = Math.Clamp(meteor.Life / Math.Max(0.01, meteor.MaxLife), 0, 1);
+            var tail = 0.16 * Math.Min(1.0, ratio + 0.25);
+            paint.Color = WithAlpha(SKColors.White, (byte)Math.Clamp(235 * ratio, 0, 255));
+            paint.StrokeWidth = Math.Max(1.2f, 2.8f * (float)ratio * (float)_scale);
+            canvas.DrawLine((float)meteor.X, (float)meteor.Y,
+                (float)(meteor.X - meteor.VX * tail), (float)(meteor.Y - meteor.VY * tail), paint);
+        }
     }
 
     private void DrawBubbles(SKCanvas canvas, int w, int h, SaverOptions o, long nowMs)
     {
         Fade(canvas, w, h, o);
-        var dt = Math.Clamp((nowMs - _lastNow) / 1000.0, 0, 0.1);
         var speed = Math.Max(0.1, o.Speed);
+        using var spritePaint = new SKPaint { IsAntialias = true };
 
         foreach (var bubble in _bubbles)
         {
-            bubble.Y -= bubble.Speed;
-            bubble.Phase += 0.02 * speed;
-            bubble.Life -= dt * speed;
-            var x = bubble.X * w + Math.Sin(bubble.Phase) * 18 * o.Spread;
+            bubble.Y -= bubble.Speed * _frameScale;
+            bubble.Phase += 0.02 * speed * _frameScale;
+            bubble.Life -= _dt * speed;
+            var x = bubble.X * w + Math.Sin(bubble.Phase) * 18 * o.Spread * _scale;
             var y = bubble.Y * h;
             var r = bubble.R;
             var sprite = bubble.UseSecondary ? _bubbleSpriteB : _bubbleSpriteA;
             if (sprite is not null)
             {
+                spritePaint.Color = new SKColor(255, 255, 255,
+                    (byte)Math.Clamp(120 + bubble.Depth * 45, 0, 255));
                 canvas.DrawBitmap(sprite,
-                    new SKRect((float)(x - r), (float)(y - r), (float)(x + r), (float)(y + r)), Sampling, null!);
+                    new SKRect((float)(x - r), (float)(y - r), (float)(x + r), (float)(y + r)),
+                    Sampling, spritePaint);
             }
 
             if (bubble.Life <= 0 || bubble.Y < -0.1)
@@ -431,6 +665,7 @@ internal sealed class RenderEngine : IDisposable
                 bubble.X = replacement.X; bubble.Y = replacement.Y; bubble.R = replacement.R;
                 bubble.Speed = replacement.Speed; bubble.Phase = replacement.Phase;
                 bubble.Life = replacement.Life; bubble.MaxLife = replacement.MaxLife;
+                bubble.Depth = replacement.Depth;
                 bubble.UseSecondary = replacement.UseSecondary;
             }
         }
@@ -445,15 +680,15 @@ internal sealed class RenderEngine : IDisposable
             for (var i = _ripples.Count - 1; i >= 0; i--)
             {
                 var ripple = _ripples[i];
-                ripple.R += 90 * dt;
-                ripple.Alpha -= 260 * dt;
+                ripple.R += 90 * _scale * _dt;
+                ripple.Alpha -= 260 * _dt;
                 if (ripple.Alpha <= 0)
                 {
                     _ripples.RemoveAt(i);
                     continue;
                 }
                 ripplePaint.Color = WithAlpha(ParseColor(o.PrimaryColor, SKColors.White), (byte)ripple.Alpha);
-                ripplePaint.StrokeWidth = Math.Max(1, 3f * (float)(ripple.Alpha / 210));
+                ripplePaint.StrokeWidth = Math.Max(1, 3f * (float)(ripple.Alpha / 210) * (float)_scale);
                 canvas.DrawCircle((float)ripple.X, (float)ripple.Y, (float)ripple.R, ripplePaint);
             }
         }
@@ -462,7 +697,7 @@ internal sealed class RenderEngine : IDisposable
     private void DrawMatrix(SKCanvas canvas, int w, int h, SaverOptions o, long nowMs)
     {
         Fade(canvas, w, h, o);
-        var cell = Math.Max(8, o.Size * 2);
+        var cell = Math.Max(8, (int)Math.Round(o.Size * 2 * _scale));
         var rows = h / cell + 3;
         var chars = string.IsNullOrEmpty(o.MatrixCharacters) ? "01" : o.MatrixCharacters;
         var tail = Math.Max(3, Math.Min(rows, (int)(12 * o.Spread)));
@@ -470,15 +705,16 @@ internal sealed class RenderEngine : IDisposable
         var secondary = ParseColor(o.SecondaryColor, SKColors.Green);
         using var paint = new SKPaint { IsAntialias = true };
         using var blur = o.MatrixGlow > 0.01
-            ? SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 2 + 6 * (float)o.MatrixGlow) : null;
+            ? SKMaskFilter.CreateBlur(SKBlurStyle.Normal, (2 + 6 * (float)o.MatrixGlow) * (float)_scale) : null;
         using var glowPaint = new SKPaint { IsAntialias = true, Color = primary, MaskFilter = blur };
         using var font = new SKFont
         {
-            Size = Math.Max(8, o.Size * 1.5f),
+            Size = Math.Max(8, o.Size * 1.5f * (float)_scale),
             Typeface = TypefaceFor(o.FontFamilyName, chars + "가나다")
         };
         var tick = nowMs / 90;
         var glitchTick = nowMs / 120;
+        var mutationTick = (long)(nowMs / 1000.0 * (4 + o.MatrixMutation * 30));
 
         foreach (var column in _columns)
         {
@@ -493,7 +729,7 @@ internal sealed class RenderEngine : IDisposable
                 var row = head - k;
                 if (row < 0 || row > rows) continue;
                 var index = (int)(column.Index * 17 + row * 7 + k * 3 + tick +
-                    (glitch ? glitchTick : 0)) % chars.Length;
+                    (glitch ? glitchTick : 0) + mutationTick * o.MatrixMutation) % chars.Length;
                 var text = chars[index].ToString();
                 if (k == 0 && blur is not null)
                 {
@@ -507,7 +743,7 @@ internal sealed class RenderEngine : IDisposable
                 }
                 DrawTextWithFallback(canvas, text, x, row * cell, SKTextAlign.Left, font, paint);
             }
-            column.Y += column.Speed * Math.Max(0.1, o.Speed);
+            column.Y += column.Speed * Math.Max(0.1, o.Speed) * _frameScale;
             if (column.Y - tail > rows)
             {
                 column.Y = Next(-12, -1);
@@ -520,41 +756,45 @@ internal sealed class RenderEngine : IDisposable
     {
         Fade(canvas, w, h, o);
         using var paint = new SKPaint { IsAntialias = true, StrokeCap = SKStrokeCap.Round };
+        using var glowPaint = new SKPaint { IsAntialias = true, StrokeCap = SKStrokeCap.Round };
         var speed = Math.Max(0.1, o.Speed);
         var trailScale = 1 + o.ParticleTrail * 4;
+        var glowAmount = Math.Clamp(o.ParticleGlow, 0, 1);
+        var wind = Math.Clamp(o.ParticleWind, -2, 2);
+        var step = _frameScale;
 
         foreach (var p in _particles)
         {
             p.OldX = p.X; p.OldY = p.Y;
             if (o.ParticleMode == 4) // 나비: 리사주 곡선 + 아래로 이동
             {
-                p.Phase += 0.03 * speed;
+                p.Phase += 0.03 * speed * step;
                 p.X = p.BaseX + Math.Sin(p.Phase) * p.AmpX;
                 p.Y = p.BaseY + Math.Sin(p.Phase * 2) * p.AmpY;
-                p.BaseY += 0.05 * speed;
+                p.BaseY += 0.05 * speed * step;
                 if (p.BaseY > h + p.AmpY) p.BaseY = -p.AmpY;
             }
             else
             {
                 if (o.ParticleMode == 1)
                 {
-                    p.VY += 0.012 * speed;
+                    p.VY += 0.012 * speed * step;
                 }
                 else if (o.ParticleMode == 2)
                 {
                     var dx = p.X - w / 2.0;
                     var dy = p.Y - h / 2.0;
-                    p.VX += -dy * 0.0009 * speed;
-                    p.VY += dx * 0.0009 * speed;
+                    p.VX += -dy * 0.0009 * speed * step;
+                    p.VY += dx * 0.0009 * speed * step;
                 }
                 else if (o.ParticleMode == 3) // 궤도: 접선 + 반경 복원력
                 {
                     var dx = p.X - w / 2.0;
                     var dy = p.Y - h / 2.0;
                     var dist = Math.Max(1, Math.Sqrt(dx * dx + dy * dy));
-                    var force = (Math.Min(w, h) * 0.28 - dist) * 0.0006 * speed;
-                    p.VX += -dy * 0.0004 * speed + dx / dist * force;
-                    p.VY += dx * 0.0004 * speed + dy / dist * force;
+                    var force = (Math.Min(w, h) * 0.28 - dist) * 0.0006 * speed * step;
+                    p.VX += -dy * 0.0004 * speed * step + dx / dist * force;
+                    p.VY += dx * 0.0004 * speed * step + dy / dist * force;
                     var velocity = Math.Sqrt(p.VX * p.VX + p.VY * p.VY);
                     if (velocity > 6)
                     {
@@ -564,19 +804,29 @@ internal sealed class RenderEngine : IDisposable
                 }
                 else
                 {
-                    p.VX *= 0.999;
-                    p.VY *= 0.999;
+                    var drag = Math.Pow(0.999, step);
+                    p.VX *= drag;
+                    p.VY *= drag;
                 }
-                p.X += p.VX * speed;
-                p.Y += p.VY * speed;
+
+                p.VX += wind * 0.025 * step;
+                p.X += p.VX * speed * step;
+                p.Y += p.VY * speed * step;
             }
-            p.Life -= speed;
+            p.Life -= speed * step;
 
             var ratio = Math.Clamp(p.Life / Math.Max(1, p.MaxLife), 0, 1);
-            paint.Color = WithAlpha(Lerp(p.EndColor, p.StartColor, ratio), (byte)Math.Clamp(255 * ratio, 0, 255));
-            paint.StrokeWidth = (float)Math.Clamp(o.Size * (0.4 + 0.6 * ratio), 0.6, 12);
+            var color = Lerp(p.EndColor, p.StartColor, ratio);
+            paint.Color = WithAlpha(color, (byte)Math.Clamp(255 * ratio, 0, 255));
+            paint.StrokeWidth = (float)Math.Clamp(o.Size * (0.4 + 0.6 * ratio) * _scale, 0.6, 12 * _scale);
             var tailX = p.X - (p.X - p.OldX) * trailScale;
             var tailY = p.Y - (p.Y - p.OldY) * trailScale;
+            if (glowAmount > 0.01)
+            {
+                glowPaint.Color = WithAlpha(color, (byte)Math.Clamp(120 * ratio * glowAmount, 0, 255));
+                glowPaint.StrokeWidth = paint.StrokeWidth * (2.4f + 2.2f * (float)glowAmount);
+                canvas.DrawLine((float)tailX, (float)tailY, (float)p.X, (float)p.Y, glowPaint);
+            }
             canvas.DrawLine((float)tailX, (float)tailY, (float)p.X, (float)p.Y, paint);
 
             if (p.Life <= 0 || (o.ParticleMode != 4 &&
@@ -596,58 +846,185 @@ internal sealed class RenderEngine : IDisposable
     private void DrawSlideshow(SKCanvas canvas, int w, int h, SaverOptions o, long now)
     {
         canvas.Clear(ParseColor(o.BackgroundColor, SKColors.Black));
-        if (_playlist.Count == 0)
+        if (_slides.Count == 0)
         {
             DrawCenteredMessage(canvas, w, h, "이미지를 추가해 주세요", o);
             return;
         }
 
-        var cycle = Math.Max(500, o.SlideDuration * 1000);
+        var cycle = Math.Max(500.0, o.SlideDuration * 1000);
         var transition = Math.Clamp(o.TransitionDuration * 1000, 0, cycle * 0.8);
         if (now - _slideStart >= cycle)
         {
-            _slideIndex = o.Loop ? (_slideIndex + 1) % _playlist.Count : Math.Min(_slideIndex + 1, _playlist.Count - 1);
-            _slideStart = now;
+            var advanced = false;
+            if (_slideIndex + 1 < _slides.Count)
+            {
+                _slideIndex++;
+                advanced = true;
+            }
+            else if (o.Loop)
+            {
+                _slideIndex = 0;
+                if (o.Shuffle)
+                {
+                    ShuffleList(_slides);
+                    _slideGif.Dispose();
+                    _slideGifOwner = -1;
+                    _slideNextGif.Dispose();
+                    _slideNextGifOwner = -1;
+                }
+                advanced = true;
+            }
+            if (advanced)
+            {
+                _slideStart = now;
+                RefreshSlidePlayers(o, now);
+            }
+            else
+            {
+                // 마지막 장에서 멈춘 경우 같은 장면을 유지한다.
+                _slideStart = now - (long)cycle;
+            }
         }
+
         var elapsed = now - _slideStart;
-        var current = _images[_playlist[_slideIndex]];
-        var currentRect = o.KenBurns
-            ? KenBurnsRect(current, w, h, o.FitMode, (float)Math.Clamp(elapsed / cycle, 0, 1), _slideIndex)
-            : FitRect(current.Width, current.Height, w, h, o.FitMode);
-        canvas.DrawBitmap(current, currentRect, Sampling, null!);
+        var progress = (float)Math.Clamp(elapsed / cycle, 0, 1);
+        var current = _slides[_slideIndex];
+        var currentBitmap = ResolveSlideBitmap(current, now, false, o);
+        if (currentBitmap is not null)
+        {
+            if (o.BlurBackground) DrawBlurBackground(canvas, currentBitmap, w, h, _slideIndex);
+            using var paint = new SKPaint { IsAntialias = true };
+            canvas.DrawBitmap(currentBitmap, SlideRect(currentBitmap, w, h, o, progress, _slideIndex), Sampling, paint);
+        }
 
         if (transition <= 0 || elapsed < cycle - transition ||
-            _slideIndex + 1 >= _playlist.Count ||
             string.Equals(o.Transition, "none", StringComparison.OrdinalIgnoreCase)) return;
 
+        var nextIndex = NextSlideIndex(o);
+        if (nextIndex < 0) return;
+        LoadSlideNextGif(nextIndex, now);
+        var nextItem = _slides[nextIndex];
+        var nextBitmap = ResolveSlideBitmap(nextItem, now, true, o);
+        if (nextBitmap is null) return;
+
         var t = (float)Math.Clamp((elapsed - (cycle - transition)) / transition, 0, 1);
-        var next = _images[_playlist[_slideIndex + 1]];
         var kind = (o.Transition ?? string.Empty).ToLowerInvariant();
         if (kind == "slide")
         {
-            var rect = FitRect(next.Width, next.Height, w, h, o.FitMode);
+            var rect = FitRect(nextBitmap.Width, nextBitmap.Height, w, h, o.FitMode);
             var offset = (float)((w - rect.Width) / 2) * (1 - t);
-            canvas.DrawBitmap(next,
+            canvas.DrawBitmap(nextBitmap,
                 new SKRect(rect.Left + offset, rect.Top, rect.Right + offset, rect.Bottom), Sampling, null!);
         }
         else if (kind == "blur")
         {
-            using var blur = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 14 * (1 - t));
+            using var blur = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, (float)(14 * (1 - t) * _scale + 0.01));
             using var paint = new SKPaint
             {
                 IsAntialias = true, MaskFilter = blur,
                 Color = new SKColor(255, 255, 255, (byte)(255 * t))
             };
-            canvas.DrawBitmap(next, FitRect(next.Width, next.Height, w, h, o.FitMode), Sampling, paint);
+            canvas.DrawBitmap(nextBitmap, FitRect(nextBitmap.Width, nextBitmap.Height, w, h, o.FitMode), Sampling, paint);
         }
         else
         {
             using var paint = new SKPaint { IsAntialias = true, Color = new SKColor(255, 255, 255, (byte)(255 * t)) };
             var rect = kind == "fadezoom"
-                ? ZoomRect(next, w, h, o.FitMode, 1.15f - 0.15f * t)
-                : FitRect(next.Width, next.Height, w, h, o.FitMode);
-            canvas.DrawBitmap(next, rect, Sampling, paint);
+                ? ZoomRect(nextBitmap, w, h, o.FitMode, 1.15f - 0.15f * t)
+                : FitRect(nextBitmap.Width, nextBitmap.Height, w, h, o.FitMode);
+            canvas.DrawBitmap(nextBitmap, rect, Sampling, paint);
         }
+    }
+
+    private int NextSlideIndex(SaverOptions o)
+    {
+        if (_slides.Count < 2) return -1;
+        var next = _slideIndex + 1;
+        if (next < _slides.Count) return next;
+        return o.Loop ? 0 : -1;
+    }
+
+    /// <summary>다음 슬라이드로 넘어갈 때 미리 읽어 둔 GIF 플레이어를 재사용한다.</summary>
+    private void RefreshSlidePlayers(SaverOptions o, long now)
+    {
+        if (_slideNextGifOwner == _slideIndex)
+        {
+            (_slideGif, _slideNextGif) = (_slideNextGif, _slideGif);
+            (_slideGifOwner, _slideNextGifOwner) = (_slideNextGifOwner, _slideGifOwner);
+            _slideGif.Restart(now);
+            _slideNextGif.Dispose();
+            _slideNextGifOwner = -1;
+        }
+        LoadSlideGif(_slideIndex, now);
+        var next = NextSlideIndex(o);
+        if (next >= 0) LoadSlideNextGif(next, now);
+        else if (_slideNextGifOwner >= 0)
+        {
+            _slideNextGif.Dispose();
+            _slideNextGifOwner = -1;
+        }
+    }
+
+    private SKBitmap? ResolveSlideBitmap(SlideItem item, long now, bool next, SaverOptions o)
+    {
+        if (item.IsGif)
+        {
+            var player = next ? _slideNextGif : _slideGif;
+            if (next && _slideNextGifOwner < 0) return null;
+            if (!next && _slideGifOwner < 0) return null;
+            player.Update(now, true, o.GifFps);
+            return player.CurrentBitmap;
+        }
+        return item.ImageIndex >= 0 && item.ImageIndex < _images.Count ? _images[item.ImageIndex] : null;
+    }
+
+    private SKRect SlideRect(SKBitmap image, int w, int h, SaverOptions o, float progress, int index)
+    {
+        var rect = FitRect(image.Width, image.Height, w, h, o.FitMode);
+        if (!o.KenBurns) return rect;
+        var style = (o.KenBurnsStyle ?? "in").ToLowerInvariant();
+        float scale;
+        float panX = 0, panY = 0;
+        switch (style)
+        {
+            case "out":
+                scale = 1.12f - 0.12f * progress;
+                break;
+            case "pan":
+                scale = 1.06f;
+                var direction = index % 2 == 0 ? 1 : -1;
+                panX = (progress - 0.5f) * rect.Width * 0.08f * direction;
+                panY = (float)Math.Sin(progress * Math.PI) * rect.Height * 0.03f * direction;
+                break;
+            default:
+                scale = 1 + 0.12f * progress;
+                break;
+        }
+        var cx = rect.MidX + panX;
+        var cy = rect.MidY + panY;
+        return new SKRect(cx - rect.Width * scale / 2, cy - rect.Height * scale / 2,
+            cx + rect.Width * scale / 2, cy + rect.Height * scale / 2);
+    }
+
+    private void DrawBlurBackground(SKCanvas canvas, SKBitmap source, int w, int h, int owner)
+    {
+        if (_slideBlurCache is null || _slideBlurOwner != owner)
+        {
+            _slideBlurCache?.Dispose();
+            _slideBlurCache = null;
+            _slideBlurOwner = owner;
+            var bw = Math.Max(8, w / 6);
+            var bh = Math.Max(8, h / 6);
+            _slideBlurCache = new SKBitmap(bw, bh, SKColorType.Rgba8888, SKAlphaType.Premul);
+            using var cacheCanvas = new SKCanvas(_slideBlurCache);
+            using var blur = SKImageFilter.CreateBlur(2.5f * (float)_scale, 2.5f * (float)_scale);
+            using var paint = new SKPaint { IsAntialias = true, ImageFilter = blur };
+            cacheCanvas.DrawBitmap(source,
+                FitRect(source.Width, source.Height, bw, bh, "cover"), Sampling, paint);
+        }
+        using var stretch = new SKPaint { IsAntialias = true };
+        canvas.DrawBitmap(_slideBlurCache, new SKRect(0, 0, w, h), new SKSamplingOptions(SKFilterMode.Linear), stretch);
     }
 
     private static SKRect ZoomRect(SKBitmap image, int w, int h, string fit, float scale)
@@ -657,27 +1034,36 @@ internal sealed class RenderEngine : IDisposable
             rect.MidX + rect.Width * scale / 2, rect.MidY + rect.Height * scale / 2);
     }
 
-    private static SKRect KenBurnsRect(SKBitmap image, int w, int h, string fit, float progress, int index)
-    {
-        var rect = FitRect(image.Width, image.Height, w, h, fit);
-        var scale = 1 + 0.12f * progress;
-        var direction = index % 2 == 0 ? 1 : -1;
-        var cx = rect.MidX + (float)(Math.Sin(progress * Math.PI) * rect.Width * 0.05 * direction);
-        var cy = rect.MidY + (float)(Math.Cos(progress * Math.PI) * rect.Height * 0.04 * direction);
-        return new SKRect(cx - rect.Width * scale / 2, cy - rect.Height * scale / 2,
-            cx + rect.Width * scale / 2, cy + rect.Height * scale / 2);
-    }
-
     private void DrawVideoTemplate(SKCanvas canvas, int w, int h, SaverOptions o, long now)
     {
         canvas.Clear(ParseColor(o.BackgroundColor, SKColors.Black));
         // 정적 이미지와 GIF를 함께 넣어도 한쪽이 완전히 무시되지 않게 먼저 이미지를 깔고 GIF를 겹친다.
         if (_images.Count > 0)
+        {
+            if (o.BlurBackground) DrawBlurBackground(canvas, _images[0], w, h, 1000);
             canvas.DrawBitmap(_images[0], FitRect(_images[0].Width, _images[0].Height, w, h, o.FitMode), Sampling, null!);
-        if (_gif.HasFrames)
-            _gif.Draw(canvas, FitRect(_gif.Width, _gif.Height, w, h, o.FitMode), now, o.Loop, o.GifFps);
+        }
+
+        SKBitmap? gif = null;
+        if (_gifActive.HasFrames)
+        {
+            var loopSingle = o.Loop && _gifNextIndex < 0;
+            var completed = _gifActive.Update(now, loopSingle, o.GifFps);
+            if (completed && o.Loop && _gifNextIndex >= 0)
+            {
+                AdvanceVideoGif(now);
+                _gifActive.Update(now, false, o.GifFps);
+            }
+            gif = _gifActive.CurrentBitmap;
+        }
+        if (gif is not null)
+        {
+            if (o.BlurBackground) DrawBlurBackground(canvas, gif, w, h, 2000 + _gifIndex);
+            canvas.DrawBitmap(gif, FitRect(gif.Width, gif.Height, w, h, o.FitMode), Sampling, null!);
+        }
+
         // MP4 등은 WPF MediaElement 레이어가 그린다. 미디어가 없을 때만 안내를 표시한다.
-        if (_images.Count == 0 && !_gif.HasFrames && o.MediaFiles.Count == 0)
+        if (_images.Count == 0 && !_gifActive.HasFrames && o.MediaFiles.Count == 0)
             DrawCenteredMessage(canvas, w, h, "영상 또는 GIF 파일을 추가해 주세요", o);
     }
 
@@ -685,82 +1071,125 @@ internal sealed class RenderEngine : IDisposable
     {
         Fade(canvas, w, h, o);
         var nowTime = DateTime.Now;
+        var timeFormat = o.ShowSeconds
+            ? (o.Use24Hour ? "HH:mm:ss" : "hh:mm:ss")
+            : (o.Use24Hour ? "HH:mm" : "hh:mm");
+        var prefix = o.Use24Hour ? string.Empty : nowTime.Hour < 12 ? "오전 " : "오후 ";
         var clock = o.ShowClock
-            ? o.Use24Hour
-                ? nowTime.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)
-                : (nowTime.Hour < 12 ? "오전 " : "오후 ") +
-                  nowTime.ToString("hh:mm:ss", System.Globalization.CultureInfo.InvariantCulture)
+            ? prefix + nowTime.ToString(timeFormat, System.Globalization.CultureInfo.InvariantCulture)
             : string.Empty;
-        var date = o.ShowDate ? nowTime.ToString("yyyy년 M월 d일 dddd", KoreanCulture) : string.Empty;
+        var date = o.ShowDate ? FormatDate(nowTime, o.DateFormat) : string.Empty;
         var lines = (o.Text ?? string.Empty)
             .Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
         using var paint = new SKPaint { IsAntialias = true };
         using var blur = o.TextGlow > 0.01
-            ? SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 1 + 8 * (float)o.TextGlow) : null;
+            ? SKMaskFilter.CreateBlur(SKBlurStyle.Normal, (1 + 8 * (float)o.TextGlow) * (float)_scale) : null;
         using var glowPaint = new SKPaint { IsAntialias = true, MaskFilter = blur };
+        using var outlinePaint = o.TextOutline > 0.01
+            ? new SKPaint
+            {
+                IsAntialias = true, Style = SKPaintStyle.Stroke,
+                StrokeWidth = Math.Max(1f, (float)o.TextOutline * 4 * (float)_scale),
+                Color = WithAlpha(ParseColor(o.BackgroundColor, SKColors.Black), 235)
+            }
+            : null;
         using var font = new SKFont
         {
             Typeface = TypefaceFor(o.FontFamilyName, string.Concat(lines) + date + "가나다")
         };
         var primary = ParseColor(o.PrimaryColor, SKColors.White);
         var secondary = ParseColor(o.SecondaryColor, SKColors.Cyan);
+        var align = ParseTextAlign(o.TextAlignment);
+        var (anchorX, anchorY) = ClockAnchor(o.ClockPosition, w, h);
 
-        var baseY = o.ClockPosition switch
+        void DrawStyled(string text, float x, float y, SKTextAlign textAlign, SKPaint textPaint)
         {
-            "top" => h * 0.3,
-            "bottom" => h * 0.66,
-            _ => h * 0.5
-        };
-        var lineSize = Math.Max(12, o.FontSize * 0.55f);
-        var lineGap = lineSize * 1.35f;
+            if (outlinePaint is not null) DrawTextWithFallback(canvas, text, x, y, textAlign, font, outlinePaint);
+            DrawGlowText(canvas, text, x, y, textAlign, font, textPaint, blur is null ? null : glowPaint);
+        }
+
+        var lineSize = Math.Max(12f, o.FontSize * 0.55f * (float)_scale);
+        var lineGap = lineSize * 1.35f * (float)Math.Clamp(o.LineSpacing, 0.6, 2.0);
 
         if (o.AnalogClock)
         {
-            var radius = (float)Math.Max(40, Math.Min(w, h) * 0.24);
-            DrawAnalogClock(canvas, w / 2f, (float)baseY, radius, nowTime, o, primary, secondary);
-
-            font.Size = Math.Max(10, o.FontSize * 0.3f);
-            var y = baseY + radius + font.Size * 1.8f;
+            var radius = (float)Math.Max(40 * _scale, Math.Min(w, h) * 0.24);
+            DrawAnalogClock(canvas, anchorX, anchorY, radius, nowTime, o, primary, secondary);
+            font.Size = Math.Max(10, o.FontSize * 0.3f * (float)_scale);
+            var y = anchorY + radius + font.Size * 1.8f;
             if (!string.IsNullOrEmpty(date))
             {
                 paint.Color = secondary;
-                DrawGlowText(canvas, date, w / 2f, (float)y, SKTextAlign.Center, font, paint, blur is null ? null : glowPaint);
-                y += font.Size * 1.6f;
+                DrawStyled(date, anchorX, (float)y, align, paint);
+                y += font.Size * 1.6f * (float)Math.Clamp(o.LineSpacing, 0.6, 2.0);
             }
             font.Size = lineSize;
             foreach (var line in lines)
             {
                 paint.Color = WithAlpha(secondary, 220);
-                DrawGlowText(canvas, line, w / 2f, (float)y, SKTextAlign.Center, font, paint, blur is null ? null : glowPaint);
+                DrawStyled(line, anchorX, (float)y, align, paint);
                 y += lineGap;
             }
             return;
         }
 
-        var textTop = baseY - o.FontSize * 0.9f - (lines.Length - 1) * lineGap;
+        var textTop = anchorY - o.FontSize * 0.9f * (float)_scale - (lines.Length - 1) * lineGap;
         font.Size = lineSize;
         foreach (var line in lines)
         {
             paint.Color = WithAlpha(secondary, 200);
-            DrawGlowText(canvas, line, w / 2f, (float)textTop, SKTextAlign.Center, font, paint, blur is null ? null : glowPaint);
+            DrawStyled(line, anchorX, (float)textTop, align, paint);
             textTop += lineGap;
         }
         if (!string.IsNullOrEmpty(clock))
         {
-            font.Size = Math.Max(12, o.FontSize);
+            font.Size = Math.Max(12, o.FontSize * (float)_scale);
             paint.Color = WithAlpha(primary, 60);
-            DrawTextWithFallback(canvas, clock, w / 2f + 3, (float)baseY + 3, SKTextAlign.Center, font, paint);
+            DrawTextWithFallback(canvas, clock, anchorX + 3 * (float)_scale, anchorY + 3 * (float)_scale, align, font, paint);
             paint.Color = primary;
-            DrawGlowText(canvas, clock, w / 2f, (float)baseY, SKTextAlign.Center, font, paint, blur is null ? null : glowPaint);
+            DrawStyled(clock, anchorX, anchorY, align, paint);
         }
         if (!string.IsNullOrEmpty(date))
         {
-            font.Size = Math.Max(10, o.FontSize * 0.32f);
+            font.Size = Math.Max(10, o.FontSize * 0.32f * (float)_scale);
             paint.Color = secondary;
-            DrawGlowText(canvas, date, w / 2f, (float)baseY + o.FontSize * 0.7f, SKTextAlign.Center, font, paint, blur is null ? null : glowPaint);
+            DrawStyled(date, anchorX, anchorY + o.FontSize * 0.7f * (float)_scale, align, paint);
         }
     }
+
+    private static (float X, float Y) ClockAnchor(string? position, int w, int h)
+    {
+        var key = (position ?? "center").ToLowerInvariant();
+        var x = key switch
+        {
+            "topleft" or "left" or "bottomleft" => w * 0.18f,
+            "topright" or "right" or "bottomright" => w * 0.82f,
+            _ => w / 2f
+        };
+        var y = key switch
+        {
+            "topleft" or "top" or "topright" => h * 0.26f,
+            "bottomleft" or "bottom" or "bottomright" => h * 0.72f,
+            _ => h * 0.5f
+        };
+        return (x, y);
+    }
+
+    private static SKTextAlign ParseTextAlign(string? value) => (value ?? "center").ToLowerInvariant() switch
+    {
+        "left" => SKTextAlign.Left,
+        "right" => SKTextAlign.Right,
+        _ => SKTextAlign.Center
+    };
+
+    private static string FormatDate(DateTime now, string? format) => (format ?? "ko").ToLowerInvariant() switch
+    {
+        "iso" => now.ToString("yyyy-MM-dd", KoreanCulture),
+        "short" => now.ToString("M/d (ddd)", KoreanCulture),
+        "long" => now.ToString("yyyy년 M월 d일 dddd", KoreanCulture),
+        _ => now.ToString("yyyy년 M월 d일 dddd", KoreanCulture)
+    };
 
     /// <summary>AI가 제안한 팔레트와 문구를 빛의 흐름으로 보여주는 전용 템플릿.</summary>
     private void DrawAiArt(SKCanvas canvas, int w, int h, SaverOptions o, long nowMs)
@@ -771,8 +1200,12 @@ internal sealed class RenderEngine : IDisposable
         var glow = Math.Clamp(o.AiArtGlow, 0, 1);
         var flow = Math.Clamp(o.AiArtFlow, 0.2, 3) * Math.Clamp(o.Speed, 0.1, 4);
         var t = nowMs / 1000.0 * flow;
-        var style = Math.Clamp(o.AiArtStyle, 0, 2);
+        var style = Math.Clamp(o.AiArtStyle, 0, 4);
         var ribbons = Math.Clamp(o.Count / 12, 4, 16);
+        var pulseAmount = Math.Clamp(o.AiArtPulse, 0, 1);
+        var pulse = 1 + pulseAmount * 0.22 * Math.Sin(nowMs / 1000.0 * 2.1);
+        var paletteShift = (int)Math.Round(nowMs / 1000.0 * Math.Clamp(o.AiArtPaletteCycle, 0, 1) * 1.6);
+        SKColor PaletteAt(int index) => palette[((index + paletteShift) % palette.Length + palette.Length) % palette.Length];
 
         using var ribbonPaint = new SKPaint
         {
@@ -780,8 +1213,9 @@ internal sealed class RenderEngine : IDisposable
         };
         for (var r = 0; r < ribbons; r++)
         {
-            ribbonPaint.Color = WithAlpha(palette[r % palette.Length], (byte)(60 + glow * 150));
-            ribbonPaint.StrokeWidth = Math.Max(1.2f, Math.Min(w, h) / (240f + r * 16f));
+            ribbonPaint.Color = WithAlpha(PaletteAt(r), (byte)Math.Clamp(60 + glow * 150, 0, 255));
+            ribbonPaint.StrokeWidth = Math.Max(1.2f,
+                (float)(Math.Min(w, h) / (240f + r * 16f) * pulse * _scale));
             var phase = r * 0.73 + t * (0.45 + r * 0.035);
             var previous = AiArtPoint(0, r, ribbons, style, phase, w, h);
             for (var s = 1; s <= 64; s++)
@@ -801,8 +1235,8 @@ internal sealed class RenderEngine : IDisposable
             var star = _stars[i];
             var px = Wrap((star.X + 1) * 0.5 * w + Math.Sin(t * (0.3 + star.Z) + star.Y * 6) * w * drift, w);
             var py = Wrap((star.Y + 1) * 0.5 * h + Math.Cos(t * (0.2 + star.Z) + star.X * 5) * h * drift, h);
-            var radius = Math.Max(1.2f, Math.Clamp(o.Size, 2, 30) * 0.9f * (float)star.Z);
-            orbPaint.Color = WithAlpha(palette[i % palette.Length], (byte)(45 + glow * 120));
+            var radius = Math.Max(1.2f, Math.Clamp(o.Size, 2, 30) * 0.9f * (float)star.Z * (float)_scale * (float)pulse);
+            orbPaint.Color = WithAlpha(PaletteAt(i), (byte)(45 + glow * 120));
             canvas.DrawCircle((float)px, (float)py, radius, orbPaint);
         }
 
@@ -812,7 +1246,7 @@ internal sealed class RenderEngine : IDisposable
         if (lines.Length == 0) return;
 
         using var blur = glow > 0.01
-            ? SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 1 + 9 * (float)glow) : null;
+            ? SKMaskFilter.CreateBlur(SKBlurStyle.Normal, (1 + 9 * (float)glow) * (float)_scale) : null;
         using var glowPaint = new SKPaint { IsAntialias = true, MaskFilter = blur };
         using var textPaint = new SKPaint { IsAntialias = true };
         using var backdrop = new SKPaint
@@ -821,20 +1255,25 @@ internal sealed class RenderEngine : IDisposable
             Color = WithAlpha(ParseColor(o.BackgroundColor, SKColors.Black), 170)
         };
         using var font = new SKFont { Typeface = TypefaceFor(o.FontFamilyName, string.Concat(lines) + "가나다") };
-        font.Size = Math.Clamp(o.FontSize, 16, 120);
+        var motion = (o.AiArtTextMotion ?? "static").ToLowerInvariant();
+        var motionTime = nowMs / 1000.0;
+        var textScale = motion == "pulse" ? 1 + 0.06 * Math.Sin(motionTime * 2.4) : 1;
+        font.Size = (float)(Math.Clamp(o.FontSize, 16, 120) * _scale * textScale);
         var gap = font.Size * 1.35f;
         var top = h / 2f - (lines.Length - 1) * gap / 2f - font.Size * 0.3f;
+        var motionX = motion == "slide" ? (float)(Math.Sin(motionTime * 0.7) * w * 0.035) : 0f;
+        var textAlpha = motion == "fade" ? (byte)Math.Clamp(140 + 115 * (0.5 + 0.5 * Math.Sin(motionTime * 1.8)), 0, 255) : (byte)235;
         var widest = 0f;
         foreach (var line in lines) widest = Math.Max(widest, line.Length * font.Size * 0.85f);
         var padX = font.Size * 0.5f;
         var padY = font.Size * 0.3f;
         canvas.DrawRect(new SKRect(
-            w / 2f - widest / 2f - padX, top - font.Size - padY,
-            w / 2f + widest / 2f + padX, top + (lines.Length - 1) * gap + padY), backdrop);
+            w / 2f - widest / 2f - padX + motionX, top - font.Size - padY,
+            w / 2f + widest / 2f + padX + motionX, top + (lines.Length - 1) * gap + padY), backdrop);
         foreach (var line in lines)
         {
-            textPaint.Color = WithAlpha(palette[0], 235);
-            DrawGlowText(canvas, line, w / 2f, top, SKTextAlign.Center, font, textPaint,
+            textPaint.Color = WithAlpha(PaletteAt(0), textAlpha);
+            DrawGlowText(canvas, line, w / 2f + motionX, top, SKTextAlign.Center, font, textPaint,
                 blur is null ? null : glowPaint);
             top += gap;
         }
@@ -850,6 +1289,22 @@ internal sealed class RenderEngine : IDisposable
             return new SKPoint(
                 (float)(w / 2.0 + Math.Cos(angle) * radius),
                 (float)(h / 2.0 + Math.Sin(angle) * radius * 0.72));
+        }
+        if (style == 3) // 성운: 나선형으로 감긴 타원 궤도
+        {
+            var angle = u * Math.PI * 3 + phase + ribbon * 0.35;
+            var radius = Math.Min(w, h) * (0.12 + 0.34 * Math.Abs(Math.Sin(phase * 0.27 + u * 2.3)));
+            return new SKPoint(
+                (float)(w / 2.0 + Math.Cos(angle) * radius),
+                (float)(h / 2.0 + Math.Sin(angle) * radius * 0.55));
+        }
+        if (style == 4) // 궤도: 여러 겹의 원형 궤도
+        {
+            var angle = u * Math.PI * 2 + phase * (0.6 + ribbon * 0.05);
+            var radius = Math.Min(w, h) * (0.1 + 0.38 * (ribbon + 1) / Math.Max(2, ribbons));
+            return new SKPoint(
+                (float)(w / 2.0 + Math.Cos(angle) * radius),
+                (float)(h / 2.0 + Math.Sin(angle) * radius));
         }
         var x = u * w;
         var y = style == 2
@@ -1004,6 +1459,8 @@ internal sealed class RenderEngine : IDisposable
             "wireframe" or "points" => o.ThreeDMode,
             _ => "solid"
         };
+        var metal = string.Equals(o.ThreeDMaterial, "metal", StringComparison.OrdinalIgnoreCase);
+        var outlineWidth = (float)Math.Clamp(o.ThreeDOutline, 0, 1) * 2.4f * (float)_scale;
         var primary = ParseColor(o.PrimaryColor, SKColors.White);
         var secondary = ParseColor(o.SecondaryColor, SKColors.Cyan);
         var light = new Vec3(0.35, 0.6, 0.72).Normalized();
@@ -1032,12 +1489,30 @@ internal sealed class RenderEngine : IDisposable
                     if (view.Z >= distance - 0.4) continue;
                     var point = Project3(view, distance, w, h);
                     var radius = Math.Clamp((1.1 + o.Size * 0.1) * distance /
-                                            Math.Max(0.4, distance - view.Z), 1, 14);
+                                            Math.Max(0.4, distance - view.Z) * _scale, 1, 14 * _scale);
                     pointPaint.Color = WithAlpha(SKColors.White, (byte)Math.Clamp(
                         140 + 115 * Math.Clamp((view.Z + 2.5) / 5, 0, 1), 0, 255));
                     canvas.DrawBitmap(_threeDGlowSprites[index % _threeDGlowSprites.Count],
                         new SKRect(point.X - (float)radius, point.Y - (float)radius,
                             point.X + (float)radius, point.Y + (float)radius), Sampling, pointPaint);
+                }
+                continue;
+            }
+
+            if (mode == "wireframe")
+            {
+                stroke.Color = WithAlpha(color, 210);
+                foreach (var edge in mesh.Edges)
+                {
+                    var a = Rotate3(mesh.Vertices[edge.A], yaw, pitch, center);
+                    var b = Rotate3(mesh.Vertices[edge.B], yaw, pitch, center);
+                    if (a.Z >= distance - 0.4 || b.Z >= distance - 0.4) continue;
+                    var pa = Project3(a, distance, w, h);
+                    var pb = Project3(b, distance, w, h);
+                    stroke.StrokeWidth = Math.Clamp(1.1f * (float)(distance /
+                        Math.Max(0.5, distance - (a.Z + b.Z) / 2)) * (float)_scale,
+                        0.7f, 3.5f * (float)_scale);
+                    canvas.DrawLine(pa.X, pa.Y, pb.X, pb.Y, stroke);
                 }
                 continue;
             }
@@ -1050,9 +1525,13 @@ internal sealed class RenderEngine : IDisposable
                 var normal = Vec3.Cross(b - a, c - a).Normalized();
                 if (normal.Z <= 0.02) continue; // 후면 제거
                 var intensity = 0.3 + 0.7 * Math.Max(0, Vec3.Dot(normal, light));
+                // 금속 재질은 어두운 부분을 더 어둡게, 하이라이트를 날카롭게 만든다.
+                var shade = metal
+                    ? Shade3(color, 0.14 + 0.92 * Math.Pow(intensity, 0.78),
+                        o.ThreeDGlow + Math.Pow(intensity, 8) * 0.7)
+                    : Shade3(color, intensity, o.ThreeDGlow);
                 faces.Add((Project3(a, distance, w, h), Project3(b, distance, w, h),
-                    Project3(c, distance, w, h), (a.Z + b.Z + c.Z) / 3,
-                    Shade3(color, intensity, o.ThreeDGlow)));
+                    Project3(c, distance, w, h), (a.Z + b.Z + c.Z) / 3, shade));
             }
         }
 
@@ -1060,27 +1539,38 @@ internal sealed class RenderEngine : IDisposable
         faces.Sort((left, right) => left.Z.CompareTo(right.Z));
         foreach (var face in faces)
         {
-            if (mode == "wireframe")
-            {
-                stroke.Color = face.Color;
-                stroke.StrokeWidth = Math.Clamp(1.1f * (float)(distance /
-                    Math.Max(0.5, distance - face.Z)), 0.7f, 3.5f);
-                canvas.DrawLine(face.A.X, face.A.Y, face.B.X, face.B.Y, stroke);
-                canvas.DrawLine(face.B.X, face.B.Y, face.C.X, face.C.Y, stroke);
-                canvas.DrawLine(face.C.X, face.C.Y, face.A.X, face.A.Y, stroke);
-            }
-            else
-            {
-                pathBuilder.Reset();
-                pathBuilder.MoveTo(face.A.X, face.A.Y);
-                pathBuilder.LineTo(face.B.X, face.B.Y);
-                pathBuilder.LineTo(face.C.X, face.C.Y);
-                pathBuilder.Close();
-                using var path = pathBuilder.Snapshot();
-                fill.Color = face.Color;
-                canvas.DrawPath(path, fill);
-            }
+            pathBuilder.Reset();
+            pathBuilder.MoveTo(face.A.X, face.A.Y);
+            pathBuilder.LineTo(face.B.X, face.B.Y);
+            pathBuilder.LineTo(face.C.X, face.C.Y);
+            pathBuilder.Close();
+            using var path = pathBuilder.Snapshot();
+            fill.Color = face.Color;
+            canvas.DrawPath(path, fill);
+            if (outlineWidth <= 0) continue;
+            stroke.Color = WithAlpha(ParseColor(o.BackgroundColor, SKColors.Black), 205);
+            stroke.StrokeWidth = outlineWidth;
+            canvas.DrawLine(face.A.X, face.A.Y, face.B.X, face.B.Y, stroke);
+            canvas.DrawLine(face.B.X, face.B.Y, face.C.X, face.C.Y, stroke);
+            canvas.DrawLine(face.C.X, face.C.Y, face.A.X, face.A.Y, stroke);
         }
+
+        if (!o.ThreeDReflection || faces.Count == 0) return;
+        var horizon = h * 0.72f;
+        canvas.Save();
+        canvas.ClipRect(new SKRect(0, horizon, w, h));
+        foreach (var face in faces)
+        {
+            pathBuilder.Reset();
+            pathBuilder.MoveTo(face.A.X, 2 * horizon - face.A.Y);
+            pathBuilder.LineTo(face.B.X, 2 * horizon - face.B.Y);
+            pathBuilder.LineTo(face.C.X, 2 * horizon - face.C.Y);
+            pathBuilder.Close();
+            using var path = pathBuilder.Snapshot();
+            fill.Color = WithAlpha(face.Color, 52);
+            canvas.DrawPath(path, fill);
+        }
+        canvas.Restore();
     }
 
     private void DrawThreeDCloud(SKCanvas canvas, int w, int h, SaverOptions o, long nowMs, bool galaxy)
@@ -1096,42 +1586,119 @@ internal sealed class RenderEngine : IDisposable
             "vortex" or "fountain" => o.ThreeDParticleMode,
             _ => "orbit"
         });
+        var differential = galaxy ? Math.Clamp(o.ThreeDDifferential, 0, 1) : 0;
+        var fog = Math.Clamp(o.ThreeDDepthFog, 0, 1);
+        var connect = !galaxy && o.ThreeDConnect;
+        if (connect) _projectedPoints.Clear();
 
         using var paint = new SKPaint { IsAntialias = true };
-        for (var i = 0; i < _threeDPoints.Count; i++)
+
+        Vec3 Animate(Vec3 p)
         {
-            var p = _threeDPoints[i];
             if (mode == "vortex")
             {
                 var spin = seconds * 0.55 + p.Z * 0.4;
                 var cs = Math.Cos(spin);
                 var sn = Math.Sin(spin);
-                p = new Vec3(p.X * cs - p.Y * sn, p.X * sn + p.Y * cs, p.Z);
+                return new Vec3(p.X * cs - p.Y * sn, p.X * sn + p.Y * cs, p.Z);
             }
-            else if (mode == "fountain")
+            if (mode == "fountain")
             {
                 var height = (p.Z + seconds * 0.5 + 3) % 3 - 1.5;
-                p = new Vec3(p.X + 0.22 * Math.Sin(seconds + p.Z * 4), p.Y, height);
+                return new Vec3(p.X + 0.22 * Math.Sin(seconds + p.Z * 4), p.Y, height);
             }
-            else if (mode == "orbit")
+            if (mode == "orbit")
+                return new Vec3(p.X, p.Y + 0.12 * Math.Sin(seconds + p.Z * 3), p.Z);
+            if (differential > 0)
             {
-                p = new Vec3(p.X, p.Y + 0.12 * Math.Sin(seconds + p.Z * 3), p.Z);
+                // 은하 차등 회전: 중심에 가까울수록 빠르게 감긴다.
+                var radial = Math.Sqrt(p.X * p.X + p.Y * p.Y);
+                var spin = seconds * 0.9 * differential / (0.55 + radial);
+                var cs = Math.Cos(spin);
+                var sn = Math.Sin(spin);
+                return new Vec3(p.X * cs - p.Y * sn, p.X * sn + p.Y * cs, p.Z);
             }
+            return p;
+        }
 
+        void DrawPoint(Vec3 p, int spriteIndex, double radiusScale, double alphaScale, bool connectable)
+        {
             var view = Rotate3(p, yaw, pitch, new Vec3(0, 0, 0));
-            if (view.Z >= distance - 0.4) continue;
+            if (view.Z >= distance - 0.4) return;
             var point = Project3(view, distance, w, h);
-            if (point.X < -30 || point.X > w + 30 || point.Y < -30 || point.Y > h + 30) continue;
+            if (point.X < -30 || point.X > w + 30 || point.Y < -30 || point.Y > h + 30) return;
             var depthScale = distance / Math.Max(0.4, distance - view.Z);
             var radius = Math.Clamp((galaxy ? 1.0 + o.Size * 0.08 : 0.9 + o.Size * 0.1) *
-                                    depthScale * (0.8 + o.ThreeDGlow * 0.6), 1, 24);
-            var alpha = (byte)Math.Clamp((60 + 195 * Math.Clamp((view.Z + 3.2) / 6.4, 0, 1)) *
-                                         (0.7 + o.ThreeDGlow * 0.3), 0, 255);
+                                    depthScale * (0.8 + o.ThreeDGlow * 0.6) *
+                                    radiusScale * _scale, 1, 24 * _scale * radiusScale);
+            var near = Math.Clamp((view.Z + 3.2) / 6.4, 0, 1);
+            var fogFactor = 1 - fog * (1 - near);
+            var alpha = (byte)Math.Clamp((60 + 195 * near) *
+                                         (0.7 + o.ThreeDGlow * 0.3) * alphaScale * fogFactor, 0, 255);
             paint.Color = WithAlpha(SKColors.White, alpha);
-            canvas.DrawBitmap(_threeDGlowSprites[i % _threeDGlowSprites.Count],
+            canvas.DrawBitmap(_threeDGlowSprites[spriteIndex % _threeDGlowSprites.Count],
                 new SKRect(point.X - (float)radius, point.Y - (float)radius,
                     point.X + (float)radius, point.Y + (float)radius), Sampling, paint);
+            if (connectable && connect) _projectedPoints.Add(new ProjectedScreen { X = point.X, Y = point.Y });
         }
+
+        for (var i = 0; i < _threeDPoints.Count; i++)
+            DrawPoint(Animate(_threeDPoints[i]), i, 1, 1, true);
+
+        // 은하 먼지: 본체보다 작고 어둡게 겹쳐 깊이를 만든다.
+        for (var i = 0; i < _threeDDustPoints.Count; i++)
+            DrawPoint(Animate(_threeDDustPoints[i]), i + 1, 0.55, 0.42, false);
+
+        if (connect) DrawConnections(canvas, o);
+    }
+
+    /// <summary>가까운 입자끼리만 선을 이어 과도한 연결로 프레임이 무너지지 않게 한다.</summary>
+    private void DrawConnections(SKCanvas canvas, SaverOptions o)
+    {
+        if (_projectedPoints.Count < 2) return;
+        var threshold = 150.0 * _scale;
+        var thresholdSquared = threshold * threshold;
+        var cellSize = Math.Max(40.0, threshold);
+        var grid = new Dictionary<long, List<int>>();
+        for (var i = 0; i < _projectedPoints.Count; i++)
+        {
+            var point = _projectedPoints[i];
+            var key = CellKey((int)Math.Floor(point.X / cellSize), (int)Math.Floor(point.Y / cellSize));
+            if (!grid.TryGetValue(key, out var bucket))
+                grid[key] = bucket = [];
+            bucket.Add(i);
+        }
+
+        using var paint = new SKPaint
+        {
+            IsAntialias = true, Style = SKPaintStyle.Stroke,
+            StrokeWidth = Math.Max(0.6f, 0.9f * (float)_scale),
+            Color = WithAlpha(ParseColor(o.SecondaryColor, SKColors.Cyan), 55)
+        };
+        var drawn = 0;
+        for (var i = 0; i < _projectedPoints.Count; i++)
+        {
+            var point = _projectedPoints[i];
+            var cx = (int)Math.Floor(point.X / cellSize);
+            var cy = (int)Math.Floor(point.Y / cellSize);
+            for (var gx = cx - 1; gx <= cx + 1; gx++)
+                for (var gy = cy - 1; gy <= cy + 1; gy++)
+                {
+                    if (!grid.TryGetValue(CellKey(gx, gy), out var bucket)) continue;
+                    foreach (var j in bucket)
+                    {
+                        if (j <= i) continue;
+                        var other = _projectedPoints[j];
+                        var dx = other.X - point.X;
+                        var dy = other.Y - point.Y;
+                        if (dx * dx + dy * dy > thresholdSquared) continue;
+                        canvas.DrawLine(point.X, point.Y, other.X, other.Y, paint);
+                        if (++drawn >= 1200) return;
+                    }
+                }
+        }
+
+        static long CellKey(int x, int y) => ((long)x << 32) ^ (uint)y;
     }
 
     private void DrawThreeDGalaxy(SKCanvas canvas, int w, int h, SaverOptions o, long nowMs) =>
@@ -1179,8 +1746,9 @@ internal sealed class RenderEngine : IDisposable
         }
 
         Hand(now.Hour % 12 + now.Minute / 60.0, 12, radius * 0.5f, Math.Max(3, radius * 0.035f), primary);
-        Hand(now.Minute + now.Second / 60.0, 60, radius * 0.72f, Math.Max(2, radius * 0.022f), primary);
-        Hand(now.Second, 60, radius * 0.84f, Math.Max(1, radius * 0.01f), secondary);
+        var seconds = now.Second + (o.AnalogSweep ? now.Millisecond / 1000.0 : 0);
+        Hand(now.Minute + seconds / 60.0, 60, radius * 0.72f, Math.Max(2, radius * 0.022f), primary);
+        Hand(seconds, 60, radius * 0.84f, Math.Max(1, radius * 0.01f), secondary);
         using var dot = new SKPaint { IsAntialias = true, Color = primary };
         canvas.DrawCircle(cx, cy, Math.Max(2, radius * 0.04f), dot);
     }
@@ -1225,6 +1793,34 @@ internal sealed class RenderEngine : IDisposable
             using var path = builder.Detach();
             canvas.DrawPath(path, paint);
         }
+
+        if (o.AuroraReflection)
+        {
+            var horizon = (float)(h * 0.78);
+            using var reflection = new SKPaint
+            {
+                IsAntialias = true, Style = SKPaintStyle.Stroke,
+                StrokeWidth = stroke * 0.75f, MaskFilter = blur
+            };
+            for (var b = 0; b < bands; b++)
+            {
+                var color = palette[b % palette.Length];
+                var phase = b * 0.7;
+                reflection.Color = WithAlpha(color, (byte)Math.Clamp(26 + o.AuroraGlow * 30, 0, 255));
+                using var builder = new SKPathBuilder();
+                for (var x = 0; x <= w + 24; x += 24)
+                {
+                    var normalized = x / (double)w;
+                    var wave = Math.Sin(normalized * Math.PI * 2 * (1.2 + b * 0.07) + seconds + phase) * amplitude * 0.45
+                        + Math.Sin(normalized * Math.PI * 5 - seconds * 0.7 + phase) * amplitude * 0.16;
+                    var y = horizon + (float)(wave * 0.6) + (h - horizon) * 0.08f * (b % 3);
+                    if (x == 0) builder.MoveTo(x, y);
+                    else builder.LineTo(x, y);
+                }
+                using var path = builder.Detach();
+                canvas.DrawPath(path, reflection);
+            }
+        }
     }
 
     private void DrawAmbientStars(SKCanvas canvas, int w, int h, long nowMs)
@@ -1246,22 +1842,55 @@ internal sealed class RenderEngine : IDisposable
         var primary = ParseColor(o.PrimaryColor, SKColors.White);
         var secondary = ParseColor(o.SecondaryColor, new SKColor(150, 190, 240));
         var speed = Math.Max(0.1, o.Speed);
+        var gust = Math.Clamp(o.SnowGust, 0, 1);
+        var gustWave = gust > 0 ? Math.Sin(nowMs / 1000.0 * 1.4) * gust * 0.7 : 0;
+        var wind = o.SnowWind + gustWave;
         using var paint = new SKPaint { IsAntialias = true, StrokeCap = SKStrokeCap.Round };
 
         foreach (var flake in _snow)
         {
-            flake.Y += flake.Speed;
-            flake.Phase += 0.012 * o.SnowSway;
-            flake.X += o.SnowWind * 0.00012 * speed * (0.5 + flake.Depth * 0.25);
+            flake.Y += flake.Speed * _frameScale;
+            flake.Phase += (0.012 + gust * 0.02) * o.SnowSway * _frameScale;
+            flake.X += wind * 0.00012 * speed * (0.5 + flake.Depth * 0.25) * _frameScale;
             if (flake.Y > 1.1) { flake.Y = -0.1; flake.X = Next(0, 1); }
             if (flake.X < -0.05) flake.X = 1.05;
             else if (flake.X > 1.05) flake.X = -0.05;
 
-            var x = (float)(flake.X * w + Math.Sin(flake.Phase) * flake.R * 1.5 * o.SnowSway);
+            var x = (float)(flake.X * w + Math.Sin(flake.Phase) * flake.R * 1.5 * o.SnowSway * _scale);
             var y = (float)(flake.Y * h);
             var color = Lerp(primary, secondary, (flake.Depth - 1) / 2.0);
             paint.Color = WithAlpha(color, (byte)Math.Clamp(90 + flake.Depth * 50, 0, 255));
-            DrawSnowflake(canvas, x, y, (float)flake.R, paint, flake.Phase);
+            DrawSnowflake(canvas, x, y, (float)(flake.R * _scale), paint, flake.Phase);
+        }
+
+        if (o.SnowAccumulate)
+        {
+            _snowAccum = Math.Min(1, _snowAccum + _dt * 0.05);
+            var height = h * 0.15 * _snowAccum;
+            if (height > 1)
+            {
+                var top = (float)(h - height);
+                using var builder = new SKPathBuilder();
+                builder.MoveTo(0, h);
+                for (var x = 0; x <= w; x += 24)
+                {
+                    var wave = Math.Sin(x / (double)Math.Max(1, w) * Math.PI * 3 + nowMs / 5200.0) * height * 0.18;
+                    builder.LineTo(x, (float)(top + wave));
+                }
+                builder.LineTo(w, h);
+                builder.Close();
+                using var path = builder.Detach();
+                using var gradient = SKShader.CreateLinearGradient(
+                    new SKPoint(0, top), new SKPoint(0, h),
+                    [WithAlpha(primary, 190), WithAlpha(Lerp(primary, secondary, 0.5), 90)],
+                    SKShaderTileMode.Clamp);
+                using var snowPaint = new SKPaint { IsAntialias = true, Shader = gradient };
+                canvas.DrawPath(path, snowPaint);
+            }
+        }
+        else if (_snowAccum > 0)
+        {
+            _snowAccum = Math.Max(0, _snowAccum - _dt * 0.15);
         }
     }
 
@@ -1293,7 +1922,7 @@ internal sealed class RenderEngine : IDisposable
     private void DrawFireworks(SKCanvas canvas, int w, int h, SaverOptions o, long nowMs)
     {
         Fade(canvas, w, h, o);
-        var dt = Math.Clamp((nowMs - _lastNow) / 1000.0, 0, 0.1);
+        var dt = _dt;
         // speed가 비정상적으로 크면 interval이 0으로 수렴해 아래 루프가 끝나지 않는다.
         var speed = double.IsFinite(o.Speed) ? Math.Clamp(o.Speed, 0.1, 10) : 1.0;
         var palette = ParsePalette(o.Palette, [SKColors.Gold, SKColors.DeepPink, SKColors.Cyan]);
@@ -1309,8 +1938,36 @@ internal sealed class RenderEngine : IDisposable
         }
         if (_launchTimer > 1.0) _launchTimer = 0;
 
+        if (o.FireworkFinale)
+        {
+            _finaleTimer += dt;
+            var finaleInterval = Math.Max(2.5, 9.0 - speed * 1.5);
+            if (_finaleTimer >= finaleInterval)
+            {
+                _finaleTimer = 0;
+                for (var i = 0; i < 7; i++)
+                    _pendingBursts.Add(new PendingBurst
+                    {
+                        X = Next(0.14, 0.86) * w,
+                        Y = Next(0.12, 0.42) * h,
+                        Delay = i * 0.13,
+                        Color = palette[_random.Next(palette.Length)]
+                    });
+            }
+        }
+
+        for (var i = _pendingBursts.Count - 1; i >= 0; i--)
+        {
+            var burst = _pendingBursts[i];
+            burst.Delay -= dt;
+            if (burst.Delay > 0) continue;
+            ExplodeAt(burst.X, burst.Y, burst.Color, o, palette, speed, true);
+            _pendingBursts.RemoveAt(i);
+        }
+        if (_pendingBursts.Count > 64) _pendingBursts.RemoveRange(0, _pendingBursts.Count - 64);
+
         using var paint = new SKPaint { IsAntialias = true, StrokeCap = SKStrokeCap.Round };
-        using var blur = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 4);
+        using var blur = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 4 * (float)_scale);
         using var glow = new SKPaint { IsAntialias = true, StrokeCap = SKStrokeCap.Round, MaskFilter = blur };
 
         for (var i = _rockets.Count - 1; i >= 0; i--)
@@ -1319,11 +1976,12 @@ internal sealed class RenderEngine : IDisposable
             var oldY = rocket.Y;
             rocket.Y += rocket.VY * dt;
             paint.Color = rocket.Color;
-            paint.StrokeWidth = 2.5f;
-            canvas.DrawLine((float)rocket.X, (float)oldY + 6, (float)rocket.X, (float)rocket.Y, paint);
+            paint.StrokeWidth = 2.5f * (float)_scale;
+            canvas.DrawLine((float)rocket.X, (float)oldY + 6 * (float)_scale,
+                (float)rocket.X, (float)rocket.Y, paint);
             if (rocket.Y <= rocket.TargetY)
             {
-                Explode(rocket, o, palette, speed);
+                ExplodeAt(rocket.X, rocket.Y, rocket.Color, o, palette, speed, true);
                 _rockets.RemoveAt(i);
             }
         }
@@ -1333,7 +1991,7 @@ internal sealed class RenderEngine : IDisposable
             var spark = _sparks[i];
             var oldX = spark.X;
             var oldY = spark.Y;
-            spark.VY += o.FireworksGravity * h * 3 * dt;
+            spark.VY += o.FireworksGravity * h * 3 * dt * spark.Gravity;
             var drag = Math.Max(0, 1 - 0.8 * dt);
             spark.VX *= drag;
             spark.VY *= drag;
@@ -1348,10 +2006,10 @@ internal sealed class RenderEngine : IDisposable
             var ratio = spark.Life / spark.MaxLife;
             var alpha = (byte)Math.Clamp(255 * ratio, 0, 255);
             glow.Color = WithAlpha(spark.Color, (byte)(alpha * 0.5));
-            glow.StrokeWidth = 5f;
+            glow.StrokeWidth = 5f * (float)spark.Width * (float)_scale;
             canvas.DrawLine((float)oldX, (float)oldY, (float)spark.X, (float)spark.Y, glow);
             paint.Color = WithAlpha(spark.Color, alpha);
-            paint.StrokeWidth = Math.Max(1, 2.2f * (float)ratio);
+            paint.StrokeWidth = Math.Max(1, 2.2f * (float)ratio * (float)spark.Width * (float)_scale);
             canvas.DrawLine((float)oldX, (float)oldY, (float)spark.X, (float)spark.Y, paint);
         }
     }
@@ -1368,23 +2026,52 @@ internal sealed class RenderEngine : IDisposable
         });
     }
 
-    private void Explode(Rocket rocket, SaverOptions o, SKColor[] palette, double speed)
+    private void ExplodeAt(double x, double y, SKColor color, SaverOptions o,
+        SKColor[] palette, double speed, bool allowSecondary)
     {
+        var shape = (o.FireworkShape ?? "peony").ToLowerInvariant();
         var count = Math.Clamp(o.BurstParticles, 10, 500);
+        if (shape == "palm") count = Math.Max(10, count / 2);
+        var ringSpeed = Next(140, 200) * speed * _scale;
         for (var i = 0; i < count; i++)
         {
-            var angle = i / (double)count * Math.PI * 2 + Next(-0.1, 0.1);
-            var velocity = Next(70, 230) * speed * Next(0.6, 1.4);
-            var life = Next(0.7, 1.8);
+            var angle = i / (double)count * Math.PI * 2 + Next(-0.08, 0.08);
+            var velocity = shape switch
+            {
+                "ring" => ringSpeed,
+                "willow" => Next(55, 150) * speed * _scale * Next(0.8, 1.2),
+                "palm" => Next(120, 260) * speed * _scale,
+                _ => Next(70, 230) * speed * _scale * Next(0.6, 1.4)
+            };
+            var life = shape switch
+            {
+                "willow" => Next(1.4, 2.6),
+                "palm" => Next(1.0, 1.9),
+                _ => Next(0.7, 1.8)
+            };
+            var sparkColor = i % 7 == 0 ? SKColors.White
+                : (shape == "ring" ? color : palette[_random.Next(palette.Length)]);
             _sparks.Add(new Spark
             {
-                X = rocket.X, Y = rocket.Y,
+                X = x, Y = y,
                 VX = Math.Cos(angle) * velocity, VY = Math.Sin(angle) * velocity,
                 Life = life, MaxLife = life,
-                Color = i % 3 == 0 ? SKColors.White : palette[_random.Next(palette.Length)]
+                Width = shape == "palm" ? 1.7 : shape == "willow" ? 1.2 : 1,
+                Gravity = shape == "willow" ? 1.9 : shape == "palm" ? 1.3 : 1,
+                Color = sparkColor
             });
         }
         if (_sparks.Count > 3000) _sparks.RemoveRange(0, _sparks.Count - 3000);
+
+        // 2차 폭발은 예약만 해 두어 한 프레임에 수천 개가 몰리지 않게 한다.
+        if (!allowSecondary || !o.FireworkSecondary) return;
+        _pendingBursts.Add(new PendingBurst
+        {
+            X = x + Next(-_width * 0.035, _width * 0.035),
+            Y = y + Next(-_height * 0.02, _height * 0.02),
+            Delay = Next(0.16, 0.3),
+            Color = palette[(_random.Next(palette.Length) + 1) % palette.Length]
+        });
     }
 
     private static SKBitmap BuildBubbleSprite(SKColor color, double highlight)
@@ -1510,7 +2197,22 @@ internal sealed class RenderEngine : IDisposable
         {
             using var filter = SKColorFilter.CreateBlendMode(new SKColor(255, 255, 255, alpha), SKBlendMode.Modulate);
             using var paint = new SKPaint { ColorFilter = filter };
-            canvas.DrawBitmap(_background, 0, 0, Sampling, paint);
+            // 성운은 2x2로 이어 붙여 화면 밖 경계 없이 흐르게 한다.
+            // 반복 셰이더는 4K CPU 래스터에서 프레임당 수십 밀리초가 걸려 일반 비트맵 블릿으로 대체한다.
+            if (_template == Templates.Starfield && (_driftX > 0.0001 || _driftY > 0.0001))
+            {
+                var offsetX = (float)(_driftX * w);
+                var offsetY = (float)(_driftY * h);
+                var sampling = new SKSamplingOptions(SKFilterMode.Nearest);
+                canvas.DrawBitmap(_background, new SKRect(offsetX - w, offsetY - h, offsetX, offsetY), sampling, paint);
+                canvas.DrawBitmap(_background, new SKRect(offsetX, offsetY - h, offsetX + w, offsetY), sampling, paint);
+                canvas.DrawBitmap(_background, new SKRect(offsetX - w, offsetY, offsetX, offsetY + h), sampling, paint);
+                canvas.DrawBitmap(_background, new SKRect(offsetX, offsetY, offsetX + w, offsetY + h), sampling, paint);
+            }
+            else
+            {
+                canvas.DrawBitmap(_background, 0, 0, Sampling, paint);
+            }
         }
         else
         {
@@ -1617,12 +2319,22 @@ internal sealed class RenderEngine : IDisposable
         private int[] _durations = [];
         private int _index;
         private long _frameStart;
+        private bool _decoded;
 
         public bool HasFrames => _codec is not null && _codec.FrameCount > 0;
         public int Width => _frame?.Width ?? _codec?.Info.Width ?? 1;
         public int Height => _frame?.Height ?? _codec?.Info.Height ?? 1;
 
-        public void Load(string path)
+        public SKBitmap? CurrentBitmap
+        {
+            get
+            {
+                if (!_decoded) Decode();
+                return _frame;
+            }
+        }
+
+        public void Load(string path, long now)
         {
             Dispose();
             try
@@ -1636,7 +2348,8 @@ internal sealed class RenderEngine : IDisposable
                     .ToArray();
                 _frame = new SKBitmap(new SKImageInfo(_codec.Info.Width, _codec.Info.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
                 _index = 0;
-                _frameStart = Environment.TickCount64;
+                _frameStart = now;
+                _decoded = false;
             }
             catch
             {
@@ -1644,22 +2357,52 @@ internal sealed class RenderEngine : IDisposable
             }
         }
 
-        public void Draw(SKCanvas canvas, SKRect destination, long now, bool loop, double fps)
+        /// <summary>미리 읽어 둔 플레이어를 실제로 보여줄 때 처음 프레임부터 다시 시작한다.</summary>
+        public void Restart(long now)
         {
-            if (_codec is null || _frame is null || _durations.Length == 0) return;
-            var duration = fps > 0
-                ? Math.Max(20, (int)(1000.0 / Math.Clamp(fps, 1, 60)))
-                : Math.Max(20, _durations[Math.Clamp(_index, 0, _durations.Length - 1)]);
-            if (now - _frameStart >= duration)
+            _index = 0;
+            _frameStart = now;
+            _decoded = false;
+        }
+
+        /// <summary>프레임을 진행하고, 마지막 프레임을 지나 되감겼으면 true를 돌려준다.</summary>
+        public bool Update(long now, bool loop, double fps)
+        {
+            if (_codec is null || _frame is null || _durations.Length == 0) return false;
+            var wrapped = false;
+            for (var guard = 0; guard < 240 && now - _frameStart >= Duration(fps); guard++)
             {
-                _frameStart = now;
+                _frameStart += Duration(fps);
                 _index++;
-                if (_index >= _durations.Length) _index = loop ? 0 : _durations.Length - 1;
+                if (_index >= _durations.Length)
+                {
+                    if (loop)
+                    {
+                        _index = 0;
+                        wrapped = true;
+                    }
+                    else
+                    {
+                        _index = _durations.Length - 1;
+                        break;
+                    }
+                }
+                _decoded = false;
             }
+            return wrapped;
+        }
+
+        private int Duration(double fps) => fps > 0
+            ? Math.Max(20, (int)(1000.0 / Math.Clamp(fps, 1, 60)))
+            : Math.Max(20, _durations[Math.Clamp(_index, 0, Math.Max(0, _durations.Length - 1))]);
+
+        private void Decode()
+        {
+            if (_codec is null || _frame is null) return;
+            _decoded = true;
             try
             {
-                var result = _codec.GetPixels(_frame.Info, _frame.GetPixels(), new SKCodecOptions(_index));
-                if (result == SKCodecResult.Success) canvas.DrawBitmap(_frame, destination, Sampling, null!);
+                _codec.GetPixels(_frame.Info, _frame.GetPixels(), new SKCodecOptions(_index));
             }
             catch
             {
@@ -1676,6 +2419,7 @@ internal sealed class RenderEngine : IDisposable
             _stream?.Dispose();
             _stream = null;
             _durations = [];
+            _decoded = false;
         }
     }
 }

@@ -11,6 +11,8 @@
     <AssemblyVersion>$([System.Text.RegularExpressions.Regex]::Match('$(SemVer)', '^\d+\.\d+\.\d+').Value).0</AssemblyVersion>
     <FileVersion>$([System.Text.RegularExpressions.Regex]::Match('$(SemVer)', '^\d+\.\d+\.\d+').Value).0</FileVersion>
     <InformationalVersion>$(SemVer)</InformationalVersion>
+    <!-- 파일 속성의 제품 버전이 커밋 SHA에 따라 달라지지 않게 한다. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
 </Project>

@@ -8,6 +8,7 @@
   <ItemGroup>
     <Compile Include="..\..\src\ScreenSaverCraft.App\Rendering\RenderEngine.cs" Link="RenderEngine.cs" />
     <Compile Include="..\..\src\ScreenSaverCraft.App\Rendering\Geometry3D.cs" Link="Geometry3D.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\Rendering\FrameEffects.cs" Link="FrameEffects.cs" />
   </ItemGroup>
 
   <!-- AI 생성 로직도 WPF와 무관하므로 링크해 가짜 HTTP 응답으로 검증한다. -->

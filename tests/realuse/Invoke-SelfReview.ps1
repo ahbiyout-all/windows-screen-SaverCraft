@@ -381,6 +381,38 @@ function Test-StaticInvariants {
         Assert ($options -match [regex]::Escape("`"$template`"")) "템플릿 $template 등록"
     }
 
+    foreach ($key in @('Bloom', 'Vignette', 'Grain', 'NebulaDrift', 'ShootingStars', 'BubbleDepth',
+                       'MatrixMutation', 'ParticleWind', 'ParticleGlow', 'AuroraReflection',
+                       'SnowGust', 'SnowAccumulate', 'FireworkShape', 'FireworkSecondary', 'FireworkFinale',
+                       'BlurBackground', 'KenBurnsStyle', 'ShowSeconds', 'TextAlignment', 'LineSpacing',
+                       'DateFormat', 'AnalogSweep', 'TextOutline', 'AiArtPulse', 'AiArtTextMotion',
+                       'AiArtPaletteCycle', 'ThreeDMaterial', 'ThreeDOutline', 'ThreeDReflection',
+                       'ThreeDDifferential', 'ThreeDDust', 'ThreeDConnect', 'ThreeDDepthFog')) {
+        Assert ($options -match "(?m)^\s*public \S+ $key \{") "1.15.0 옵션 $key 정의"
+    }
+    $frameEffects = Read-Text 'src\ScreenSaverCraft.App\Rendering\FrameEffects.cs'
+    Assert ($frameEffects -match 'FitScene' -and $frameEffects -match 'MaxSceneWidth = 3840' -and
+            $frameEffects -match 'DrawBloom' -and $frameEffects -match 'EnsureVignette' -and
+            $frameEffects -match 'EnsureGrain' -and $frameEffects -match 'RenderScale') `
+        '블룸·비네트·그레인 후처리와 4K 제한·자동 해상도'
+    $renderEngine = Read-Text 'src\ScreenSaverCraft.App\Rendering\RenderEngine.cs'
+    Assert ($renderEngine -match '_frameScale' -and $renderEngine -match 'FrameEffects\.FitScene' -and
+            $renderEngine -match 'ExplodeAt' -and $renderEngine -match 'ThreeDDifferential' -and
+            $renderEngine -match 'DrawConnections') '시간 기반 렌더·불꽃·3D 확장 연결'
+    $presetSource = Read-Text 'src\ScreenSaverCraft.App\Options\TemplatePresets.cs'
+    Assert ($presetSource -match 'NewKeys' -and $presetSource -match 'ignoreNewKeys') `
+        '1.15.0 이전 프로젝트 프리셋 호환'
+    $schemaSource = Read-Text 'src\ScreenSaverCraft.App\Options\OptionSchema.cs'
+    foreach ($value in @('topleft', 'top', 'topright', 'left', 'center', 'right',
+                         'bottomleft', 'bottom', 'bottomright')) {
+        Assert ($schemaSource -match [regex]::Escape("SelectItem(`"$value`"")) "시계 위치 $value"
+    }
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Controls\OptionsPanel.xaml.cs') -match '"Option" \+ field\.Key') `
+        '동적 옵션 자동화 ID'
+    Assert ($smokeCode -match '30fps와 120fps가 같은 시간에 같은 시뮬레이션 상태' -and
+            $smokeCode -match '1.15.0 신규 옵션이 42개 프리셋에 모두 명시됨' -and
+            $smokeCode -match '비네트가 화면 가장자리를 어둡게 만듦') '1.15.0 후처리·시간·프리셋 스모크 테스트 포함'
+
     foreach ($file in @('publish\Windows Screen SaverCraft.exe', 'publish\Windows Screen SaverCraft.scr',
                         'installer\output\Windows Screen SaverCraft Setup.exe')) {
         Assert (Test-Path (Join-Path $repo $file)) "빌드 산출물 $file"

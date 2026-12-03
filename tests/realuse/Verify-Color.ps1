@@ -92,7 +92,7 @@ try {
     if ($null -eq $win) { throw '편집기 창이 표시되지 않았습니다.' }
 
     # 배경색 옵션의 '선택' 버튼으로 색상 선택 창을 연다.
-    $colorButton = Find-ById $win 'ColorButtonBackgroundColor' ([System.Windows.Automation.ControlType]::Button)
+    $colorButton = Find-ById $win 'OptionBackgroundColorButton' ([System.Windows.Automation.ControlType]::Button)
     Check ($null -ne $colorButton) '배경색 선택 버튼에 자동화 ID 부여'
     if ($null -eq $colorButton) { throw '배경색 선택 버튼을 찾을 수 없습니다.' }
     $colorButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
@@ -175,7 +175,7 @@ try {
     $okButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 
     $field = Wait-For {
-        $element = Find-ById $win 'ColorBackgroundColor' ([System.Windows.Automation.ControlType]::Edit)
+        $element = Find-ById $win 'OptionBackgroundColor' ([System.Windows.Automation.ControlType]::Edit)
         if ($element -and (Get-Value $element) -eq $chosen) { $element }
     } 8000
     Check ($null -ne $field) "선택한 색이 편집기에 적용됨 ($chosen)"

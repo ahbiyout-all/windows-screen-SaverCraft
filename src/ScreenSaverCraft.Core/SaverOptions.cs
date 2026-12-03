@@ -42,19 +42,28 @@ public sealed class SaverOptions
     public double Spread { get; set; } = 1.0;
     public int MaxFps { get; set; } = 60;
 
+    // 공통 후처리 (0이면 기존과 동일하게 오프스크린을 만들지 않는다)
+    public double Bloom { get; set; } = 0;
+    public double Vignette { get; set; } = 0;
+    public double Grain { get; set; } = 0;
+
     // Matrix
     public string MatrixCharacters { get; set; } = "0101101012103456789ABCDEFGHIJKLMNOPQRSTUVWXYZ가나다라마바사아자차카타파하";
     public double MatrixGlow { get; set; } = 0.6;
     public double MatrixGlitch { get; set; } = 0.08;
+    public double MatrixMutation { get; set; } = 0;
 
     // Bubbles
     public bool BubblePop { get; set; } = true;
     public double BubbleLife { get; set; } = 6.0;
     public double BubbleHighlight { get; set; } = 0.7;
+    public int BubbleDepth { get; set; } = 1; // 1~3 깊이 층
 
     // Particles
     public int ParticleMode { get; set; } = 0; // 0: 방사, 1: 중력, 2: 와류, 3: 궤도, 4: 나비
     public double ParticleTrail { get; set; } = 0.6;
+    public double ParticleWind { get; set; } = 0;
+    public double ParticleGlow { get; set; } = 0;
 
     // 시계 / 텍스트
     public string Text { get; set; } = "Windows Screen SaverCraft";
@@ -64,6 +73,12 @@ public sealed class SaverOptions
     public bool ShowDate { get; set; } = true;
     public bool Use24Hour { get; set; } = true;
     public string ClockPosition { get; set; } = "center";
+    public bool ShowSeconds { get; set; } = true;
+    public string TextAlignment { get; set; } = "center"; // left, center, right
+    public double LineSpacing { get; set; } = 1.0;
+    public string DateFormat { get; set; } = "ko"; // ko, long, iso, short
+    public bool AnalogSweep { get; set; } = false;
+    public double TextOutline { get; set; } = 0;
 
     // 이미지 / 영상
     public string Transition { get; set; } = "fade";
@@ -75,17 +90,22 @@ public sealed class SaverOptions
     public double PlaybackRate { get; set; } = 1.0;
     public bool Shuffle { get; set; } = false;
     public bool KenBurns { get; set; } = true;
+    public string KenBurnsStyle { get; set; } = "in"; // in, out, pan
+    public bool BlurBackground { get; set; } = false;
     public double GifFps { get; set; } = 0; // 0: 원본 프레임레이트 사용
     public List<string> MediaFiles { get; set; } = [];
 
     // 별빛 고도화
     public bool Nebula { get; set; } = true;
     public double Twinkle { get; set; } = 0.6;
+    public double NebulaDrift { get; set; } = 0;
+    public bool ShootingStars { get; set; } = false;
 
     // 오로라
     public string Palette { get; set; } = "#00E676,#4FC3F7,#7C4DFF,#EC407A";
     public double AuroraGlow { get; set; } = 0.7;
     public bool AuroraStars { get; set; } = true;
+    public bool AuroraReflection { get; set; } = false;
 
     // 눈내림
     public double SnowWind { get; set; } = 0.3;
@@ -93,21 +113,29 @@ public sealed class SaverOptions
     public int SnowMaxSize { get; set; } = 8;
     public double SnowSway { get; set; } = 0.5;
     public bool SnowGradient { get; set; } = true;
+    public double SnowGust { get; set; } = 0;
+    public bool SnowAccumulate { get; set; } = false;
 
     // 불꽃놀이
     public double LaunchInterval { get; set; } = 1.2;
     public int BurstParticles { get; set; } = 90;
     public double FireworksGravity { get; set; } = 0.05;
+    public string FireworkShape { get; set; } = "peony"; // peony, ring, willow, palm
+    public bool FireworkSecondary { get; set; } = false;
+    public bool FireworkFinale { get; set; } = false;
 
     // 시계 / 문구 고도화
     public bool AnalogClock { get; set; } = false;
     public double TextGlow { get; set; } = 0.5;
 
     // AI 아트 (AI 자동 제작 전용 템플릿)
-    public int AiArtStyle { get; set; } = 0; // 0: 흐르는 리본, 1: 소용돌이, 2: 파동
+    public int AiArtStyle { get; set; } = 0; // 0: 흐르는 리본, 1: 소용돌이, 2: 파동, 3: 성운, 4: 궤도
     public double AiArtGlow { get; set; } = 0.7;
     public double AiArtFlow { get; set; } = 1.0;
     public bool AiArtShowText { get; set; } = true;
+    public double AiArtPulse { get; set; } = 0;
+    public string AiArtTextMotion { get; set; } = "static"; // static, fade, slide, pulse
+    public double AiArtPaletteCycle { get; set; } = 0;
 
     // 절차적 3D 템플릿 (외부 모델 파일 없이 코드로 메시를 만든다)
     public string ThreeDModel { get; set; } = "torus"; // torus, knot, sphere, cube, icosa, random
@@ -119,6 +147,13 @@ public sealed class SaverOptions
     public bool ThreeDOrbit { get; set; } = true;
     public int ThreeDArms { get; set; } = 4;
     public string ThreeDParticleMode { get; set; } = "orbit"; // orbit, vortex, fountain
+    public string ThreeDMaterial { get; set; } = "matte"; // matte, metal
+    public double ThreeDOutline { get; set; } = 0;
+    public bool ThreeDReflection { get; set; } = false;
+    public double ThreeDDifferential { get; set; } = 0;
+    public double ThreeDDust { get; set; } = 0;
+    public bool ThreeDConnect { get; set; } = false;
+    public double ThreeDDepthFog { get; set; } = 0;
 
     // 런타임
     public bool LockOnExit { get; set; } = false;

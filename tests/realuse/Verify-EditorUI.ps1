@@ -100,8 +100,15 @@ function Set-Value($element, [string]$value) {
 function Get-Value($element) {
     return $element.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
 }
-function Submit-FileDialog($parent, [string]$path, [string]$description) {
-    $edit = Wait-For { Get-FileEdit $parent }
+function Submit-FileDialog($parent, [string]$buttonId, [string]$path, [string]$description) {
+    # 첫 실행 직후에는 단추 클릭이 UI 스레드 초기화와 겹쳐 무시될 수 있어 몇 번 다시 시도한다.
+    $edit = $null
+    for ($attempt = 0; $attempt -lt 3 -and $null -eq $edit; $attempt++) {
+        $edit = Get-FileEdit $parent
+        if ($null -ne $edit) { break }
+        Invoke-Required $parent $buttonId $description
+        $edit = Wait-For { Get-FileEdit $parent } 8000
+    }
     if ($null -eq $edit) { throw "$description 대화상자가 열리지 않았습니다." }
     Set-Value $edit $path
     Invoke-Required $parent '1' "$description 확인"
@@ -150,8 +157,7 @@ try {
     if ($null -eq $win) { throw '편집기 창이 표시되지 않았습니다.' }
 
     # 1. 프로젝트 열기
-    Invoke-Required $win 'OpenButton' '열기'
-    Submit-FileDialog $win $ProjectPath '열기'
+    Submit-FileDialog $win 'OpenButton' $ProjectPath '열기'
     $nameBox = Wait-For {
         $box = Find-ById $win 'NameBox'
         if ($box -and (Get-Value $box) -eq '버블') { $box }
@@ -189,6 +195,20 @@ try {
             Check $false '프리셋 선택값 변경 반영'
         }
     }
+
+    # 1-0b. 1.15.0 신규 옵션 컨트롤이 자동화 ID로 노출되고 값 변경이 반영되어야 한다.
+    $depthSlider = Find-ById $win 'OptionBubbleDepth' ([System.Windows.Automation.ControlType]::Slider)
+    $bloomSlider = Find-ById $win 'OptionBloom' ([System.Windows.Automation.ControlType]::Slider)
+    Check ($null -ne $depthSlider -and $null -ne $bloomSlider) '신규 옵션 슬라이더 자동화 ID 노출'
+    if ($depthSlider) {
+        try {
+            $range = $depthSlider.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern)
+            $range.SetValue(3)
+            Check ([math]::Round($range.Current.Value) -eq 3) '깊이 층 슬라이더 값 변경 반영'
+        }
+        catch { Check $false '깊이 층 슬라이더 값 변경 반영' }
+    }
+    else { Check $false '깊이 층 슬라이더 값 변경 반영' }
 
     # 1-1. 상단 대기(초)를 마우스로 선택할 수 있어야 한다.
     $idleBox = Find-ById $win 'IdleBox' ([System.Windows.Automation.ControlType]::ComboBox)
@@ -257,8 +277,7 @@ try {
     Check ($null -ne (Find-ById $win 'NameBox')) '테스트 종료 후 편집기 UI 유지'
 
     # 2. .scr 내보내기
-    Invoke-Required $win 'ExportButton' '내보내기'
-    Submit-FileDialog $win $OutputPath '내보내기'
+    Submit-FileDialog $win 'ExportButton' $OutputPath '내보내기'
     $exported = Wait-For { if (Test-Path $OutputPath) { Get-Item $OutputPath } } 30000
     Check ($null -ne $exported -and $exported.Length -gt 50MB) 'UI 내보내기로 .scr 생성'
     if ($exported) {
