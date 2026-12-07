@@ -21,6 +21,7 @@ public partial class OptionsPanel : UserControl
 
     private SaverOptions _options = new();
     private bool _loading;
+    private bool _randomized;
     private string _appliedPresetId = TemplatePresetCatalog.Base;
     private string _appliedTemplate = string.Empty;
 
@@ -40,6 +41,7 @@ public partial class OptionsPanel : UserControl
     {
         // 슬라이더는 Step 단위만 표현할 수 있으므로 스냅된 값과 원본값이 어긋나지 않게 먼저 맞춘다.
         AiProjectValidator.NormalizeOptions(options, options.Template);
+        _randomized = false;
         if (!string.IsNullOrEmpty(presetId))
         {
             _appliedPresetId = presetId;
@@ -58,10 +60,19 @@ public partial class OptionsPanel : UserControl
         _loading = true;
         var presets = TemplatePresetCatalog.For(_options.Template);
         PresetCombo.ItemsSource = presets;
-        var applied = presets.FirstOrDefault(p => p.Id == _appliedPresetId)
-            ?? TemplatePresetCatalog.Default(_options.Template);
-        PresetCombo.SelectedItem = applied;
-        PresetHint.Text = applied.Hint;
+        if (_randomized)
+        {
+            // 무작위 조합은 어느 프리셋에도 속하지 않는다. 아무거나 선택하면 그 프리셋으로 되돌릴 수 있게 비워 둔다.
+            PresetCombo.SelectedIndex = -1;
+            PresetHint.Text = "🎲 주사위로 만든 무작위 조합입니다. 다시 굴리거나 프리셋을 선택하세요.";
+        }
+        else
+        {
+            var applied = presets.FirstOrDefault(p => p.Id == _appliedPresetId)
+                ?? TemplatePresetCatalog.Default(_options.Template);
+            PresetCombo.SelectedItem = applied;
+            PresetHint.Text = applied.Hint;
+        }
         FieldsPanel.Children.Clear();
 
         foreach (var field in OptionSchema.For(_options.Template))
@@ -100,10 +111,21 @@ public partial class OptionsPanel : UserControl
     {
         if (_loading || PresetCombo.SelectedItem is not TemplatePreset preset) return;
         _appliedPresetId = preset.Id;
+        _randomized = false;
         // 미디어 목록·잠금 설정·문구는 프리셋이 바꾸지 않는다.
         TemplatePresetCatalog.Apply(_options, preset, _options.Template);
         Rebuild();
         Notify();
+    }
+
+    /// <summary>현재 템플릿의 시각 옵션을 무작위로 바꾼다. 문구·미디어·잠금·성능 설정은 유지한다.</summary>
+    public int RandomizeOptions()
+    {
+        var changed = OptionRandomizer.Randomize(_options);
+        _randomized = true;
+        Rebuild();
+        Notify();
+        return changed;
     }
 
     private static TextBlock CreateLabel(OptionField field) => new()

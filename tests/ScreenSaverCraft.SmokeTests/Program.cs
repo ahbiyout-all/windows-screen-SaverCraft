@@ -418,6 +418,8 @@ try
         Check(systemPrompt?.Contains("step") == true, "AI 프롬프트에 옵션 범위와 step 전달");
         Check(systemPrompt?.Contains("ClockPosition(select: topleft|top|topright|left|center|right|bottomleft|bottom|bottomright)") == true,
             "AI 프롬프트에 선택형 허용 값 전달");
+        Check(systemPrompt?.Contains("ClockDesign(select: auto|digital|analog|flip|minimal|rings|binary|word|neon)") == true,
+            "AI 프롬프트에 새 시계 디자인 허용 값 전달");
 
         var preset = PresetProjectGenerator.Create(new AiGenerateRequest { Prompt = "눈 내리는 겨울", Mood = "차가움" });
         Check(preset.Options.Template == Templates.Snow && preset.Name.Contains("눈내림"), "키워드 기반 프리셋 생성");
@@ -1950,15 +1952,141 @@ try
 
     var clockNorm = ScreenSaverProject.CreateDefault(Templates.ClockText).Options;
     clockNorm.ClockPosition = "diagonal";
+    clockNorm.ClockDesign = "hologram";
     clockNorm.DateFormat = "nope";
     clockNorm.TextAlignment = "justify";
     clockNorm.LineSpacing = 99;
     clockNorm.TextOutline = -3;
     AiProjectValidator.NormalizeOptions(clockNorm, Templates.ClockText);
-    Check(clockNorm.ClockPosition == "topleft" && clockNorm.DateFormat == "ko" &&
+    Check(clockNorm.ClockPosition == "topleft" && clockNorm.ClockDesign == "auto" &&
+          clockNorm.DateFormat == "ko" &&
           clockNorm.TextAlignment == "left" &&
           Math.Abs(clockNorm.LineSpacing - 2.0) < 0.001 && clockNorm.TextOutline == 0,
         "새 선택형·수치 옵션을 편집기 범위로 정규화");
+
+    // 새 시계 디자인은 모두 배경만 남기지 않고 실제 시계 픽셀을 그려야 한다.
+    var clockRenderOk = true;
+    foreach (var design in new[] { "digital", "analog", "flip", "minimal", "rings", "binary", "word", "neon" })
+    {
+        var clockOptions = ScreenSaverProject.CreateDefault(Templates.ClockText).Options;
+        clockOptions.ClockDesign = design;
+        clockOptions.Text = string.Empty;
+        clockOptions.ShowDate = false;
+        clockOptions.Trail = 1.0;
+        using var clockBitmap = RenderBitmap(clockOptions, 10_000);
+        var lit = 0;
+        for (var y = 0; y < clockBitmap.Height; y += 2)
+            for (var x = 0; x < clockBitmap.Width; x += 2)
+                if (Luminance(clockBitmap.GetPixel(x, y)) > 40) lit++;
+        clockRenderOk &= lit > 20;
+    }
+    Check(clockRenderOk, "시계 디자인 8종이 모두 실제 픽셀 출력");
+
+    var autoAnalog = ScreenSaverProject.CreateDefault(Templates.ClockText).Options;
+    autoAnalog.ClockDesign = "auto";
+    autoAnalog.AnalogClock = true;
+    autoAnalog.Text = string.Empty;
+    autoAnalog.ShowDate = false;
+    autoAnalog.Trail = 1.0;
+    var autoDigital = autoAnalog.Clone();
+    autoDigital.AnalogClock = false;
+    using (var analog = RenderBitmap(autoAnalog, 10_000))
+    using (var digital = RenderBitmap(autoDigital, 10_000))
+    {
+        var changed = false;
+        for (var y = 0; y < analog.Height && !changed; y += 4)
+            for (var x = 0; x < analog.Width && !changed; x += 4)
+                changed = analog.GetPixel(x, y) != digital.GetPixel(x, y);
+        Check(changed, "자동 시계 디자인은 기존 아날로그 스위치를 그대로 따름");
+    }
+
+    // 옵션 패널의 랜덤 주사위: 현재 템플릿의 시각 옵션만 무작위로 바꾸고 개인 설정은 보존한다.
+    var randomizedTemplates = true;
+    var randomizedInRange = true;
+    var randomizedChanged = true;
+    var randomSeed = 1000;
+    foreach (var template in Templates.All)
+    {
+        var randomOptions = ScreenSaverProject.CreateDefault(template).Options;
+        randomOptions.Text = "사용자가 입력한 문구";
+        randomOptions.FontFamilyName = "Malgun Gothic";
+        randomOptions.LockOnExit = true;
+        randomOptions.MaxFps = 42;
+        randomOptions.MediaFiles.Add("asset.png");
+        var originalText = randomOptions.Text;
+        var originalFont = randomOptions.FontFamilyName;
+        var originalMedia = string.Join(",", randomOptions.MediaFiles);
+        var originalMaxFps = randomOptions.MaxFps;
+
+        var changedCount = OptionRandomizer.Randomize(randomOptions, new Random(randomSeed++));
+        randomizedChanged &= changedCount > 0;
+        randomizedTemplates &= randomOptions.Template == template &&
+            randomOptions.Text == originalText && randomOptions.FontFamilyName == originalFont &&
+            randomOptions.LockOnExit && randomOptions.MaxFps == originalMaxFps &&
+            string.Join(",", randomOptions.MediaFiles) == originalMedia;
+
+        foreach (var field in OptionSchema.For(template))
+        {
+            var current = typeof(SaverOptions).GetProperty(field.Key)?.GetValue(randomOptions);
+            switch (field.Type)
+            {
+                case FieldType.Integer:
+                case FieldType.Number:
+                {
+                    var value = Convert.ToDouble(current, System.Globalization.CultureInfo.InvariantCulture);
+                    randomizedInRange &= double.IsFinite(value) &&
+                        value >= field.Min - 0.0001 && value <= field.Max + 0.0001;
+                    break;
+                }
+                case FieldType.Boolean:
+                    randomizedInRange &= current is bool;
+                    break;
+                case FieldType.Color:
+                {
+                    var value = current?.ToString() ?? string.Empty;
+                    randomizedInRange &= System.Text.RegularExpressions.Regex.IsMatch(value, "^#[0-9A-Fa-f]{6}$");
+                    break;
+                }
+                case FieldType.Select when field.Items is { Count: > 0 }:
+                {
+                    var value = current?.ToString() ?? string.Empty;
+                    randomizedInRange &= field.Items.Any(item =>
+                        string.Equals(item.Value, value, StringComparison.OrdinalIgnoreCase));
+                    break;
+                }
+                case FieldType.Text when field.Key == "Palette":
+                {
+                    var colors = (current?.ToString() ?? string.Empty).Split(',',
+                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                    randomizedInRange &= colors.Length > 0 && colors.All(color =>
+                        System.Text.RegularExpressions.Regex.IsMatch(color, "^#[0-9A-Fa-f]{6}$"));
+                    break;
+                }
+            }
+        }
+        if (template == Templates.Snow)
+            randomizedInRange &= randomOptions.SnowMinSize <= randomOptions.SnowMaxSize;
+    }
+    Check(randomizedChanged, "랜덤 주사위가 현재 템플릿의 옵션을 실제로 바꿈");
+    Check(randomizedTemplates, "랜덤 주사위가 문구·글꼴·미디어·잠금·성능·템플릿 보존");
+    Check(randomizedInRange, "랜덤 주사위가 스키마 범위·형식·허용 값 유지");
+
+    var repeatedClicks = ScreenSaverProject.CreateDefault(Templates.ClockText).Options;
+    var everyClickChanges = true;
+    var clickRandom = new Random(4242);
+    for (var click = 0; click < 12; click++)
+    {
+        var beforeClick = JsonSerializer.Serialize(repeatedClicks);
+        OptionRandomizer.Randomize(repeatedClicks, clickRandom);
+        var afterClick = JsonSerializer.Serialize(repeatedClicks);
+        everyClickChanges &= beforeClick != afterClick;
+    }
+    Check(everyClickChanges, "랜덤 주사위 클릭할 때마다 새로운 옵션 조합");
+
+    var randomRender = ScreenSaverProject.CreateDefault(Templates.ClockText).Options;
+    OptionRandomizer.Randomize(randomRender, new Random(20261203));
+    using (var randomBitmap = RenderBitmap(randomRender, 10_000))
+        Check(randomBitmap.Width > 0 && randomBitmap.Height > 0, "랜덤 주사위 결과 렌더링");
 
     var fireworkNorm = ScreenSaverProject.CreateDefault(Templates.Fireworks).Options;
     fireworkNorm.FireworkShape = "dragon";

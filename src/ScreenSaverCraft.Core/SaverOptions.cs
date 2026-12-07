@@ -67,6 +67,7 @@ public sealed class SaverOptions
 
     // 시계 / 텍스트
     public string Text { get; set; } = "Windows Screen SaverCraft";
+    public string ClockDesign { get; set; } = "auto"; // auto, digital, analog, flip, minimal, rings, binary, word, neon
     public string FontFamilyName { get; set; } = "Malgun Gothic";
     public int FontSize { get; set; } = 64;
     public bool ShowClock { get; set; } = true;

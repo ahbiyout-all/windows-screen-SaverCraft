@@ -307,6 +307,22 @@ function Test-StaticInvariants {
     Assert ($optionsCode -match 'Preset_SelectionChanged' -and
             $optionsCode -match 'TemplatePresetCatalog\.Apply' -and
             $optionsCode -match 'TemplatePresetCatalog\.MatchId') '프리셋 선택·템플릿 전환 복원 구현'
+    $editorXaml = Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml'
+    $editorCode = Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml.cs'
+    Assert ($editorXaml -match 'AutomationProperties.AutomationId="RandomizeButton"' -and
+            $editorXaml -match 'Click="Randomize_Click"') '옵션 랜덤 주사위 버튼'
+    Assert ($editorCode -match 'Randomize_Click' -and $editorCode -match 'OptionsPane\.RandomizeOptions') `
+        '옵션 랜덤 주사위 클릭 처리'
+    Assert ($optionsCode -match 'public int RandomizeOptions' -and
+            $optionsCode -match 'OptionRandomizer\.Randomize' -and
+            $optionsCode -match 'Rebuild\(\);' -and $optionsCode -match 'Notify\(\);') `
+        '랜덤 옵션 재생성·UI 반영·프리뷰 알림'
+    $randomizerSource = Read-Text 'src\ScreenSaverCraft.App\Options\OptionRandomizer.cs'
+    Assert ($randomizerSource -match '"Text"' -and $randomizerSource -match '"FontFamilyName"' -and
+            $randomizerSource -match '"MediaFiles"' -and $randomizerSource -match '"LockOnExit"' -and
+            $randomizerSource -match '"MaxFps"') '랜덤 주사위 보존 항목'
+    Assert ((Read-Text 'tests\realuse\Verify-EditorUI.ps1') -match 'RandomizeButton') `
+        '랜덤 주사위 UI 실사용 검증 포함'
     $validatorCode = Read-Text 'src\ScreenSaverCraft.App\Ai\AiProjectValidator.cs'
     Assert ($validatorCode -match 'string PresetId' -and $validatorCode -match 'preset\.Name') `
         'AI 추천 근거에 프리셋 포함'
@@ -319,7 +335,6 @@ function Test-StaticInvariants {
         '생성 미디어의 안전한 자산 검사와 프리셋 전달'
     Assert ((Read-Text 'src\ScreenSaverCraft.App\Windows\MediaGenerateWindow.xaml.cs') -match 'GenerationPrompt') `
         '생성 프롬프트를 옵션 추천에 재사용'
-    $editorCode = Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml.cs'
     Assert ($editorCode -match 'applied\.PresetId' -and $editorCode -match 'IdFromName') `
         '편집기가 AI·미디어 프리셋을 패널에 반영'
     $aiGenerate = Read-Text 'src\ScreenSaverCraft.App\Windows\AiGenerateWindow.xaml'
@@ -407,11 +422,26 @@ function Test-StaticInvariants {
                          'bottomleft', 'bottom', 'bottomright')) {
         Assert ($schemaSource -match [regex]::Escape("SelectItem(`"$value`"")) "시계 위치 $value"
     }
+    foreach ($design in @('auto', 'digital', 'analog', 'flip', 'minimal', 'rings', 'binary', 'word', 'neon')) {
+        Assert ($schemaSource -match [regex]::Escape("SelectItem(`"$design`"")) "시계 디자인 $design"
+    }
+    Assert ($renderEngine -match 'ResolveClockDesign' -and $renderEngine -match 'DrawFlipClock' -and
+            $renderEngine -match 'DrawRingClock' -and $renderEngine -match 'DrawBinaryClock' -and
+            $renderEngine -match 'DrawWordClock' -and $renderEngine -match 'DrawNeonClock') `
+        '시계 디자인 8종 렌더러 연결'
     Assert ((Read-Text 'src\ScreenSaverCraft.App\Controls\OptionsPanel.xaml.cs') -match '"Option" \+ field\.Key') `
         '동적 옵션 자동화 ID'
     Assert ($smokeCode -match '30fps와 120fps가 같은 시간에 같은 시뮬레이션 상태' -and
             $smokeCode -match '1.15.0 신규 옵션이 42개 프리셋에 모두 명시됨' -and
-            $smokeCode -match '비네트가 화면 가장자리를 어둡게 만듦') '1.15.0 후처리·시간·프리셋 스모크 테스트 포함'
+            $smokeCode -match '비네트가 화면 가장자리를 어둡게 만듦' -and
+            $smokeCode -match '시계 디자인 8종이 모두 실제 픽셀 출력' -and
+            $smokeCode -match '자동 시계 디자인은 기존 아날로그 스위치를 그대로 따름') `
+        '1.15.0 후처리·시간·프리셋·시계 디자인 스모크 테스트 포함'
+    Assert ((Read-Text 'tests\realuse\Verify-EditorUI.ps1') -match 'OptionClockDesign') `
+        '시계 디자인 UI 실사용 검증 포함'
+    Assert ($smokeCode -match '랜덤 주사위 클릭할 때마다 새로운 옵션 조합' -and
+            $smokeCode -match '랜덤 주사위가 스키마 범위·형식·허용 값 유지') `
+        '랜덤 주사위 스모크 테스트 포함'
 
     foreach ($file in @('publish\Windows Screen SaverCraft.exe', 'publish\Windows Screen SaverCraft.scr',
                         'installer\output\Windows Screen SaverCraft Setup.exe')) {

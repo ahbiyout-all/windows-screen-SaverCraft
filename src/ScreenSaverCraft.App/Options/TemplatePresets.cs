@@ -32,14 +32,14 @@ internal static class TemplatePresetCatalog
         "Template", "MediaFiles", "LockOnExit", "Text"
     };
 
-    /// <summary>1.15.0에서 추가된 키. legacy 프로젝트는 이 키들이 없으므로 비교에서 제외한다.</summary>
+    /// <summary>1.15.0·1.16.0에서 추가된 키. legacy 프로젝트는 이 키들이 없으므로 비교에서 제외한다.</summary>
     internal static readonly HashSet<string> NewKeys = new(StringComparer.OrdinalIgnoreCase)
     {
         "Bloom", "Vignette", "Grain", "NebulaDrift", "ShootingStars", "BubbleDepth",
         "MatrixMutation", "ParticleWind", "ParticleGlow", "AuroraReflection",
         "SnowGust", "SnowAccumulate", "FireworkShape", "FireworkSecondary", "FireworkFinale",
         "BlurBackground", "KenBurnsStyle", "ShowSeconds", "TextAlignment", "LineSpacing",
-        "DateFormat", "AnalogSweep", "TextOutline", "AiArtPulse", "AiArtTextMotion",
+        "DateFormat", "AnalogSweep", "TextOutline", "ClockDesign", "AiArtPulse", "AiArtTextMotion",
         "AiArtPaletteCycle", "ThreeDMaterial", "ThreeDOutline", "ThreeDReflection",
         "ThreeDDifferential", "ThreeDDust", "ThreeDConnect", "ThreeDDepthFog"
     };
@@ -114,19 +114,19 @@ internal static class TemplatePresetCatalog
             ("BlurBackground", true), ("Bloom", 0.45), ("Vignette", 0.2), ("Grain", 0.03)),
 
         P(Templates.ClockText, Base, "기본", "가운데 디지털 시계와 날짜",
-            ("AnalogClock", false), ("ShowClock", true), ("ShowDate", true), ("Use24Hour", true),
+            ("ClockDesign", "auto"), ("AnalogClock", false), ("ShowClock", true), ("ShowDate", true), ("Use24Hour", true),
             ("ClockPosition", "center"), ("TextGlow", 0.5), ("FontSize", 64), ("Trail", 0.28),
             ("ShowSeconds", true), ("TextAlignment", "center"), ("LineSpacing", 1.0), ("DateFormat", "ko"),
             ("AnalogSweep", false), ("TextOutline", 0.0),
             ("Bloom", 0.0), ("Vignette", 0.0), ("Grain", 0.0)),
         P(Templates.ClockText, Calm, "잔잔한", "아래쪽 아날로그 시계와 낮은 글로우",
-            ("AnalogClock", true), ("ShowClock", true), ("ShowDate", false), ("ClockPosition", "bottom"),
+            ("ClockDesign", "auto"), ("AnalogClock", true), ("ShowClock", true), ("ShowDate", false), ("ClockPosition", "bottom"),
             ("TextGlow", 0.25), ("FontSize", 48), ("Trail", 0.5),
             ("ShowSeconds", false), ("TextAlignment", "center"), ("LineSpacing", 1.1), ("DateFormat", "long"),
             ("AnalogSweep", true), ("TextOutline", 0.0),
             ("Bloom", 0.1), ("Vignette", 0.15), ("Grain", 0.04)),
         P(Templates.ClockText, Vivid, "화려한", "위쪽 대형 시계와 강한 글로우",
-            ("AnalogClock", false), ("ShowClock", true), ("ShowDate", true), ("ClockPosition", "top"),
+            ("ClockDesign", "auto"), ("AnalogClock", false), ("ShowClock", true), ("ShowDate", true), ("ClockPosition", "top"),
             ("TextGlow", 0.9), ("FontSize", 88), ("Trail", 0.1),
             ("ShowSeconds", true), ("TextAlignment", "center"), ("LineSpacing", 1.0), ("DateFormat", "iso"),
             ("AnalogSweep", false), ("TextOutline", 0.4),

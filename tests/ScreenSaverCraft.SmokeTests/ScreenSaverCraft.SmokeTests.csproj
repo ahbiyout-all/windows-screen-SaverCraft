@@ -39,6 +39,7 @@
     <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\AiProviderCatalog.cs" Link="Ai\AiProviderCatalog.cs" />
     <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\AiDirectoryMonitor.cs" Link="Ai\AiDirectoryMonitor.cs" />
     <Compile Include="..\..\src\ScreenSaverCraft.App\Options\OptionSchema.cs" Link="Options\OptionSchema.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\Options\OptionRandomizer.cs" Link="Options\OptionRandomizer.cs" />
     <Compile Include="..\..\src\ScreenSaverCraft.App\Options\TemplatePresets.cs" Link="Options\TemplatePresets.cs" />
     <!-- 원형 팔레트의 HSV 변환은 WPF와 무관하므로 같은 구현을 링크해 검증한다. -->
     <Compile Include="..\..\src\ScreenSaverCraft.App\Controls\HsvColorConverter.cs" Link="Controls\HsvColorConverter.cs" />

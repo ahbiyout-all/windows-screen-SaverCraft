@@ -210,6 +210,70 @@ try {
     }
     else { Check $false '깊이 층 슬라이더 값 변경 반영' }
 
+    # 1-0c. 옵션 패널 랜덤 주사위는 클릭할 때마다 새 조합을 적용하되 잠금은 유지한다.
+    $randomizeButton = Find-ById $win 'RandomizeButton' ([System.Windows.Automation.ControlType]::Button)
+    Check ($null -ne $randomizeButton) '옵션 랜덤 주사위 버튼 표시'
+    if ($randomizeButton) {
+        try {
+            $countSlider = Find-ById $win 'OptionCount' ([System.Windows.Automation.ControlType]::Slider)
+            if ($null -eq $countSlider) { throw 'OptionCount 슬라이더를 찾을 수 없습니다.' }
+            $countRange = $countSlider.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern)
+            $countBefore = [math]::Round($countRange.Current.Value)
+            $lockCheck = Find-ById $win 'OptionLockOnExit' ([System.Windows.Automation.ControlType]::CheckBox)
+            $lockBefore = if ($lockCheck) {
+                $lockCheck.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState
+            } else { $null }
+
+            $randomizeButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            $countSliderAfter = Wait-For {
+                $element = Find-ById $win 'OptionCount' ([System.Windows.Automation.ControlType]::Slider)
+                if ($null -eq $element) { return }
+                $range = $element.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern)
+                $value = [math]::Round($range.Current.Value)
+                if ($value -ne $countBefore) { $element }
+            } 5000
+            if ($null -eq $countSliderAfter) { throw '랜덤 주사위 후 OptionCount 값이 바뀌지 않았습니다.' }
+            $countRangeAfter = $countSliderAfter.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern)
+            $countAfter = [math]::Round($countRangeAfter.Current.Value)
+            Check ($countAfter -ne $countBefore) '랜덤 주사위 클릭으로 옵션 값 변경'
+
+            if ($lockCheck -and $null -ne $lockBefore) {
+                $lockAfter = Find-ById $win 'OptionLockOnExit' ([System.Windows.Automation.ControlType]::CheckBox)
+                $lockStateAfter = $lockAfter.GetCurrentPattern(
+                    [System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState
+                Check ($lockStateAfter -eq $lockBefore) '랜덤 주사위가 종료 시 잠금 설정 보존'
+            }
+            else { Check $false '랜덤 주사위가 종료 시 잠금 설정 보존' }
+
+            # 같은 버튼을 다시 굴려도 현재 조합과 다른 새 조합을 받아야 한다.
+            $beforeSecond = $countAfter
+            # 새로 찾은 버튼 참조를 사용해 WPF 컨트롤 재구성 뒤에도 안전하게 다시 호출한다.
+            $randomizeButton = Find-ById $win 'RandomizeButton' ([System.Windows.Automation.ControlType]::Button)
+            $randomizeButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            $countSliderAfter = Wait-For {
+                $element = Find-ById $win 'OptionCount' ([System.Windows.Automation.ControlType]::Slider)
+                if ($null -eq $element) { return }
+                $range = $element.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern)
+                $value = [math]::Round($range.Current.Value)
+                if ($value -ne $beforeSecond) { $element }
+            } 5000
+            if ($null -eq $countSliderAfter) { throw '재클릭 후 OptionCount 값이 바뀌지 않았습니다.' }
+            $countRangeAfter = $countSliderAfter.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern)
+            $countSecond = [math]::Round($countRangeAfter.Current.Value)
+            Check ($countSecond -ne $beforeSecond) '랜덤 주사위 재클릭으로 새로운 옵션'
+        }
+        catch {
+            Check $false '랜덤 주사위 클릭으로 옵션 값 변경'
+            Check $false '랜덤 주사위가 종료 시 잠금 설정 보존'
+            Check $false '랜덤 주사위 재클릭으로 새로운 옵션'
+        }
+    }
+    else {
+        Check $false '랜덤 주사위 클릭으로 옵션 값 변경'
+        Check $false '랜덤 주사위가 종료 시 잠금 설정 보존'
+        Check $false '랜덤 주사위 재클릭으로 새로운 옵션'
+    }
+
     # 1-1. 상단 대기(초)를 마우스로 선택할 수 있어야 한다.
     $idleBox = Find-ById $win 'IdleBox' ([System.Windows.Automation.ControlType]::ComboBox)
     Check ($null -ne $idleBox) '대기(초) 클릭 선택형 콤보박스 표시'
@@ -314,6 +378,57 @@ try {
     Check ($current.GetValue('ScreenSaveActive') -eq '0') '적용 해제 후 비활성화'
     Check ($null -eq $current.GetValue('SCRNSAVE.EXE')) '적용 해제 후 경로 삭제'
     $current.Close()
+
+    # 5. 시계 디자인 선택형 옵션을 실제 UI로 바꿔 반영되는지 확인한다.
+    #    앞 단계에서 프로젝트를 수정했으므로 열기 확인 메시지의 '예'를 눌러 변경을 버리고 연다.
+    $clockProject = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\samples\시계.ssproj'))
+    Check (Test-Path $clockProject) '시계 샘플 프로젝트 존재'
+    if (Test-Path $clockProject) {
+        Submit-FileDialog $win 'OpenButton' $clockProject '시계 샘플 열기'
+        $discard = Wait-For { Find-ById $win '6' ([System.Windows.Automation.ControlType]::Button) } 5000
+        if ($discard) { $discard.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+        $clockName = Wait-For {
+            $box = Find-ById $win 'NameBox'
+            if ($box -and (Get-Value $box) -eq '시계') { $box }
+        }
+        Check ($null -ne $clockName) '시계 샘플 프로젝트 열림 (이름=시계)'
+
+        $designCombo = Find-ById $win 'OptionClockDesign' ([System.Windows.Automation.ControlType]::ComboBox)
+        Check ($null -ne $designCombo) '시계 디자인 선택형 표시'
+        if ($designCombo) {
+            $neonFound = $false
+            $selectedName = ''
+            try {
+                $designCombo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+                $neon = Wait-For {
+                    $items = @($designCombo.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                        [System.Windows.Automation.PropertyCondition]::new(
+                            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                            [System.Windows.Automation.ControlType]::ListItem)))
+                    # WPF 콤보 항목의 UIA 이름은 데이터 객체의 ToString()을 따르므로 값으로 찾는다.
+                    $items | Where-Object { $_.Current.Name -like '*Value = neon*' } | Select-Object -First 1
+                } 5000
+                $neonFound = $null -ne $neon
+                if ($neon) {
+                    $neon.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+                }
+                $designCombo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse()
+                $selection = @($designCombo.GetCurrentPattern(
+                    [System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection())
+                $selectedName = if ($selection.Count -gt 0) { $selection[0].Current.Name } else { '' }
+            }
+            catch {
+                try { $designCombo.GetCurrentPattern(
+                    [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse() } catch { }
+            }
+            Check $neonFound '시계 디자인 목록에 네온 사인 표시'
+            Check ($selectedName -like '*Value = neon*') '시계 디자인 선택 값 반영'
+        }
+        else {
+            Check $false '시계 디자인 목록에 네온 사인 표시'
+            Check $false '시계 디자인 선택 값 반영'
+        }
+    }
 
     $logAfter = if (Test-Path $logPath) { (Get-Item $logPath).LastWriteTime } else { $null }
     Check ($logBefore -eq $logAfter) '오류 로그 미기록'

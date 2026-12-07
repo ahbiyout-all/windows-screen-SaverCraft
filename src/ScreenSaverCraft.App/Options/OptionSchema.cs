@@ -162,7 +162,19 @@ internal static class OptionSchema
                 fields.InsertRange(0,
                 [
                     new("Text", "문구", FieldType.Text, Hint: "여러 줄은 | 로 구분"),
-                    new("AnalogClock", "아날로그 시계", FieldType.Boolean),
+                    new("ClockDesign", "시계 디자인", FieldType.Select, Items:
+                    [
+                        new SelectItem("auto", "자동 (아날로그 스위치)"),
+                        new SelectItem("digital", "디지털"),
+                        new SelectItem("analog", "아날로그"),
+                        new SelectItem("flip", "플립 카드"),
+                        new SelectItem("minimal", "미니멀 라인"),
+                        new SelectItem("rings", "링 프로그레스"),
+                        new SelectItem("binary", "바이너리 도트"),
+                        new SelectItem("word", "워드 클록"),
+                        new SelectItem("neon", "네온 사인")
+                    ]),
+                    new("AnalogClock", "아날로그 시계 (자동)", FieldType.Boolean),
                     new("TextGlow", "문구 글로우", FieldType.Number, 0, 1, 0.05),
                     new("FontFamilyName", "글꼴", FieldType.Font, Hint: "시스템에 설치된 글꼴을 선택하거나 직접 입력"),
                     new("FontSize", "글자 크기", FieldType.Integer, 16, 200, 4),

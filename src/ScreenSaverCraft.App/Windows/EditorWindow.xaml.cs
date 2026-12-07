@@ -90,6 +90,12 @@ public partial class EditorWindow : Window
         MarkProjectChanged();
     }
 
+    private void Randomize_Click(object sender, RoutedEventArgs e)
+    {
+        var changed = OptionsPane.RandomizeOptions();
+        UpdateStatus($"옵션 {changed}개를 무작위로 바꿨습니다. 문구·미디어·잠금은 유지했습니다.");
+    }
+
     private void Name_Changed(object sender, TextChangedEventArgs e)
     {
         if (_loading) return;

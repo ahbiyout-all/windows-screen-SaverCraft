@@ -98,8 +98,16 @@
 
             <Border Grid.Column="2" Background="#FF171B24" BorderBrush="#FF2C3444" BorderThickness="1,0,0,0">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="옵션" Foreground="White" FontWeight="SemiBold"
-                               FontSize="14" Margin="14,14,0,10" />
+                    <DockPanel DockPanel.Dock="Top" Margin="14,14,0,10">
+                        <Button x:Name="RandomizeButton" DockPanel.Dock="Right" Content="🎲 랜덤"
+                                Click="Randomize_Click" Foreground="White" Background="#FF2E7D32"
+                                FontWeight="SemiBold" Padding="9,3" Margin="8,0,14,0"
+                                AutomationProperties.AutomationId="RandomizeButton"
+                                AutomationProperties.Name="옵션 무작위"
+                                ToolTip="현재 템플릿의 시각 옵션을 무작위로 바꿉니다. 문구·미디어·잠금은 유지합니다" />
+                        <TextBlock Text="옵션" Foreground="White" FontWeight="SemiBold"
+                                   FontSize="14" VerticalAlignment="Center" />
+                    </DockPanel>
                     <controls:OptionsPanel x:Name="OptionsPane" />
                 </DockPanel>
             </Border>

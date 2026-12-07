@@ -223,7 +223,7 @@ internal sealed class RenderEngine : IDisposable
     private static string StateSignature(SaverOptions o) => string.Join("|",
         o.Template, o.Count, o.Size, o.SnowMinSize, o.SnowMaxSize, o.ParticleMode,
         o.BubbleLife, o.BubblePop, o.BubbleDepth, o.Shuffle, o.KenBurns, o.Transition,
-        o.BackgroundColor, o.Palette, o.Nebula, o.SnowGradient, o.AuroraStars,
+        o.ClockDesign, o.BackgroundColor, o.Palette, o.Nebula, o.SnowGradient, o.AuroraStars,
         o.ThreeDModel, o.ThreeDMode, o.ThreeDModelCount, o.ThreeDCameraDistance,
         o.ThreeDTilt, o.ThreeDGlow, o.ThreeDOrbit, o.ThreeDArms, o.ThreeDParticleMode,
         o.ThreeDDust, o.PrimaryColor, o.SecondaryColor);
@@ -1071,12 +1071,13 @@ internal sealed class RenderEngine : IDisposable
     {
         Fade(canvas, w, h, o);
         var nowTime = DateTime.Now;
+        var design = ResolveClockDesign(o);
         var timeFormat = o.ShowSeconds
             ? (o.Use24Hour ? "HH:mm:ss" : "hh:mm:ss")
             : (o.Use24Hour ? "HH:mm" : "hh:mm");
         var prefix = o.Use24Hour ? string.Empty : nowTime.Hour < 12 ? "오전 " : "오후 ";
         var clock = o.ShowClock
-            ? prefix + nowTime.ToString(timeFormat, System.Globalization.CultureInfo.InvariantCulture)
+            ? prefix + nowTime.ToString(timeFormat, CultureInfo.InvariantCulture)
             : string.Empty;
         var date = o.ShowDate ? FormatDate(nowTime, o.DateFormat) : string.Empty;
         var lines = (o.Text ?? string.Empty)
@@ -1096,42 +1097,76 @@ internal sealed class RenderEngine : IDisposable
             : null;
         using var font = new SKFont
         {
-            Typeface = TypefaceFor(o.FontFamilyName, string.Concat(lines) + date + "가나다")
+            Typeface = TypefaceFor(o.FontFamilyName, string.Concat(lines) + date + "가나다0123456789")
         };
         var primary = ParseColor(o.PrimaryColor, SKColors.White);
         var secondary = ParseColor(o.SecondaryColor, SKColors.Cyan);
         var align = ParseTextAlign(o.TextAlignment);
         var (anchorX, anchorY) = ClockAnchor(o.ClockPosition, w, h);
-
-        void DrawStyled(string text, float x, float y, SKTextAlign textAlign, SKPaint textPaint)
-        {
-            if (outlinePaint is not null) DrawTextWithFallback(canvas, text, x, y, textAlign, font, outlinePaint);
-            DrawGlowText(canvas, text, x, y, textAlign, font, textPaint, blur is null ? null : glowPaint);
-        }
-
+        var lineSpacing = (float)Math.Clamp(o.LineSpacing, 0.6, 2.0);
         var lineSize = Math.Max(12f, o.FontSize * 0.55f * (float)_scale);
-        var lineGap = lineSize * 1.35f * (float)Math.Clamp(o.LineSpacing, 0.6, 2.0);
+        var lineGap = lineSize * 1.35f * lineSpacing;
 
-        if (o.AnalogClock)
+        void DrawStyled(string text, float x, float y, SKTextAlign textAlign, SKPaint textPaint) =>
+            DrawStyledText(canvas, text, x, y, textAlign, font, textPaint, outlinePaint,
+                blur is null ? null : glowPaint);
+
+        void DrawFooter(float startY)
         {
-            var radius = (float)Math.Max(40 * _scale, Math.Min(w, h) * 0.24);
-            DrawAnalogClock(canvas, anchorX, anchorY, radius, nowTime, o, primary, secondary);
-            font.Size = Math.Max(10, o.FontSize * 0.3f * (float)_scale);
-            var y = anchorY + radius + font.Size * 1.8f;
+            var y = startY;
             if (!string.IsNullOrEmpty(date))
             {
+                font.Size = Math.Max(10, o.FontSize * 0.32f * (float)_scale);
                 paint.Color = secondary;
-                DrawStyled(date, anchorX, (float)y, align, paint);
-                y += font.Size * 1.6f * (float)Math.Clamp(o.LineSpacing, 0.6, 2.0);
+                DrawStyled(date, anchorX, y, align, paint);
+                y += font.Size * 1.6f * lineSpacing;
             }
             font.Size = lineSize;
             foreach (var line in lines)
             {
                 paint.Color = WithAlpha(secondary, 220);
-                DrawStyled(line, anchorX, (float)y, align, paint);
+                DrawStyled(line, anchorX, y, align, paint);
                 y += lineGap;
             }
-            return;
+        }
+
+        if (o.ShowClock)
+        {
+            switch (design)
+            {
+                case "analog":
+                {
+                    var radius = (float)Math.Max(40 * _scale, Math.Min(w, h) * 0.24);
+                    DrawAnalogClock(canvas, anchorX, anchorY, radius, nowTime, o, primary, secondary);
+                    font.Size = Math.Max(10, o.FontSize * 0.3f * (float)_scale);
+                    DrawFooter(anchorY + radius + font.Size * 1.8f);
+                    return;
+                }
+                case "flip":
+                    DrawFooter(DrawFlipClock(canvas, anchorX, anchorY, w, h, nowTime, o, font, paint,
+                        primary, secondary, outlinePaint, glowPaint));
+                    return;
+                case "minimal":
+                    DrawFooter(DrawMinimalClock(canvas, anchorX, anchorY, w, h, nowTime, o, font, paint,
+                        primary, secondary, outlinePaint, glowPaint));
+                    return;
+                case "rings":
+                    DrawFooter(DrawRingClock(canvas, anchorX, anchorY, w, h, nowTime, o, font, paint,
+                        primary, secondary, outlinePaint, glowPaint));
+                    return;
+                case "binary":
+                    DrawFooter(DrawBinaryClock(canvas, anchorX, anchorY, w, h, nowTime, o, font, paint,
+                        primary, secondary, outlinePaint, glowPaint));
+                    return;
+                case "word":
+                    DrawFooter(DrawWordClock(canvas, anchorX, anchorY, w, h, nowTime, o, font, paint,
+                        primary, secondary, outlinePaint, glowPaint));
+                    return;
+                case "neon":
+                    DrawFooter(DrawNeonClock(canvas, anchorX, anchorY, w, h, nowTime, o, font, paint,
+                        primary, secondary));
+                    return;
+            }
         }
 
         var textTop = anchorY - o.FontSize * 0.9f * (float)_scale - (lines.Length - 1) * lineGap;
@@ -1156,6 +1191,273 @@ internal sealed class RenderEngine : IDisposable
             paint.Color = secondary;
             DrawStyled(date, anchorX, anchorY + o.FontSize * 0.7f * (float)_scale, align, paint);
         }
+    }
+
+    private static string ResolveClockDesign(SaverOptions o)
+    {
+        var design = (o.ClockDesign ?? "auto").Trim().ToLowerInvariant();
+        if (design == "auto") return o.AnalogClock ? "analog" : "digital";
+        return design is "digital" or "analog" or "flip" or "minimal" or "rings" or "binary" or "word" or "neon"
+            ? design
+            : o.AnalogClock ? "analog" : "digital";
+    }
+
+    private static string FormatClockTime(DateTime now, SaverOptions o) => o.Use24Hour
+        ? now.ToString(o.ShowSeconds ? "HH:mm:ss" : "HH:mm", CultureInfo.InvariantCulture)
+        : (now.Hour < 12 ? "오전 " : "오후 ") +
+          now.ToString(o.ShowSeconds ? "hh:mm:ss" : "hh:mm", CultureInfo.InvariantCulture);
+
+    private float DrawFlipClock(SKCanvas canvas, float cx, float cy, int w, int h, DateTime now,
+        SaverOptions o, SKFont font, SKPaint paint, SKColor primary, SKColor secondary,
+        SKPaint? outline, SKPaint? glow)
+    {
+        var text = now.ToString((o.Use24Hour ? "HH" : "hh") + ":mm" + (o.ShowSeconds ? ":ss" : ""),
+            CultureInfo.InvariantCulture);
+        var cardHeight = Math.Clamp(o.FontSize * 1.65f * (float)_scale,
+            52f * (float)_scale, Math.Min(w, h) * 0.26f);
+        var cardWidth = cardHeight * 0.72f;
+        var gap = cardHeight * 0.08f;
+        var total = 0f;
+        foreach (var ch in text) total += (ch == ':' ? cardWidth * 0.34f : cardWidth) + gap;
+        total -= gap;
+        var x = cx - total / 2f;
+        var top = cy - cardHeight / 2f;
+        var radius = Math.Max(4, cardHeight * 0.08f);
+
+        using var card = new SKPaint
+        {
+            IsAntialias = true, Color = WithAlpha(secondary, 38)
+        };
+        using var border = new SKPaint
+        {
+            IsAntialias = true, Style = SKPaintStyle.Stroke,
+            StrokeWidth = Math.Max(1, cardHeight * 0.012f), Color = WithAlpha(primary, 95)
+        };
+        using var split = new SKPaint
+        {
+            IsAntialias = true, StrokeWidth = Math.Max(1, cardHeight * 0.012f),
+            Color = WithAlpha(primary, 70)
+        };
+        using var dot = new SKPaint { IsAntialias = true, Color = primary };
+
+        font.Size = cardHeight * 0.62f;
+        foreach (var ch in text)
+        {
+            if (ch == ':')
+            {
+                var dotRadius = Math.Max(2, cardHeight * 0.045f);
+                canvas.DrawCircle(x + cardWidth * 0.17f, cy - cardHeight * 0.17f, dotRadius, dot);
+                canvas.DrawCircle(x + cardWidth * 0.17f, cy + cardHeight * 0.17f, dotRadius, dot);
+                x += cardWidth * 0.34f + gap;
+                continue;
+            }
+
+            var rect = new SKRect(x, top, x + cardWidth, top + cardHeight);
+            canvas.DrawRoundRect(rect, radius, radius, card);
+            canvas.DrawRoundRect(rect, radius, radius, border);
+            canvas.DrawLine(x, cy, x + cardWidth, cy, split);
+            paint.Color = primary;
+            DrawStyledText(canvas, ch.ToString(), x + cardWidth / 2f,
+                top + cardHeight * 0.5f + font.Size * 0.36f, SKTextAlign.Center, font, paint, outline, glow);
+            x += cardWidth + gap;
+        }
+
+        if (!o.Use24Hour)
+        {
+            font.Size = Math.Max(10, cardHeight * 0.18f);
+            paint.Color = secondary;
+            DrawStyledText(canvas, now.Hour < 12 ? "오전" : "오후", cx, top - cardHeight * 0.2f,
+                SKTextAlign.Center, font, paint, outline, glow);
+        }
+        return top + cardHeight + Math.Max(18, cardHeight * 0.38f);
+    }
+
+    private float DrawMinimalClock(SKCanvas canvas, float cx, float cy, int w, int h, DateTime now,
+        SaverOptions o, SKFont font, SKPaint paint, SKColor primary, SKColor secondary,
+        SKPaint? outline, SKPaint? glow)
+    {
+        var text = FormatClockTime(now, o);
+        font.Size = Math.Clamp(o.FontSize * 1.2f * (float)_scale,
+            28f * (float)_scale, Math.Min(w, h) * 0.28f);
+        var width = font.MeasureText(text);
+        using var line = new SKPaint
+        {
+            IsAntialias = true, Style = SKPaintStyle.Stroke,
+            StrokeWidth = Math.Max(1, 1.4f * (float)_scale), Color = WithAlpha(secondary, 125)
+        };
+        canvas.DrawLine(cx - width / 2f, cy - font.Size * 0.72f,
+            cx + width / 2f, cy - font.Size * 0.72f, line);
+        canvas.DrawLine(cx - width / 2f, cy + font.Size * 0.52f,
+            cx + width / 2f, cy + font.Size * 0.52f, line);
+        paint.Color = primary;
+        DrawStyledText(canvas, text, cx, cy + font.Size * 0.22f,
+            SKTextAlign.Center, font, paint, outline, glow);
+        return cy + font.Size * 0.78f;
+    }
+
+    private float DrawRingClock(SKCanvas canvas, float cx, float cy, int w, int h, DateTime now,
+        SaverOptions o, SKFont font, SKPaint paint, SKColor primary, SKColor secondary,
+        SKPaint? outline, SKPaint? glow)
+    {
+        var maxRadius = Math.Min(w * 0.23f, h * 0.27f);
+        var seconds = now.Second + (o.AnalogSweep ? now.Millisecond / 1000.0 : 0);
+        var fractions = new[]
+        {
+            (now.Hour % 12 + now.Minute / 60.0) / 12.0,
+            (now.Minute + seconds / 60.0) / 60.0,
+            seconds / 60.0
+        };
+        var count = o.ShowSeconds ? 3 : 2;
+        using var track = new SKPaint
+        {
+            IsAntialias = true, Style = SKPaintStyle.Stroke,
+            StrokeCap = SKStrokeCap.Round, Color = WithAlpha(secondary, 38)
+        };
+        using var arc = new SKPaint
+        {
+            IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round
+        };
+        for (var i = 0; i < count; i++)
+        {
+            var radius = maxRadius * (1 - i * 0.22f);
+            track.StrokeWidth = Math.Max(4, maxRadius * 0.075f);
+            arc.StrokeWidth = track.StrokeWidth;
+            arc.Color = i == 2 ? secondary : primary;
+            var rect = new SKRect(cx - radius, cy - radius, cx + radius, cy + radius);
+            canvas.DrawCircle(cx, cy, radius, track);
+            if (fractions[i] > 0.001)
+                canvas.DrawArc(rect, -90, (float)(fractions[i] * 360), false, arc);
+        }
+
+        var time = now.ToString(o.Use24Hour ? "HH:mm" : "hh:mm", CultureInfo.InvariantCulture);
+        font.Size = Math.Clamp(maxRadius * 0.34f, 14f * (float)_scale, 72f * (float)_scale);
+        paint.Color = primary;
+        DrawStyledText(canvas, time, cx, cy + font.Size * 0.35f,
+            SKTextAlign.Center, font, paint, outline, glow);
+        if (!o.Use24Hour)
+        {
+            font.Size = Math.Max(9, maxRadius * 0.11f);
+            paint.Color = secondary;
+            DrawStyledText(canvas, now.Hour < 12 ? "오전" : "오후", cx, cy - maxRadius * 0.42f,
+                SKTextAlign.Center, font, paint, outline, glow);
+        }
+        return cy + maxRadius * 1.12f;
+    }
+
+    private float DrawBinaryClock(SKCanvas canvas, float cx, float cy, int w, int h, DateTime now,
+        SaverOptions o, SKFont font, SKPaint paint, SKColor primary, SKColor secondary,
+        SKPaint? outline, SKPaint? glow)
+    {
+        var values = o.ShowSeconds
+            ? new[] { now.Hour, now.Minute, now.Second }
+            : new[] { now.Hour, now.Minute };
+        var labels = new[] { "H", "M", "S" };
+        var dotRadius = Math.Clamp(Math.Min(w, h) * 0.0095f,
+            2f * (float)_scale, 7f * (float)_scale);
+        var gapX = dotRadius * 2.9f;
+        var gapY = dotRadius * 3.1f;
+        var left = cx - gapX * 2.5f;
+        var top = cy - (values.Length - 1) * gapY / 2f;
+
+        using var on = new SKPaint { IsAntialias = true, Color = primary };
+        using var off = new SKPaint { IsAntialias = true, Color = WithAlpha(secondary, 34) };
+        font.Size = Math.Max(9, dotRadius * 1.45f);
+        for (var row = 0; row < values.Length; row++)
+        {
+            var y = top + row * gapY;
+            for (var bit = 0; bit < 6; bit++)
+            {
+                var mask = 1 << (5 - bit);
+                var x = left + bit * gapX;
+                canvas.DrawCircle(x, y, dotRadius, (values[row] & mask) != 0 ? on : off);
+            }
+            paint.Color = secondary;
+            DrawTextWithFallback(canvas, labels[row], left - gapX * 0.75f,
+                y + font.Size * 0.35f, SKTextAlign.Right, font, paint);
+        }
+
+        font.Size = Math.Clamp(o.FontSize * 0.38f * (float)_scale,
+            12f * (float)_scale, Math.Min(w, h) * 0.12f);
+        paint.Color = primary;
+        DrawStyledText(canvas, FormatClockTime(now, o), cx, top - gapY * 0.65f,
+            SKTextAlign.Center, font, paint, outline, glow);
+        return top + (values.Length - 1) * gapY + gapY * 1.25f;
+    }
+
+    private float DrawWordClock(SKCanvas canvas, float cx, float cy, int w, int h, DateTime now,
+        SaverOptions o, SKFont font, SKPaint paint, SKColor primary, SKColor secondary,
+        SKPaint? outline, SKPaint? glow)
+    {
+        var phrase = FormatKoreanClock(now, o);
+        font.Size = Math.Clamp(o.FontSize * 0.95f * (float)_scale,
+            20f * (float)_scale, Math.Min(w, h) * 0.22f);
+        while (font.Size > 16f * (float)_scale && font.MeasureText(phrase) > w * 0.84f)
+            font.Size *= 0.92f;
+        paint.Color = primary;
+        DrawStyledText(canvas, phrase, cx, cy + font.Size * 0.3f,
+            SKTextAlign.Center, font, paint, outline, glow);
+        var width = font.MeasureText(phrase);
+        using var line = new SKPaint
+        {
+            IsAntialias = true, StrokeWidth = Math.Max(1, 1.3f * (float)_scale),
+            Color = WithAlpha(secondary, 110)
+        };
+        canvas.DrawLine(cx - width / 2f, cy + font.Size * 0.68f,
+            cx + width / 2f, cy + font.Size * 0.68f, line);
+        return cy + font.Size * 0.95f;
+    }
+
+    private float DrawNeonClock(SKCanvas canvas, float cx, float cy, int w, int h, DateTime now,
+        SaverOptions o, SKFont font, SKPaint paint, SKColor primary, SKColor secondary)
+    {
+        var text = FormatClockTime(now, o);
+        font.Size = Math.Clamp(o.FontSize * 1.15f * (float)_scale,
+            26f * (float)_scale, Math.Min(w, h) * 0.26f);
+        var width = font.MeasureText(text);
+        var baseline = cy + font.Size * 0.35f;
+        using var blur = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, Math.Max(4, 8 * (float)_scale));
+        using var glow = new SKPaint
+        {
+            IsAntialias = true, Color = WithAlpha(primary, 175), MaskFilter = blur
+        };
+        using var rim = new SKPaint
+        {
+            IsAntialias = true, Style = SKPaintStyle.Stroke,
+            StrokeWidth = Math.Max(1, 1.3f * (float)_scale), Color = WithAlpha(secondary, 210)
+        };
+        using var core = new SKPaint { IsAntialias = true, Color = primary };
+        DrawTextWithFallback(canvas, text, cx, baseline, SKTextAlign.Center, font, glow);
+        DrawTextWithFallback(canvas, text, cx, baseline, SKTextAlign.Center, font, rim);
+        DrawTextWithFallback(canvas, text, cx, baseline, SKTextAlign.Center, font, core);
+
+        var padX = font.Size * 0.28f;
+        var padY = font.Size * 0.22f;
+        var box = new SKRect(cx - width / 2f - padX, cy - font.Size * 0.72f + padY,
+            cx + width / 2f + padX, cy + font.Size * 0.58f - padY);
+        rim.Color = WithAlpha(primary, 115);
+        canvas.DrawRoundRect(box, font.Size * 0.2f, font.Size * 0.2f, rim);
+        return cy + font.Size * 0.78f;
+    }
+
+    private static string FormatKoreanClock(DateTime now, SaverOptions o)
+    {
+        var hour = o.Use24Hour ? now.Hour : now.Hour % 12 == 0 ? 12 : now.Hour % 12;
+        var text = o.Use24Hour && now.Hour == 0 ? "자정"
+            : o.Use24Hour && now.Hour == 12 ? "정오"
+            : (o.Use24Hour ? string.Empty : now.Hour < 12 ? "오전 " : "오후 ") + KoreanNumber(hour) + " 시";
+        if (now.Minute == 0) text += " 정각";
+        else text += " " + KoreanNumber(now.Minute) + " 분";
+        if (o.ShowSeconds && now.Second != 0) text += " " + KoreanNumber(now.Second) + " 초";
+        return text;
+    }
+
+    private static string KoreanNumber(int value)
+    {
+        string[] ones = ["", "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉"];
+        string[] tens = ["", "열", "스물", "서른", "마흔", "쉰"];
+        if (value <= 0) return "영";
+        if (value < 10) return ones[value];
+        return tens[value / 10] + ones[value % 10];
     }
 
     private static (float X, float Y) ClockAnchor(string? position, int w, int h)
@@ -1330,6 +1632,13 @@ internal sealed class RenderEngine : IDisposable
             DrawTextWithFallback(canvas, text, x, y, align, font, glow);
         }
         DrawTextWithFallback(canvas, text, x, y, align, font, paint);
+    }
+
+    private void DrawStyledText(SKCanvas canvas, string text, float x, float y, SKTextAlign align,
+        SKFont font, SKPaint paint, SKPaint? outline, SKPaint? glow)
+    {
+        if (outline is not null) DrawTextWithFallback(canvas, text, x, y, align, font, outline);
+        DrawGlowText(canvas, text, x, y, align, font, paint, glow);
     }
 
     /// <summary>
