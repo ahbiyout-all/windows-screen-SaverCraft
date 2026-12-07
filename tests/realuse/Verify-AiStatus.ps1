@@ -192,6 +192,34 @@ try {
     Check ($null -ne $history) '자동 수집 이력 목록 표시'
     Check ($null -ne $blockButton) '모델 차단·해제 버튼 표시'
 
+    $sourceExpander = Find-ById $status 'KeylessDirectorySourcesExpander'
+    Check ($null -ne $sourceExpander) '키 없는 무료 AI 사이트·접근 방법 영역 표시'
+    if ($sourceExpander) {
+        try {
+            $sourceExpander.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+            $sourceList = Find-ById $status 'KeylessDirectorySourcesList'
+            Check ($null -ne $sourceList) '무료 AI 목록 소스 목록 표시'
+            $sourceMatch = Wait-For {
+                $found = @($sourceExpander.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                    [System.Windows.Automation.Condition]::TrueCondition)) | Where-Object {
+                        $_.Current.Name -like '*Free LLM API Hub*' -or
+                        $_.Current.Name -like '*freellmapihub.com*' -or
+                        $_.Current.Name -like '*freellmapihub.com/api/v1/providers.json*'
+                    } | Select-Object -First 1
+                if ($found) { $found }
+            } 5000
+            Check ($null -ne $sourceMatch) 'Free LLM API Hub·machine-readable·접근 방법 항목 표시'
+            $sourceExpander.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse()
+        }
+        catch {
+            Check $false 'Free LLM API Hub·machine-readable·접근 방법 항목 표시'
+        }
+    }
+    else {
+        Check $false '무료 AI 목록 소스 목록 표시'
+        Check $false 'Free LLM API Hub·machine-readable·접근 방법 항목 표시'
+    }
+
     if ($intervalBox) {
         $valuePattern = $intervalBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
         $originalInterval = $valuePattern.Current.Value

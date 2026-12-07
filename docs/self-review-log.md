@@ -141,3 +141,24 @@
 - 정적·스모크 검사는 모든 라운드에서 통과했습니다.
 - 실패 2개 라운드: `Verify-AI.ps1` 4개 항목(AI 아트 적용 확인 메시지, AI 전용 템플릿 편집기 반영, 편집기에 키 없는 미디어 반영, 편집기 미디어 템플릿 반영), `Verify-MediaAi.ps1` 1개 항목(애니메이션 GIF 생성 완료 안내).
 - 위 실패는 이번 랜덤 주사위 변경과 무관한 AI·미디어 실사용 영역이며, 이후 최종 1회·개별 검증에서는 본 기능 회귀가 발견되지 않았습니다. 실패 라운드의 원래 생성 로그는 이후 1회 기록으로 갱신되었고 이 절에 보존합니다.
+
+## v1.17.0 키 없는 무료 AI 소스·provider `isFree` 자동 갱신 (2026-12-07)
+
+### 최종 1회 + 개별 실사용
+
+- 빌드: 경고 0 / 오류 0.
+- 정적 불변식 233개 + 스모크 244개 통과, 실패 0건.
+- `Verify-AiStatus.ps1`: 29개 항목 통과. `KeylessDirectorySourcesExpander`, `KeylessDirectorySourcesList`, Free LLM API Hub, machine-readable 소스, 접근 방법 포함.
+- `Verify-EditorUI.ps1`: 34개 항목 통과.
+- `Verify-Color.ps1`: 15개 PASS + 최종 통과.
+- `Verify-Version.ps1`: 20개 항목 통과.
+- 설치본: 제품 1.17.0 / 파일 1.17.0.0; Inno Setup 빌드·사용자 단위 설치 통과.
+- 레지스트리 복원: `ScreenSaveActive=1`, `C:\WINDOWS\system32\Mystify.scr`, `600`.
+- 임시 생성 로그 `wssc-selfreview-1.17-generated.md`는 검증 산출물이며, 저장소에는 이 절만 보존합니다.
+
+### 구현·테스트 추가
+
+- `KeylessDirectorySources`: Free LLM API Hub + FreeLLMAPI + AIBlogly + `providers.json` + keyless + OpenAI 호환 + HTTPS + `CheckAsync` + `ProbeQualityAsync`.
+- `AiModelListEntry.IsFree`, `isFree`, `is_free`, `item.IsFree || IsFreeModelId(item.Id)`.
+- 모의 `stealth/tinsel-alpha` + `isFree=true` → `CheckAsync` + `ProbeQualityAsync` + 자동 등록 테스트.
+- 공개 Kilo `/models` 조회에서 `isFree=true` 예시 `kilo-auto/free`, `stealth/tinsel-alpha`, `recursive/flint-v1.1:free`, `reflection/beam-contributor`, `stealth/glyph-cluster` 확인(생성 품질 등록 결과와는 별개).

@@ -586,6 +586,17 @@ try
               AiProvider.KeylessDefaults.Single(p => p.Id == "kilo-auto").AcceptAnyServerModel &&
               AiProvider.KeylessDefaults.Single(p => p.Id == "pollinations").ServerModelAliases?.Contains("gpt-oss-20b") == true,
             "Kilo 대체 게이트웨이·라우팅 모델·별칭 등록");
+        Check(AiProvider.KeylessDirectorySources.Count >= 3 &&
+              AiProvider.KeylessDirectorySources.All(source =>
+                  !string.IsNullOrWhiteSpace(source.Name) &&
+                  Uri.TryCreate(source.PageUrl, UriKind.Absolute, out var page) &&
+                  page.Scheme == Uri.UriSchemeHttps &&
+                  !string.IsNullOrWhiteSpace(source.AccessMethod)) &&
+              AiProvider.KeylessDirectorySources.Any(source =>
+                  source.MachineReadableUrl?.StartsWith("https://", StringComparison.Ordinal) == true) &&
+              AiProvider.KeylessDirectorySources.Any(source => source.PageUrl.Contains("freellmapihub.com", StringComparison.Ordinal)) &&
+              AiProvider.KeylessDirectorySources.Any(source => source.PageUrl.Contains("freellmapi.co", StringComparison.Ordinal)),
+            "키 없는 무료 AI 목록 사이트·machine-readable 소스·접근 방법");
 
         // 모델별 자동작업 프로파일: 역할·온도·토큰·프롬프트 성향이 실제 요청에 반영된다.
         Check(AiProvider.KeylessDefaults.All(p =>
@@ -767,6 +778,26 @@ try
         Check(pageDiscovered.Length == 1 && pageDiscovered[0].Model == "first/long_name:free" &&
               pageHandler.GetUrls.Any(url => url.Contains("cursor=next-page", StringComparison.Ordinal)),
             "페이지 모델 목록을 따라가고 별칭 중복을 제거해 한 번만 등록");
+
+        // 제공자가 ID 이름과 무관하게 `isFree:true`로 선언한 무료 모델도 후보로 삼는다.
+        var declaredFreePath = NewAiDirectoryPath();
+        var declaredFreeStore = new AiDirectoryStore(declaredFreePath);
+        var declaredFreeSeed = new AiProvider("free-metadata-seed",
+            "https://free-metadata.example/api/v1/chat/completions", "seed/service", "무료 메타데이터 시드");
+        var declaredFreeCatalog = new AiProviderCatalog([declaredFreeSeed], declaredFreeStore);
+        var declaredFreeHandler = new FakeDirectoryHandler("{}", Chat(qualityContent))
+        {
+            ModelListForUrl = _ =>
+                "{\"data\":[{\"id\":\"stealth/tinsel-alpha\",\"isFree\":true}],\"has_more\":false}"
+        };
+        await new AiDirectoryMonitor(
+                new RotatingAiGenerator(new HttpClient(declaredFreeHandler), declaredFreeCatalog.Active),
+                declaredFreeCatalog, declaredFreeStore, TimeSpan.FromMinutes(5), () => monitorClock)
+            .RunCycleAsync(CancellationToken.None);
+        Check(declaredFreeCatalog.Active.Any(p => p.Id.StartsWith("discovered-", StringComparison.Ordinal) &&
+                  p.Model == "stealth/tinsel-alpha") &&
+              !AiDirectoryMonitor.IsFreeModelId("stealth/tinsel-alpha"),
+            "ID 이름이 아닌 provider `isFree` 메타데이터로 무료 모델 자동 갱신");
 
         // 품질 검증: 연결만 되고 프로젝트 JSON을 만들지 못하면 등록하지 않는다.
         var badPath = NewAiDirectoryPath();

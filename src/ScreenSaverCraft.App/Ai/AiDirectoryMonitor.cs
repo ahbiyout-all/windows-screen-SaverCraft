@@ -290,7 +290,7 @@ internal sealed class AiDirectoryMonitor
         foreach (var group in groups)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var ids = new List<string>();
+            var ids = new List<AiModelListEntry>();
             var maxPaths = Budget.ScalePercent switch { 25 => 2, 50 => 4, _ => 6 };
             foreach (var url in ModelListUrls(group.Group.Key).Take(maxPaths))
             {
@@ -307,7 +307,11 @@ internal sealed class AiDirectoryMonitor
                 if (ids.Count >= Budget.Candidates) break;
             }
 
-            foreach (var model in ids.Where(IsFreeModelId).Distinct(StringComparer.OrdinalIgnoreCase))
+            var discoveredModels = ids
+                .Where(item => item.IsFree || IsFreeModelId(item.Id))
+                .Select(item => item.Id)
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+            foreach (var model in discoveredModels)
             {
                 var key = NormalizeKey(group.Group.Key, model);
                 if (known.Contains(key) || blocked.Contains(key)) continue;
@@ -356,8 +360,10 @@ internal sealed class AiDirectoryMonitor
         return new DiscoveryResult(verified, outcomes, events);
     }
 
+    private sealed record AiModelListEntry(string Id, bool IsFree = false);
+
     private sealed record PageResult(
-        IReadOnlyList<string> Models, bool HasMore, string? NextUrl)
+        IReadOnlyList<AiModelListEntry> Models, bool HasMore, string? NextUrl)
     {
         public static PageResult Empty { get; } = new([], false, null);
     }
@@ -381,7 +387,7 @@ internal sealed class AiDirectoryMonitor
                 : default;
         if (array.ValueKind != JsonValueKind.Array) return PageResult.Empty;
 
-        var models = new List<string>();
+        var models = new List<AiModelListEntry>();
         foreach (var item in array.EnumerateArray())
         {
             var id = item.ValueKind == JsonValueKind.String
@@ -391,7 +397,12 @@ internal sealed class AiDirectoryMonitor
                   property.ValueKind == JsonValueKind.String
                     ? property.GetString()
                     : null;
-            if (CleanModelId(id) is { Length: > 0 } clean && clean.Length <= 80) models.Add(clean);
+            if (CleanModelId(id) is { Length: > 0 } clean && clean.Length <= 80)
+            {
+                var isFree = item.ValueKind == JsonValueKind.Object &&
+                             (ReadBool(item, "isFree") || ReadBool(item, "is_free"));
+                models.Add(new AiModelListEntry(clean, isFree));
+            }
         }
 
         var hasMore = ReadBool(root, "has_more") || ReadBool(root, "hasMore") ||

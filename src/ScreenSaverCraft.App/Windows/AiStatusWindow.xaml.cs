@@ -32,6 +32,7 @@ public partial class AiStatusWindow : Window
         InitializeComponent();
         _generator = generator;
         _monitor = monitor ?? AiDirectoryMonitor.Current;
+        DirectorySourcesList.ItemsSource = AiProvider.KeylessDirectorySources;
         AutoCheckButton.IsEnabled = _monitor is not null;
         if (_monitor is not null)
         {

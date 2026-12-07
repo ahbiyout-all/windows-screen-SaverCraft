@@ -4,6 +4,23 @@ using System.Linq;
 
 namespace ScreenSaverCraft.App.Ai;
 
+/// <summary>외부에서 키 없는 무료 AI 후보를 찾기 위한 검증된 목록·안내 사이트.</summary>
+public sealed record KeylessDirectorySource(
+    string Name,
+    string PageUrl,
+    string? MachineReadableUrl,
+    string AccessMethod)
+{
+    public string Summary
+    {
+        get
+        {
+            var feed = string.IsNullOrWhiteSpace(MachineReadableUrl) ? string.Empty : "\nFeed: " + MachineReadableUrl;
+            return Name + "\n" + PageUrl + feed + "\n접근: " + AccessMethod;
+        }
+    }
+}
+
 /// <summary>모델 특성에 맞춘 프롬프트·요청 방식을 구분한다.</summary>
 internal enum AiPromptStyle
 {
@@ -47,7 +64,27 @@ internal sealed record AiProvider(
     private const string KiloEndpoint = "https://api.kilo.ai/api/gateway/chat/completions";
     private const string KiloAltEndpoint = "https://ai-gateway.kilo.ai/api/v1/chat/completions";
 
-    /// <summary>실제 요청 모델 ID와 표시 이름을 일치시킨 목록. 404로 사라진 모델은 제외했다.</summary>
+    /// <summary>
+    /// 키 없는 무료 AI 목록·접근 방법을 찾을 수 있는 사이트.
+    /// 외부 목록은 후보 검색용이며, 실제 등록 전에는 keyless·OpenAI 호환·연결·JSON 품질을 다시 검증한다.
+    /// </summary>
+    public static readonly IReadOnlyList<KeylessDirectorySource> KeylessDirectorySources =
+    [
+        new("Free LLM API Hub",
+            "https://freellmapihub.com/",
+            "https://freellmapihub.com/api/v1/providers.json",
+            "machine-readable providers.json · anonymous_access · Kilo/OVHcloud/AI Horde · openai_base_url + models_free 확인"),
+        new("FreeLLMAPI · API key 없이 LLM",
+            "https://freellmapi.co/free-llm-api-no-signup",
+            null,
+            "OVHcloud(무가입·무키) · Kilo(:free + kilo-auto/free) · AI Horde(익명 큐·저속·이 앱 자동 등록 제외) · 모델 목록·한도·개인정보 확인"),
+        new("AIBlogly · Free AI API Without an API Key",
+            "https://www.aiblogly.com/how-to-use-free-ai-api-without-api-key",
+            null,
+            "Kilo AI Gateway + OVHcloud · no-key · OpenAI 호환 base URL + model · 현재 model list·무료 제공 상태 재확인")
+    ];
+
+    /// <summary>키·가입 없이 호출되는 모델. 실제 요청 모델 ID와 표시 이름을 일치시킨 목록.</summary>
     public static readonly IReadOnlyList<AiProvider> KeylessDefaults =
     [
         new("pollinations", PollinationsEndpoint, "openai-fast", "Pollinations openai-fast",

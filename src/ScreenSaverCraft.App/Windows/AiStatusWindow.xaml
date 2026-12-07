@@ -28,7 +28,19 @@
             <TextBlock x:Name="SettingsStatusText" Margin="0,6,0,0" Foreground="#FF8FA0B8" FontSize="11"
                        TextWrapping="Wrap" AutomationProperties.AutomationId="SettingsStatusText"
                        Text="설정: 자동 점검 서비스 준비 중" />
-            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <Expander Header="🔗 키 없는 무료 AI 사이트·접근 방법" Foreground="#FFCFD8E3" FontSize="11"
+                      Margin="0,10,0,0" AutomationProperties.AutomationId="KeylessDirectorySourcesExpander">
+                <ListBox x:Name="DirectorySourcesList" MaxHeight="190" Margin="0,6,0,0" FontSize="11"
+                         Background="#FF0E1118" Foreground="#FFCFD8E3"
+                         AutomationProperties.AutomationId="KeylessDirectorySourcesList">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Margin="4" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Expander>
+            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                 <TextBlock Text="검색" Foreground="#FF9FB0C8" FontSize="11" VerticalAlignment="Center" />
                 <TextBox x:Name="SearchBox" Width="150" Height="22" Margin="6,0,0,0" FontSize="11"
                          TextChanged="ModelFilter_Changed" AutomationProperties.AutomationId="ModelSearchBox" />

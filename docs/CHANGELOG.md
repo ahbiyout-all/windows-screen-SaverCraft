@@ -2,6 +2,24 @@
 
 이 프로젝트의 모든 버전은 [Semantic Versioning 2.0.0](VERSIONING.md)을 따릅니다. 항목 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 참고했습니다. 최신 버전이 맨 위에 있습니다.
 
+## [1.17.0] - 2026-12-07
+
+### 추가됨
+
+- **키 없는 무료 AI 목록 소스:** Free LLM API Hub(`providers.json`, `anonymous_access`, `openai_base_url`, `models_free`, Kilo/OVHcloud/AI Horde), FreeLLMAPI · API key 없이 LLM, AIBlogly · Free AI API Without an API Key
+- 무료 AI 상태 창 `🔗 키 없는 무료 AI 사이트·접근 방법`, machine-readable 소스, OpenAI 호환 base URL + model + keyless + 연결 + JSON 품질 검증 안내
+
+### 변경됨
+
+- 자동 발견에서 모델 ID 이름 외에도 provider가 선언한 `isFree` / `is_free` 메타데이터를 인정
+- `isFree:true` 모델은 `:free`, `/free`, `free-`, `-free`, `free` ID 규칙에 맞지 않아도 **기존 `CheckAsync` + `ProbeQualityAsync` 연결·실제 프로젝트 JSON 검증**을 통과해야 자동 등록
+- 자동 수집은 여전히 **현재 활성 keyless OpenAI 호환 제공자의 `/models` 계열 목록**을 갱신하며, 임의 웹페이지 스크래핑·API key 요구 모델·검증 조건에 맞지 않는 모델은 추가하지 않음
+
+### 호환성
+
+- 기존 시드·자동 수집 모델·`ai-directory.json`·AI 응답 스키마·사용자 차단·종료 제외는 그대로 유지
+- 기존 ID 이름 기반 발견은 계속 동작하며 provider `isFree` 정보가 없으면 이전 규칙만 사용
+
 ## [1.16.0] - 2026-12-03
 
 시계/문구 템플릿에 기존 아날로그·디지털 외 6가지 디자인을 추가했습니다. `ClockDesign` 선택형 옵션으로 플립 카드·미니멀 라인·링 프로그레스·바이너리 도트·워드 클록·네온 사인을 고를 수 있으며, `auto`는 기존 `AnalogClock` 스위치를 그대로 따릅니다. 옵션 영역의 랜덤 주사위는 클릭할 때마다 현재 템플릿의 시각 옵션을 새 조합으로 바꿉니다.
@@ -512,6 +530,7 @@ AI 자동 제작 기능을 추가하고, API 키 없이 쓸 수 있는 무료 �
 - 애니메이션 GIF 재생 시 원본 스트림 유지
 - 새 프로젝트 푸터 `WSSCRAFT` 적용 및 기존 `ABYSFPRJ` 읽기 호환 유지
 
+[1.17.0]: releases/v1.17.0.md
 [1.16.0]: releases/v1.16.0.md
 [1.15.0]: releases/v1.15.0.md
 [1.14.1]: releases/v1.14.1.md

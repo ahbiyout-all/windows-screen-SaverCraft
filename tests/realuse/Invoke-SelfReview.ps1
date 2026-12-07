@@ -63,7 +63,10 @@ function Test-StaticInvariants {
     Assert ((Read-Text 'docs/CHANGELOG.md') -match "\[$version\]: releases/v$noteFile.md") 'CHANGELOG 패치노트 링크'
 
     $providers = Read-Text 'src\ScreenSaverCraft.App\Ai\AiProviders.cs'
-    $newCount = [regex]::Matches($providers, '(?m)^\s{8}new\("').Count
+    # KeylessDirectorySources의 사이트 항목과 섞이지 않게 KeylessDefaults 블록만 센다.
+    $keylessBody = [regex]::Match($providers,
+        '(?s)KeylessDefaults\s*=\s*\[\s*(.*?)\n\s{4}\];').Groups[1].Value
+    $newCount = [regex]::Matches($keylessBody, 'new\("').Count
     Assert ($newCount -eq 11) "키 없는 무료 모델 11개 등록 (실제 $newCount개)"
     Assert ($providers -notmatch 'sk-[A-Za-z0-9]|Authorization|apiKey\s*=') 'AI 소스에 비밀 키·인증 헤더 없음'
     foreach ($id in @('pollinations', 'kilo-auto', 'kilo-baidu', 'kilo-beam', 'kilo-lfm',
@@ -323,6 +326,7 @@ function Test-StaticInvariants {
             $randomizerSource -match '"MaxFps"') '랜덤 주사위 보존 항목'
     Assert ((Read-Text 'tests\realuse\Verify-EditorUI.ps1') -match 'RandomizeButton') `
         '랜덤 주사위 UI 실사용 검증 포함'
+
     $validatorCode = Read-Text 'src\ScreenSaverCraft.App\Ai\AiProjectValidator.cs'
     Assert ($validatorCode -match 'string PresetId' -and $validatorCode -match 'preset\.Name') `
         'AI 추천 근거에 프리셋 포함'
@@ -356,6 +360,27 @@ function Test-StaticInvariants {
             $reviewScript.Contains('$_ -replace ''^FAIL')) `
         '실사용 실패 시 실패 항목 이름 기록'
     $smokeCode = Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs'
+    $aiProvidersCode = Read-Text 'src\ScreenSaverCraft.App\Ai\AiProviders.cs'
+    $directoryMonitorCode = Read-Text 'src\ScreenSaverCraft.App\Ai\AiDirectoryMonitor.cs'
+    $aiStatusXaml = Read-Text 'src\ScreenSaverCraft.App\Windows\AiStatusWindow.xaml'
+    Assert ($aiProvidersCode -match 'KeylessDirectorySources' -and
+            $aiProvidersCode -match 'Free LLM API Hub' -and
+            $aiProvidersCode -match 'freellmapihub\.com/api/v1/providers\.json' -and
+            $aiProvidersCode -match 'MachineReadableUrl' -and $aiProvidersCode -match 'AccessMethod') `
+        '키 없는 무료 AI 목록 사이트·machine-readable 소스·접근 방법'
+    Assert ($directoryMonitorCode -match 'ReadBool\(item, "isFree"\)' -and
+            $directoryMonitorCode -match 'ReadBool\(item, "is_free"\)' -and
+            $directoryMonitorCode -match 'item\.IsFree \|\| IsFreeModelId\(item\.Id\)' -and
+            $directoryMonitorCode -match 'ProbeQualityAsync') `
+        'provider 무료 메타데이터 + 연결·JSON 품질 검증 자동 갱신'
+    Assert ($aiStatusXaml -match 'KeylessDirectorySourcesList' -and
+            $aiStatusXaml -match '키 없는 무료 AI 사이트·접근 방법') `
+        '무료 AI 소스·접근 방법 UI 표시'
+    Assert ($smokeCode -match '키 없는 무료 AI 목록 사이트·machine-readable 소스·접근 방법' -and
+        ($smokeCode -match 'Free LLM API Hub' -or
+         $smokeCode -match 'freellmapihub\.com')) '키 없는 무료 AI 목록 소스 스모크 테스트 포함'
+    Assert ($smokeCode -match 'ID 이름이 아닌 provider `isFree` 메타데이터로 무료 모델 자동 갱신' -and
+            $smokeCode -match 'isFree') 'provider 무료 메타데이터 스모크 테스트 포함'
     Assert ($smokeCode -match '14종 템플릿 × 3종 프리셋 등록' -and
             $smokeCode -match '안전한 자산이 없으면 템플릿·프리셋·잠금 설정을 바꾸지 않음') `
         '프리셋·미디어 안전성 스모크 테스트 포함'
