@@ -216,12 +216,12 @@ try {
             $moodCombo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse()
         } catch { Check $false '분위기 항목 목록 표시' }
     }
-    $aiXaml = Join-Path $PSScriptRoot '..\..\src\ScreenSaverCraft.App\Windows\AiGenerateWindow.xaml'
-    if (Test-Path $aiXaml) {
-        $xamlText = Get-Content $aiXaml -Raw
+    $globalXaml = Join-Path $PSScriptRoot '..\..\src\ScreenSaverCraft.App\App.xaml'
+    if (Test-Path $globalXaml) {
+        $xamlText = Get-Content $globalXaml -Raw
         Check ([regex]::IsMatch($xamlText,
-            '(?s)<ComboBox\.ItemContainerStyle>.*?Foreground"\s+Value="White".*?</ComboBox\.ItemContainerStyle>')) `
-            '분위기 항목 글자색 명시'
+            '(?s)TargetType="ComboBoxItem".*?Property="IsHighlighted".*?Property="Foreground"\s+Value="#FF0E1118".*?Property="IsSelected"')) `
+            '분위기 항목 선택·강조 글자색 명시'
     }
 
     Set-Value (Find-ById $dlg 'PromptBox' ([System.Windows.Automation.ControlType]::Edit)) `

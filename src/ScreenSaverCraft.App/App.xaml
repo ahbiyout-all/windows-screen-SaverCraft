@@ -19,5 +19,64 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+
+        <!--
+          드롭다운 항목은 기본 선택/강조 배경이 밝은 파랑·흰색으로 바뀌므로
+          일반 항목의 흰 글자를 그대로 두면 선택 항목이 사라진다.
+          선택·강조 상태에서는 어두운 글자로 바꿔 밝은 강조 배경에서도 읽히게 한다.
+        -->
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Background" Value="#FF0E1118" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Padding" Value="6,4" />
+            <Style.Triggers>
+                <Trigger Property="IsHighlighted" Value="True">
+                    <Setter Property="Background" Value="#FFCCE8FF" />
+                    <Setter Property="Foreground" Value="#FF0E1118" />
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="#FFCCE8FF" />
+                    <Setter Property="Foreground" Value="#FF0E1118" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="#FF8FA0B8" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 시스템 강조 배경은 밝지만 항목 내용의 명시적 색상은 유지되므로 글자색만 바꾸지 않는다. -->
+        <Style TargetType="ListBoxItem">
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#FF2C4A66" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style TargetType="ContextMenu">
+            <Setter Property="Background" Value="#FF1B1F2A" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderBrush" Value="#FF3D485E" />
+        </Style>
+
+        <Style TargetType="MenuItem">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="White" />
+            <Style.Triggers>
+                <Trigger Property="IsHighlighted" Value="True">
+                    <Setter Property="Background" Value="#FFCCE8FF" />
+                    <Setter Property="Foreground" Value="#FF0E1118" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="#FF8FA0B8" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style TargetType="ToolTip">
+            <Setter Property="Background" Value="#FF1B1F2A" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderBrush" Value="#FF3D485E" />
+        </Style>
     </Application.Resources>
 </Application>

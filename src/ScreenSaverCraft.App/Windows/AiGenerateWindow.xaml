@@ -33,16 +33,6 @@
                 <ComboBox x:Name="MoodCombo" BorderBrush="#FF3D485E"
                           AutomationProperties.AutomationId="MoodCombo"
                           AutomationProperties.Name="분위기">
-                    <!-- 기본 테마의 닫힌 ComboBox는 내부 토글 배경이 밝고 Foreground가 상속된다.
-                         흰 글자를 지정하면 선택된 분위기가 보이지 않으므로 Foreground는 기본(어두운) 값을 쓴다.
-                         드롭다운 항목은 아래 스타일에서 어두운 배경+흰 글자를 명시한다. -->
-                    <ComboBox.ItemContainerStyle>
-                        <Style TargetType="ComboBoxItem">
-                            <Setter Property="Background" Value="#FF0E1118" />
-                            <Setter Property="Foreground" Value="White" />
-                            <Setter Property="Padding" Value="6,4" />
-                        </Style>
-                    </ComboBox.ItemContainerStyle>
                 </ComboBox>
 
                 <TextBlock Text="화면 문구 (선택)" Foreground="White" FontWeight="SemiBold" Margin="0,14,0,6" />
@@ -63,13 +53,6 @@
                           IsEnabled="{Binding IsChecked, ElementName=AttachMediaCheck}"
                           AutomationProperties.AutomationId="MediaKindCombo"
                           AutomationProperties.Name="미디어 종류">
-                    <ComboBox.ItemContainerStyle>
-                        <Style TargetType="ComboBoxItem">
-                            <Setter Property="Background" Value="#FF0E1118" />
-                            <Setter Property="Foreground" Value="White" />
-                            <Setter Property="Padding" Value="6,4" />
-                        </Style>
-                    </ComboBox.ItemContainerStyle>
                     <ComboBoxItem Content="정적 이미지" />
                     <ComboBoxItem Content="애니메이션 GIF" />
                 </ComboBox>

@@ -7,33 +7,29 @@
     <DockPanel>
         <ToolBarTray DockPanel.Dock="Top" Background="#FF1B1F2A">
             <ToolBar Background="#FF1B1F2A">
-                <Button x:Name="NewButton" Content="새로 만들기" Click="New_Click" Foreground="White" Background="#FF2C3444" />
-                <Button x:Name="OpenButton" Content="열기" Click="Open_Click" Foreground="White" Background="#FF2C3444" />
-                <Button x:Name="SaveButton" Content="저장" Click="Save_Click" Foreground="White" Background="#FF2C3444" />
+                <Button x:Name="NewButton" Content="새로 만들기" Click="New_Click" Background="#FF2C3444" />
+                <Button x:Name="OpenButton" Content="열기" Click="Open_Click" Background="#FF2C3444" />
+                <Button x:Name="SaveButton" Content="저장" Click="Save_Click" Background="#FF2C3444" />
                 <Separator />
-                <Button x:Name="AiGenerateButton" Content="AI 자동 제작" Click="AiGenerate_Click"
-                        Foreground="White" Background="#FF5E35B1" FontWeight="SemiBold"
+                <Button x:Name="AiGenerateButton" Content="AI 자동 제작" Click="AiGenerate_Click" Background="#FF5E35B1" FontWeight="SemiBold"
                         AutomationProperties.AutomationId="AiGenerateButton" />
-                <Button x:Name="AiStatusButton" Content="무료 AI 상태" Click="AiStatus_Click"
-                        Foreground="White" Background="#FF5E35B1"
+                <Button x:Name="AiStatusButton" Content="무료 AI 상태" Click="AiStatus_Click" Background="#FF5E35B1"
                         ToolTip="키 없는 무료 AI 모델 목록과 현재 상태를 확인합니다"
                         AutomationProperties.AutomationId="AiStatusButton" />
-                <Button x:Name="ApiKeysButton" Content="API 키 관리" Click="ApiKeys_Click"
-                        Foreground="White" Background="#FF6D4C41"
+                <Button x:Name="ApiKeysButton" Content="API 키 관리" Click="ApiKeys_Click" Background="#FF6D4C41"
                         ToolTip="미디어 생성에 사용할 API 키를 DPAPI로 암호화해 등록합니다"
                         AutomationProperties.AutomationId="ApiKeysButton" />
-                <Button x:Name="MediaGenerateButton" Content="AI 미디어 생성" Click="MediaGenerate_Click"
-                        Foreground="White" Background="#FF2E7D32" FontWeight="SemiBold"
+                <Button x:Name="MediaGenerateButton" Content="AI 미디어 생성" Click="MediaGenerate_Click" Background="#FF2E7D32" FontWeight="SemiBold"
                         ToolTip="등록한 키로 이미지·영상을 생성해 프로젝트에 추가합니다"
                         AutomationProperties.AutomationId="MediaGenerateButton" />
                 <Separator />
-                <Button x:Name="TestButton" Content="전체화면 테스트" Click="Test_Click" Foreground="White" Background="#FF2C3444" />
-                <Button x:Name="ExportButton" Content=".scr 내보내기" Click="Export_Click" Foreground="White" Background="#FF2C3444" />
+                <Button x:Name="TestButton" Content="전체화면 테스트" Click="Test_Click" Background="#FF2C3444" />
+                <Button x:Name="ExportButton" Content=".scr 내보내기" Click="Export_Click" Background="#FF2C3444" />
                 <Separator />
-                <Button x:Name="ApplyButton" Content="Windows에 적용" Click="Apply_Click" Foreground="White" Background="#FF2C3444" />
-                <Button x:Name="RemoveButton" Content="적용 해제" Click="Remove_Click" Foreground="White" Background="#FF2C3444" />
+                <Button x:Name="ApplyButton" Content="Windows에 적용" Click="Apply_Click" Background="#FF2C3444" />
+                <Button x:Name="RemoveButton" Content="적용 해제" Click="Remove_Click" Background="#FF2C3444" />
                 <Separator />
-                <Button x:Name="AboutButton" Content="제작자 정보" Click="About_Click" Foreground="White" Background="#FF2C3444" />
+                <Button x:Name="AboutButton" Content="제작자 정보" Click="About_Click" Background="#FF2C3444" />
                 <Separator />
                 <TextBlock Text="이름" Foreground="White" VerticalAlignment="Center" Margin="4,0" />
                 <TextBox x:Name="NameBox" Width="140" TextChanged="Name_Changed" />
@@ -43,12 +39,6 @@
                           AutomationProperties.AutomationId="IdleBox"
                           AutomationProperties.Name="대기(초)"
                           ToolTip="목록에서 선택하거나 60~86400 사이의 숫자를 직접 입력할 수 있습니다">
-                    <ComboBox.ItemContainerStyle>
-                        <Style TargetType="ComboBoxItem">
-                            <Setter Property="Background" Value="#FF0E1118" />
-                            <Setter Property="Foreground" Value="White" />
-                        </Style>
-                    </ComboBox.ItemContainerStyle>
                 </ComboBox>
             </ToolBar>
         </ToolBarTray>
@@ -100,7 +90,7 @@
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="14,14,0,10">
                         <Button x:Name="RandomizeButton" DockPanel.Dock="Right" Content="🎲 랜덤"
-                                Click="Randomize_Click" Foreground="White" Background="#FF2E7D32"
+                                Click="Randomize_Click" Background="#FF2E7D32"
                                 FontWeight="SemiBold" Padding="9,3" Margin="8,0,14,0"
                                 AutomationProperties.AutomationId="RandomizeButton"
                                 AutomationProperties.Name="옵션 무작위"

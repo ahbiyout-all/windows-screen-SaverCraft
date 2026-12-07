@@ -2,7 +2,7 @@
 
 Windows 화면보호기(`.scr`)를 만들고 등록하는 데스크톱 앱입니다. 템플릿을 선택하고 옵션을 조정한 뒤, 설정이 내장된 독립 실행형 `.scr` 파일로 내보낼 수 있습니다.
 
-- **현재 버전:** 1.18.0 ([Semantic Versioning 2.0.0](docs/VERSIONING.md) 준수)
+- **현재 버전:** 1.18.1 ([Semantic Versioning 2.0.0](docs/VERSIONING.md) 준수)
 - **문서:** [문서 목차](docs/README.md) · [변경 로그 / 패치노트](docs/CHANGELOG.md) · [릴리스 절차](docs/RELEASE.md)
 - 버전의 유일한 원본은 저장소 루트의 `VERSION` 파일입니다.
 

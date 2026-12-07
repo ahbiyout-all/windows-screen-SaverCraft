@@ -187,7 +187,45 @@
 - Smoke: Fast Korean, Strict 3D, Creative, Multilingual, tie, health, custom, local analysis.
 - Realuse: `AssignedModelText`, custom + generated + keyless sources + other AI/UI/version checks.
 
-## 전체 화면·메뉴 밝은 배경 흰 글자 검사 (2026-12-07)
+## v1.18.0 전체 100회 자아성찰 완료 결과 (2026-12-07)
 
-- v1.18.0 즉시 후처리기에서 `AiProviderRouter`, `AssignedModelText`, 전체화면 테스트 UI를 검사했습니다. 어두운 배경 `#FF12151E` 위에 `Foreground="#FF4FC3F7"`로 이미 지정된 자동 배정 안내와 전제조건 성공을 확인했고, `Verify-EditorUI.ps1`의 `전체화면 테스트 창 표시` / `닫힘` / 편집기 유지 항목을 통과했습니다.
-- 백그라운드 100회 실행은 구 워크트리 스냅샷 상태에서 시작되어 제품 회귀와 무관한 정적 문자열 실패가 기록됐으나, v1.18.0 소스 복원 후 1회 정적 237 + 스모크 252 + 편집기 UI 34가 모두 통과했습니다. 이전 100회의 AI/Media 실패는 v1.17.0 장에 보존된 round 40/90 기록과 동일합니다.
+- 실행 날짜: 2026-12-07 14:01:46
+- 반복 횟수: 100
+- 실패 건수: 0
+- 총 소요 시간: 2262초
+- 정적 불변식: 매 라운드 237개 통과
+- 스모크 테스트: 매 라운드 252개 통과
+- 실사용 검증: `Verify-3D.ps1` 2회, `Verify-About.ps1` 2회, `Verify-AI.ps1` 2회, `Verify-AiStatus.ps1` 2회, `Verify-Color.ps1` 1회, `Verify-EditorUI.ps1` 2회, `Verify-Media.ps1` 2회, `Verify-MediaAi.ps1` 4회, `Verify-Preview.ps1` 2회, `Verify-Uninstall.ps1` 2회, `Verify-Version.ps1` 1회 모두 통과
+- 모든 라운드에서 실패가 없었습니다.
+
+### 기록 정정
+
+- 직전에 이 절에 적었던 “백그라운드 100회 실행은 구 워크트리 스냅샷 상태였고 정적 문자열 실패가 기록됐다”는 서술은 실제 완료 결과와 달랐습니다. 정정합니다: 완료된 100회 실행은 **실패 0건**이었습니다. 위 표의 결과와 백그라운드 완료 출력 `자아성찰 완료: 100회, 실패 0건`이 최종 근거입니다.
+
+## v1.18.1 전체 화면 메뉴 흰 글자 수정 (2026-12-07)
+
+### 발견
+
+- 전체 화면 편집기의 `대기(초)` 드롭다운에서 선택 항목 `600`이 밝은 선택 배경에 흰 글자로 표시되어 사라지는 것을 실제 스크린샷으로 확인했습니다.
+- 원인은 로컬 `ComboBoxItem` 스타일이 일반 상태의 `Background`와 `Foreground`만 지정하고 `IsSelected`·`IsHighlighted` 트리거가 없어, 시스템 강조 배경이 밝아져도 흰 글자가 그대로 남았기 때문입니다.
+- 같은 로컬 스타일 패턴이 AI 자동 제작, AI 상태, API 키, AI 미디어 창의 드롭다운에도 있었고, 일부 버튼의 로컬 `Foreground="White"`는 전역 비활성 버튼 스타일의 어두운 글자 트리거를 덮었습니다.
+
+### 수정
+
+- `App.xaml`에 전역 `ComboBoxItem` 스타일을 추가했습니다. 일반 항목은 어두운 배경과 흰 글자를, 선택·강조 항목은 `#FFCCE8FF` 배경과 `#FF0E1118` 글자를 사용합니다.
+- `ContextMenu`, `MenuItem`, `ToolTip` 전역 스타일을 추가해 팝업 메뉴와 도구 설명도 밝은 기본 배경에 흰 글자가 묻히지 않도록 했습니다.
+- 로컬 `ComboBoxItem` 스타일을 제거하고 전역 스타일을 사용하도록 통일했습니다.
+- XAML `Button` 요소의 명시적 `Foreground="White"`를 제거해 전역 비활성 버튼 글자색이 적용되도록 했습니다.
+
+### 패치 후 검증
+
+- 빌드: 경고 0 / 오류 0.
+- 스모크: 252 / 252.
+- 자아성찰 최종 1회: 정적 240개 + 스모크 252개 통과, 실패 0건.
+- `Verify-EditorUI.ps1`: 34개 항목 통과. 전체화면 테스트 표시·닫힘·편집기 유지 포함.
+- `Verify-AI.ps1`: 36개 항목 통과. 분위기 항목 선택·강조 글자색 검증 포함.
+- `Verify-AiStatus.ps1`: 30개 항목 통과.
+- `Verify-Color.ps1`, `Verify-Version.ps1`: 통과.
+- 실제 설치본 스크린샷에서 `대기(초)` 선택 행 `600`이 어두운 글자로 읽히는 것을 확인했습니다.
+- 설치본: 제품 1.18.1 / 파일 1.18.1.0.
+- 레지스트리 복원: `ScreenSaveActive=1`, `C:\WINDOWS\system32\Mystify.scr`, `600`.

@@ -10,8 +10,7 @@
                 <TextBlock x:Name="StorageText" VerticalAlignment="Center" Margin="0,0,16,0"
                            Foreground="#FF8FA0B8" FontSize="11" TextWrapping="Wrap" MaxWidth="480"
                            AutomationProperties.AutomationId="StorageText" />
-                <Button x:Name="CloseButton" Content="닫기" Width="100" Click="Close_Click"
-                        Foreground="White" Background="#FF2C3444"
+                <Button x:Name="CloseButton" Content="닫기" Width="100" Click="Close_Click" Background="#FF2C3444"
                         AutomationProperties.AutomationId="CloseButton" />
             </StackPanel>
         </Border>
@@ -60,12 +59,6 @@
                               SelectionChanged="Provider_SelectionChanged"
                               AutomationProperties.AutomationId="ProviderCombo"
                               AutomationProperties.Name="제공자">
-                        <ComboBox.ItemContainerStyle>
-                            <Style TargetType="ComboBoxItem">
-                                <Setter Property="Background" Value="#FF0E1118" />
-                                <Setter Property="Foreground" Value="White" />
-                            </Style>
-                        </ComboBox.ItemContainerStyle>
                     </ComboBox>
 
                     <TextBlock Text="이름 (선택)" Foreground="White" FontWeight="SemiBold" Margin="0,10,0,4" />
@@ -141,13 +134,13 @@
 
                     <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
                         <Button x:Name="SaveKeyButton" Content="추가 / 수정" Width="120" Height="34"
-                                Click="SaveKey_Click" Foreground="White" Background="#FF5E35B1"
+                                Click="SaveKey_Click" Background="#FF5E35B1"
                                 FontWeight="SemiBold" AutomationProperties.AutomationId="SaveKeyButton" />
                         <Button x:Name="CheckButton" Content="연결 확인" Width="110" Height="34" Margin="8,0,0,0"
-                                Click="Check_Click" Foreground="White" Background="#FF2C3444"
+                                Click="Check_Click" Background="#FF2C3444"
                                 AutomationProperties.AutomationId="CheckButton" />
                         <Button x:Name="DeleteButton" Content="선택 키 삭제" Width="120" Height="34" Margin="8,0,0,0"
-                                Click="Delete_Click" Foreground="White" Background="#FF2C3444"
+                                Click="Delete_Click" Background="#FF2C3444"
                                 AutomationProperties.AutomationId="DeleteButton" />
                     </StackPanel>
 

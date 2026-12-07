@@ -8,13 +8,13 @@
                 BorderBrush="#FF2C3444" BorderThickness="0,1,0,0">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button x:Name="KeysButton" Content="API 키 관리" Width="120" Margin="0,0,8,0"
-                        Click="Keys_Click" Foreground="White" Background="#FF5E35B1"
+                        Click="Keys_Click" Background="#FF5E35B1"
                         AutomationProperties.AutomationId="KeysButton" />
                 <Button x:Name="CloseButton" Content="닫기" Width="90" Margin="0,0,8,0"
-                        Click="Close_Click" Foreground="White" Background="#FF2C3444"
+                        Click="Close_Click" Background="#FF2C3444"
                         AutomationProperties.AutomationId="CloseButton" />
                 <Button x:Name="ApplyButton" Content="편집기에 추가" Width="140" IsEnabled="False"
-                        Click="Apply_Click" Foreground="White" Background="#FF2E7D32" FontWeight="SemiBold"
+                        Click="Apply_Click" Background="#FF2E7D32" FontWeight="SemiBold"
                         AutomationProperties.AutomationId="ApplyButton" />
             </StackPanel>
         </Border>
@@ -29,12 +29,6 @@
                 <ComboBox x:Name="KindCombo" Height="30" BorderBrush="#FF3D485E"
                           AutomationProperties.AutomationId="KindCombo"
                           AutomationProperties.Name="미디어 종류">
-                    <ComboBox.ItemContainerStyle>
-                        <Style TargetType="ComboBoxItem">
-                            <Setter Property="Background" Value="#FF0E1118" />
-                            <Setter Property="Foreground" Value="White" />
-                        </Style>
-                    </ComboBox.ItemContainerStyle>
                     <ComboBoxItem Content="이미지" IsSelected="True" />
                     <ComboBoxItem Content="영상" />
                     <ComboBoxItem Content="GIF" />
@@ -44,12 +38,6 @@
                 <ComboBox x:Name="KeyCombo" Height="30" BorderBrush="#FF3D485E"
                           AutomationProperties.AutomationId="KeyCombo"
                           AutomationProperties.Name="사용할 키">
-                    <ComboBox.ItemContainerStyle>
-                        <Style TargetType="ComboBoxItem">
-                            <Setter Property="Background" Value="#FF0E1118" />
-                            <Setter Property="Foreground" Value="White" />
-                        </Style>
-                    </ComboBox.ItemContainerStyle>
                 </ComboBox>
                 <TextBlock Foreground="#FF8FA0B8" FontSize="10" TextWrapping="Wrap" Margin="0,4,0,0"
                            Text="'자동(모든 키)'은 성공 이력이 최근인 키부터 순서대로 시도합니다." />
@@ -90,12 +78,6 @@
                     <ComboBox x:Name="GifSourceCombo" Height="30" BorderBrush="#FF3D485E"
                               AutomationProperties.AutomationId="GifSourceCombo"
                               AutomationProperties.Name="GIF 프레임 출처">
-                        <ComboBox.ItemContainerStyle>
-                            <Style TargetType="ComboBoxItem">
-                                <Setter Property="Background" Value="#FF0E1118" />
-                                <Setter Property="Foreground" Value="White" />
-                            </Style>
-                        </ComboBox.ItemContainerStyle>
                         <ComboBoxItem Content="AI 이미지" IsSelected="True" />
                         <ComboBoxItem Content="생성 영상" />
                         <ComboBoxItem Content="사용자 사진" />
@@ -131,8 +113,7 @@
                         </ComboBox>
                     </StackPanel>
                     <StackPanel x:Name="PhotoRow" Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
-                        <Button x:Name="PickPhotosButton" Content="사진 선택" Width="100" Click="PickPhotos_Click"
-                                Foreground="White" Background="#FF37474F"
+                        <Button x:Name="PickPhotosButton" Content="사진 선택" Width="100" Click="PickPhotos_Click" Background="#FF37474F"
                                 AutomationProperties.AutomationId="PickPhotosButton" />
                         <TextBlock x:Name="PhotoStatusText" Text="선택된 사진 없음" Foreground="#FF9FB0C8"
                                    VerticalAlignment="Center" Margin="10,0,0,0"

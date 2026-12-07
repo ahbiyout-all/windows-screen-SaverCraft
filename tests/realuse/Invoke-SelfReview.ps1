@@ -424,6 +424,18 @@ function Test-StaticInvariants {
     $appXaml = Read-Text 'src\ScreenSaverCraft.App\App.xaml'
     Assert ($appXaml -match 'IsEnabled" Value="False"[\s\S]{0,120}#FF374151') `
         '비활성 버튼의 어두운 글자 지정'
+    Assert ($appXaml -match 'TargetType="ComboBoxItem"' -and
+            $appXaml -match 'Property="IsHighlighted"' -and
+            $appXaml -match 'Property="IsSelected"' -and
+            $appXaml -match '#FFCCE8FF' -and $appXaml -match '#FF0E1118') `
+        '드롭다운 선택·강조 항목의 어두운 글자 지정'
+    Assert ($appXaml -match 'TargetType="MenuItem"' -and $appXaml -match 'TargetType="ContextMenu"' -and
+            $appXaml -match 'TargetType="ToolTip"') '팝업 메뉴·툴팁 어두운 배경 지정'
+    $buttonForegrounds = @()
+    Get-ChildItem 'src\ScreenSaverCraft.App\Windows\*.xaml' | ForEach-Object {
+        $buttonForegrounds += [regex]::Matches([IO.File]::ReadAllText($_.FullName), '<Button\b[^>]*Foreground="White"')
+    }
+    Assert ($buttonForegrounds.Count -eq 0) '비활성 버튼에 흰 글자를 강제하지 않음'
     $aiXaml = Read-Text 'src\ScreenSaverCraft.App\Windows\AiGenerateWindow.xaml'
     $moodCombo = [regex]::Match($aiXaml, '<ComboBox x:Name="MoodCombo"[\s\S]*?</ComboBox>').Value
     Assert ($moodCombo -ne '' -and $moodCombo -notmatch 'Foreground="White"') `
