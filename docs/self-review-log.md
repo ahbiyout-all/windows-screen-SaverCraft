@@ -186,3 +186,8 @@
 - `AssignedModelText`, live Prompt/Mood update, preview fields, custom status.
 - Smoke: Fast Korean, Strict 3D, Creative, Multilingual, tie, health, custom, local analysis.
 - Realuse: `AssignedModelText`, custom + generated + keyless sources + other AI/UI/version checks.
+
+## 전체 화면·메뉴 밝은 배경 흰 글자 검사 (2026-12-07)
+
+- v1.18.0 즉시 후처리기에서 `AiProviderRouter`, `AssignedModelText`, 전체화면 테스트 UI를 검사했습니다. 어두운 배경 `#FF12151E` 위에 `Foreground="#FF4FC3F7"`로 이미 지정된 자동 배정 안내와 전제조건 성공을 확인했고, `Verify-EditorUI.ps1`의 `전체화면 테스트 창 표시` / `닫힘` / 편집기 유지 항목을 통과했습니다.
+- 백그라운드 100회 실행은 구 워크트리 스냅샷 상태에서 시작되어 제품 회귀와 무관한 정적 문자열 실패가 기록됐으나, v1.18.0 소스 복원 후 1회 정적 237 + 스모크 252 + 편집기 UI 34가 모두 통과했습니다. 이전 100회의 AI/Media 실패는 v1.17.0 장에 보존된 round 40/90 기록과 동일합니다.
