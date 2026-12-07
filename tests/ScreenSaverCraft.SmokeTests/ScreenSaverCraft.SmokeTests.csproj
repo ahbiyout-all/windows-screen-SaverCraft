@@ -29,6 +29,7 @@
   <ItemGroup>
     <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\AiModels.cs" Link="Ai\AiModels.cs" />
     <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\AiProjectValidator.cs" Link="Ai\AiProjectValidator.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\AiProviderRouter.cs" Link="Ai\AiProviderRouter.cs" />
     <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\PresetProjectGenerator.cs" Link="Ai\PresetProjectGenerator.cs" />
     <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\AiProviders.cs" Link="Ai\AiProviders.cs" />
     <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\AiStatus.cs" Link="Ai\AiStatus.cs" />

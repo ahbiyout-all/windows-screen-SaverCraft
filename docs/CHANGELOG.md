@@ -2,6 +2,31 @@
 
 이 프로젝트의 모든 버전은 [Semantic Versioning 2.0.0](VERSIONING.md)을 따릅니다. 항목 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 참고했습니다. 최신 버전이 맨 위에 있습니다.
 
+## [1.18.0] - 2026-12-07
+
+### 추가됨
+
+- **요구 사항 기반 AI 모델 자동 배정:** `AiProviderRouter`가 사용자 prompt·분위기를 분석해 `Fast`, `Compact`, `StrictAccuracy`, `Creative`, `Reasoning`, `Multilingual`, Korean, template/preset hint를 만들고 keyless provider를 점수화
+- 모델별 `Role`, `Automation`, `AiPromptStyle`, Korean·구조화 JSON·간결·경량·자가 점검·창의·추론·다국어·3D·템플릿 강점을 반영
+- 실제 `AiModelHealth`(성공·실패·JSON 품질·평균 응답 속도·연속 실패·건강도), `AiModelState`, stale 여부, `IsFavorite`, 현재 AI 가용성을 보조 점수로 반영
+- 점수 동점은 기존 등록 순서 유지; 점수는 정확도 확률이 아닌 provider 간 상대 우선순위
+- 자동 배정 순서로 요청을 보내고 실패 시 다음 모델로 자동 전환; 모든 생성 결과는 기존 `AiProjectValidator` 범위·형식·허용 값 검증과 실패 폴백 규칙 유지
+- 모델 prompt에 `[자동 배정]` + 로컬 예비 분석(template/preset/mood/evidence/needs) + provider 역할·방식·성향 hint 전달; 사용자 요구는 계속 `<요구사항>` 데이터로 분리하고 명령으로 실행하지 않음
+- `AI 자동 제작` `AssignedModelText`: 현재 입력·분위기에 대한 자동 배정 1순위, 역할, 선정 이유, template·preset·mood·needs, 남은 fallback 수 실시간 표시
+- 사용자 지정 `WSSC_AI_ENDPOINT` + `WSSC_AI_MODEL` 선택 시 자동 배정 대신 단일 custom 모델 강제 사용 표시
+- 주입된 provider(test/advanced)는 기존 등록 순서 보존; production keyless catalog에서만 자동 재정렬
+
+### 변경됨
+
+- `RotatingAiGenerator` production candidate order를 삽입 순서에서 요구 사항·provider 강점·운영 상태 기반 순서로 개선
+- 모델별 prompt profile 위에 요구 사항 맞춤 hint를 추가하되 공통 schema·안전 규칙은 그대로 유지
+
+### 호환성
+
+- 기존 `*.ssproj`, `.scr`, `ai-directory.json`, `Name` / `Template` / `Description` / `Options`, `LockOnExit`, `MediaFiles`, `FieldType.MediaList`, keyless provider 목록을 바꾸지 않음
+- 모델 ID·endpoint·모델 목록·무료 상태 자체를 새로 하드코딩하지 않음; 배정은 현재 catalog·health·status·blocked·retired 상태를 입력으로 사용
+- `UseAiCheck=false`, custom-only, no-provider 경로는 기존 규칙 프리셋 fallback과 custom 단일 모델 동작 유지
+
 ## [1.17.0] - 2026-12-07
 
 ### 추가됨
@@ -530,6 +555,7 @@ AI 자동 제작 기능을 추가하고, API 키 없이 쓸 수 있는 무료 �
 - 애니메이션 GIF 재생 시 원본 스트림 유지
 - 새 프로젝트 푸터 `WSSCRAFT` 적용 및 기존 `ABYSFPRJ` 읽기 호환 유지
 
+[1.18.0]: releases/v1.18.0.md
 [1.17.0]: releases/v1.17.0.md
 [1.16.0]: releases/v1.16.0.md
 [1.15.0]: releases/v1.15.0.md

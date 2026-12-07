@@ -79,6 +79,9 @@
                 <TextBlock x:Name="ModelListText" Foreground="#FF8FA0B8" FontSize="11" TextWrapping="Wrap"
                            Margin="0,8,0,0" AutomationProperties.AutomationId="ModelListText" />
 
+                <TextBlock x:Name="AssignedModelText" Foreground="#FF4FC3F7" FontSize="11" TextWrapping="Wrap"
+                           Margin="0,8,0,0" AutomationProperties.AutomationId="AssignedModelText" />
+
                 <TextBlock Text="제외되거나 잠시 회피 중인 모델" Foreground="#FF8FA0B8" FontSize="11"
                            Margin="0,12,0,2" />
                 <TextBlock x:Name="ModelReasonText" Foreground="#FFFFB74D" FontSize="11" TextWrapping="Wrap"

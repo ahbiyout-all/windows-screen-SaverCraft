@@ -53,6 +53,8 @@ public partial class AiGenerateWindow : Window
         MoodCombo.SelectedIndex = 0;
         _monitor = AiDirectoryMonitor.Current;
         RefreshModelList();
+        PromptBox.TextChanged += (_, _) => RefreshModelList();
+        MoodCombo.SelectionChanged += (_, _) => RefreshModelList();
         if (_monitor is not null)
         {
             _monitor.Updated += Monitor_Updated;
@@ -95,9 +97,62 @@ public partial class AiGenerateWindow : Window
               "\n지금까지 연결 확인됨 " +
               AiStatusTracker.Snapshot(providers).Count(s => s.State == AiModelState.Available && !s.IsStale) +
               "개 · 자동 점검에서 발견한 모델과 종료된 모델은 상태 메뉴에서 확인할 수 있습니다.";
+
+        if (custom.Count > 0)
+        {
+            var selected = custom[0];
+            AssignedModelText.Text =
+                $"자동 배정 결과: 사용자 지정 모델 '{selected.DisplayName}' 강제 사용\n" +
+                $"모델 ID: {selected.Model}\n역할: {selected.EffectiveProfile.Role} · {selected.EffectiveProfile.Automation}";
+        }
+        else if (providers.Count == 0)
+        {
+            AssignedModelText.Text = "자동 배정 가능한 무료 모델이 없습니다. 규칙 프리셋으로 대체됩니다.";
+        }
+        else
+        {
+            var request = RequestFromControls();
+            var available = providers.Where(p => !AiStatusTracker.ShouldSkipForGeneration(p.Id)).ToArray();
+            if (available.Length == 0) available = providers.ToArray();
+            var catalog = AiProviderCatalog.Current;
+            var statuses = AiStatusTracker.Snapshot(providers).ToDictionary(s => s.Id, StringComparer.OrdinalIgnoreCase);
+            var ranked = AiProviderRouter.Rank(
+                available,
+                request,
+                id => catalog?.GetHealth(id) ?? AiModelHealth.Empty,
+                id => statuses.TryGetValue(id, out var item) ? item : null!);
+            var assigned = ranked.FirstOrDefault();
+            if (assigned is null)
+            {
+                AssignedModelText.Text = "자동 배정 가능한 무료 모델이 없습니다.";
+            }
+            else
+            {
+                var req = assigned.Requirements;
+                var profile = assigned.Provider.EffectiveProfile;
+                var templateName = TemplateCatalog.Get(req.Template).Name;
+                var preset = TemplatePresetCatalog.Get(req.Template, req.PresetId)
+                    ?? TemplatePresetCatalog.Default(req.Template);
+                AssignedModelText.Text =
+                    $"자동 배정 1순위: {assigned.Provider.DisplayName}\n" +
+                    $"역할: {profile.Role} · {profile.Automation} · {profile.Style}\n" +
+                    $"선정 이유: {string.Join(", ", assigned.Reasons)}\n" +
+                    $"요구 분석(예비): {templateName} · {preset.Name} · {req.Mood} · {string.Join(", ", req.Needs)}\n" +
+                    $"실패 시 {Math.Max(0, ranked.Count - 1)}개 모델로 자동 전환";
+            }
+        }
+
         // 왜 목록에 없는지, 한도로 잠시 회피 중인지 생성 요청 전에 바로 보여 준다.
         ModelReasonText.Text = AiStatusTracker.DescribeUnavailable(providers);
     }
+
+    private AiGenerateRequest RequestFromControls() => new()
+    {
+        Prompt = PromptBox?.Text.Trim() ?? string.Empty,
+        Mood = MoodCombo?.Text ?? "자동",
+        CustomText = CustomTextBox?.Text.Trim() ?? string.Empty,
+        UseAi = UseAiCheck?.IsChecked == true
+    };
 
     /// <summary>적용을 누르면 생성된 프로젝트가 여기에 담긴다.</summary>
     public ScreenSaverProject? GeneratedProject => _result?.Project;
@@ -206,13 +261,7 @@ public partial class AiGenerateWindow : Window
         ResultMedia.Text = "-";
         try
         {
-            var request = new AiGenerateRequest
-            {
-                Prompt = prompt,
-                Mood = MoodCombo.Text,
-                CustomText = CustomTextBox.Text.Trim(),
-                UseAi = UseAiCheck.IsChecked == true
-            };
+            var request = RequestFromControls();
             _request = request;
             var generated = await _generator.GenerateAsync(request, token).ConfigureAwait(true);
             if (token.IsCancellationRequested) return; // 창이 닫히는 동안 완료된 경우

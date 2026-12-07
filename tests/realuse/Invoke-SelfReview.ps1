@@ -339,6 +339,26 @@ function Test-StaticInvariants {
         '생성 미디어의 안전한 자산 검사와 프리셋 전달'
     Assert ((Read-Text 'src\ScreenSaverCraft.App\Windows\MediaGenerateWindow.xaml.cs') -match 'GenerationPrompt') `
         '생성 프롬프트를 옵션 추천에 재사용'
+
+    $providerRouter = Read-Text 'src\ScreenSaverCraft.App\Ai\AiProviderRouter.cs'
+    Assert ($providerRouter -match 'Analyze\(AiGenerateRequest' -and
+            $providerRouter -match 'OrderForRequest' -and
+            $providerRouter -match 'Fast' -and $providerRouter -match 'Compact' -and
+            $providerRouter -match 'StrictAccuracy' -and $providerRouter -match 'Creative' -and
+            $providerRouter -match 'Reasoning' -and $providerRouter -match 'Multilingual' -and
+            $providerRouter -match 'AiModelHealth' -and $providerRouter -match 'AiModelStatus') `
+        '요구 사항 기반 모델 자동 배정 + 건강도·가용성·즐겨찾기'
+    $rotatingCode = Read-Text 'src\ScreenSaverCraft.App\Ai\RotatingAiGenerator.cs'
+    Assert ($rotatingCode -match 'AiProviderRouter\.OrderForRequest' -and
+            $rotatingCode -match 'RequirementInstruction' -and
+            $rotatingCode -match 'providers is null') '요구 사항 순서 배정 + 모델 힌트 + injected order 보존'
+    $generateCode0 = Read-Text 'src\ScreenSaverCraft.App\Windows\AiGenerateWindow.xaml.cs'
+    Assert ($generateCode0 -match 'AiProviderRouter\.Rank' -and
+            $generateCode0 -match 'AssignedModelText' -and
+            $generateCode0 -match 'PromptBox\.TextChanged' -and
+            $generateCode0 -match 'MoodCombo\.SelectionChanged') 'AI 자동 제작 자동 배정 모델 실시간 표시'
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Windows\AiGenerateWindow.xaml') -match 'AutomationProperties.AutomationId="AssignedModelText"') `
+        '자동 배정 모델 자동화 ID'
     Assert ($editorCode -match 'applied\.PresetId' -and $editorCode -match 'IdFromName') `
         '편집기가 AI·미디어 프리셋을 패널에 반영'
     $aiGenerate = Read-Text 'src\ScreenSaverCraft.App\Windows\AiGenerateWindow.xaml'

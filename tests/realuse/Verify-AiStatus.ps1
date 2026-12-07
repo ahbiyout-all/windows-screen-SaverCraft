@@ -291,6 +291,9 @@ try {
     }
     Check ($null -ne $aiDialog) 'AI 생성 창 표시'
     if ($aiDialog) {
+        $assignedModel = Find-ById $aiDialog 'AssignedModelText' ([System.Windows.Automation.ControlType]::Text)
+        Check ($null -ne $assignedModel -and $assignedModel.Current.Name -like '*자동 배정*' -and
+              $assignedModel.Current.Name -like '*사용자 지정*') 'AI 자동 제작 자동 배정 모델 표시'
         $prompt = Find-ById $aiDialog 'PromptBox' ([System.Windows.Automation.ControlType]::Edit)
         $prompt.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('별빛이 반짝이는 밤')
         Invoke-Required $aiDialog 'GenerateButton' '생성'

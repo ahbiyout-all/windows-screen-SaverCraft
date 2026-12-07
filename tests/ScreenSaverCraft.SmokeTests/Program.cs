@@ -598,6 +598,51 @@ try
               AiProvider.KeylessDirectorySources.Any(source => source.PageUrl.Contains("freellmapi.co", StringComparison.Ordinal)),
             "키 없는 무료 AI 목록 사이트·machine-readable 소스·접근 방법");
 
+        // 요구 사항에 맞는 모델 자동 배정. 점수는 확률이 아니라 provider 간 상대 순서다.
+        AiProvider RouterProvider(string id) => new(
+            id, "https://router.example/v1/chat/completions", "router-model", id);
+        var routerProviders = new[]
+        {
+            RouterProvider("kilo-lfm"), RouterProvider("kilo-ling"), RouterProvider("kilo-super"),
+            RouterProvider("kilo-beam"), RouterProvider("kilo-flint"), RouterProvider("kilo-glyph"),
+            RouterProvider("kilo-baidu"), RouterProvider("kilo-particle"), RouterProvider("pollinations"),
+            RouterProvider("kilo-auto"), RouterProvider("kilo-openrouter")
+        };
+        AiProvider FirstFor(string prompt) => AiProviderRouter.OrderForRequest(routerProviders,
+            new AiGenerateRequest { Prompt = prompt, Mood = "자동" })[0];
+
+        Check(FirstFor("빠르게 간단한 한국어 문구를 만들어 주세요").Id == "kilo-ling",
+            "요구 사항 기반 자동 배정: 빠른 한국어·간결 생성");
+        Check(FirstFor("3D 은하 옵션의 범위와 선택형을 정확하게 맞춰 주세요").Id is "kilo-super" or "kilo-beam" or "kilo-flint",
+            "요구 사항 기반 자동 배정: 복잡한 3D + 정확한 스키마");
+        Check(FirstFor("화려한 창의적인 오로라 디자인").Id == "kilo-glyph",
+            "요구 사항 기반 자동 배정: 창의적 디자인");
+        Check(FirstFor("다국어 영어와 한국어 표현을 만들어 주세요").Id == "kilo-baidu",
+            "요구 사항 기반 자동 배정: 다국어");
+
+        var ordered = new[] { RouterProvider("a"), RouterProvider("b") };
+        var stable = AiProviderRouter.OrderForRequest(ordered, new AiGenerateRequest { Prompt = "잔잔한 별빛" });
+        Check(stable.Select(p => p.Id).SequenceEqual(["a", "b"]), "자동 배정 동점은 기존 등록 순서 유지");
+
+        var healthBoost = AiProviderRouter.OrderForRequest(ordered, new AiGenerateRequest { Prompt = "별빛" },
+            id => id == "b" ? AiModelHealth.Empty with { Score = 100, Successes = 1, QualityPasses = 1 }
+                : AiModelHealth.Empty);
+        Check(healthBoost[0].Id == "b", "자동 배정에 실제 건강도·JSON 품질 이력 반영");
+
+        var customOnly = new[] { RouterProvider("custom") };
+        Check(AiProviderRouter.OrderForRequest(customOnly, new AiGenerateRequest { Prompt = "아무 요구" })[0].Id == "custom",
+            "사용자 지정 모델은 자동 배정보다 우선하는 단일 모델");
+
+        var requirementHint = AiProviderRouter.Analyze(new AiGenerateRequest
+        {
+            Prompt = "빠르게 정확한 3D 은하 창의 디자인",
+            Mood = "생동감"
+        });
+        Check(requirementHint.Template == Templates.ThreeDGalaxy && requirementHint.Fast &&
+              requirementHint.StrictAccuracy && requirementHint.Creative && requirementHint.Reasoning &&
+              requirementHint.Needs.Count > 0, "요구 사항 로컬 예비 분석 + 모델 힌트");
+
+
         // 모델별 자동작업 프로파일: 역할·온도·토큰·프롬프트 성향이 실제 요청에 반영된다.
         Check(AiProvider.KeylessDefaults.All(p =>
                   !string.IsNullOrWhiteSpace(p.EffectiveProfile.Role) &&

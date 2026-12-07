@@ -162,3 +162,27 @@
 - `AiModelListEntry.IsFree`, `isFree`, `is_free`, `item.IsFree || IsFreeModelId(item.Id)`.
 - 모의 `stealth/tinsel-alpha` + `isFree=true` → `CheckAsync` + `ProbeQualityAsync` + 자동 등록 테스트.
 - 공개 Kilo `/models` 조회에서 `isFree=true` 예시 `kilo-auto/free`, `stealth/tinsel-alpha`, `recursive/flint-v1.1:free`, `reflection/beam-contributor`, `stealth/glyph-cluster` 확인(생성 품질 등록 결과와는 별개).
+
+## v1.18.0 요구 사항 기반 AI 모델 자동 배정 (2026-12-07)
+
+### 최종 1회 + 개별 실사용
+
+- 빌드·Release·Inno Setup + 설치: 경고 0 / 오류 0; `BUILD_INSTALLER_EXIT=0`.
+- 정적 불변식 237개 + 스모크 252개 통과, 실패 0건.
+- `Verify-AiStatus.ps1`: 30개 항목 통과; `AssignedModelText`, custom forced, Free LLM sources, auto checks, JSON/history, generated provider, registry restore 포함.
+- `Verify-AI.ps1`: 36개 항목 통과.
+- `Verify-EditorUI.ps1`: 최종 retry 34개 항목 통과. 첫 시도의 idle/시계 샘플 UI 자동화 간섭 5개가 발생했으나 앱 프로세스 정리 후 재시도에서 전체 통과.
+- `Verify-Color.ps1`: 15개 PASS + 최종 통과.
+- `Verify-Version.ps1`: 20개 항목 통과.
+- 설치본·publish: 제품 1.18.0 / 파일 1.18.0.0; `.exe`, `.scr`, `Windows Screen SaverCraft Setup.exe`.
+- 레지스트리 복원: `ScreenSaveActive=1`, `C:\WINDOWS\system32\Mystify.scr`, `600`.
+
+### 구현·테스트 추가
+
+- `AiProviderRouter`: `AiRequirementProfile`, `AiProviderAssignment`, `Analyze`, `OrderForRequest`, `Rank`, `Score`.
+- 요구 신호 Fast/Compact/StrictAccuracy/Creative/Reasoning/Multilingual/Korean + Template/Preset/Mood/Evidence + provider Role/Automation/Style + id affinity + template bonus + `AiModelHealth` + `AiModelStatus` + `IsFavorite`.
+- production candidate ordering; injected provider order preserved; custom-only; no-provider; `UseAi=false`; fallback; auto switch; cancellation regression checks retained.
+- `RequirementInstruction` + `AiPromptAnalyzer` local hints + `<요구사항>` injection boundary + existing schema/safety.
+- `AssignedModelText`, live Prompt/Mood update, preview fields, custom status.
+- Smoke: Fast Korean, Strict 3D, Creative, Multilingual, tie, health, custom, local analysis.
+- Realuse: `AssignedModelText`, custom + generated + keyless sources + other AI/UI/version checks.
