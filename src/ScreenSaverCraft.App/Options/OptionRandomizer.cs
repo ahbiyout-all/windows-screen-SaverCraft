@@ -8,6 +8,7 @@ namespace ScreenSaverCraft.App.Options;
 /// <summary>
 /// 현재 템플릿의 시각 옵션을 무작위로 다시 고르거나 기본값으로 되돌린다.
 /// 사용자가 입력한 문구·글꼴, 미디어 목록, 종료 시 잠금, 최대 FPS는 그대로 유지한다.
+/// 사용자가 체크해 제외한 옵션(RandomExcludedKeys)은 랜덤 주사위에서도 바꾸지 않는다.
 /// </summary>
 internal static class OptionRandomizer
 {
@@ -16,18 +17,52 @@ internal static class OptionRandomizer
         "Text", "FontFamilyName", "MediaFiles", "LockOnExit", "MaxFps", "WatermarkText", "WatermarkImage"
     };
 
-    /// <summary>옵션을 무작위로 바꾸고 실제로 달라진 필드 수를 돌려준다.</summary>
-    public static int Randomize(SaverOptions options, Random? random = null)
+    private static readonly HashSet<string> NoExclusions = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>랜덤 주사위가 실제로 바꿀 수 있는 필드만 돌려준다(항상 보존되는 키 제외).</summary>
+    public static IReadOnlyList<OptionField> RandomizableFields(string template) =>
+        OptionSchema.For(template).Where(IsRandomizable).ToArray();
+
+    private static bool IsRandomizable(OptionField field) =>
+        !PreservedKeys.Contains(field.Key) &&
+        (string.Equals(field.Key, "Palette", StringComparison.OrdinalIgnoreCase) ||
+         field.Type is FieldType.Integer or FieldType.Number or FieldType.Boolean or FieldType.Color ||
+         field.Type == FieldType.Select && field.Items is { Count: > 0 });
+
+    /// <summary>쉼표로 저장된 랜덤 제외 키 목록을 파싱한다.</summary>
+    public static HashSet<string> ParseExcludedKeys(string? value) =>
+        new((value ?? string.Empty).Split(',', StringSplitOptions.TrimEntries |
+                StringSplitOptions.RemoveEmptyEntries),
+            StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>제외 키를 스키마 순서로 정렬해 쉼표 문자열로 만든다. 스키마에 없는 키는 버린다.</summary>
+    public static string FormatExcludedKeys(string template, IEnumerable<string> excluded)
+    {
+        var set = new HashSet<string>(excluded, StringComparer.OrdinalIgnoreCase);
+        return string.Join(",", RandomizableFields(template)
+            .Where(field => set.Contains(field.Key))
+            .Select(field => field.Key));
+    }
+
+    /// <summary>
+    /// 옵션을 무작위로 바꾸고 실제로 달라진 필드 수를 돌려준다.
+    /// <paramref name="excludedKeys"/>가 null이면 옵션에 저장된 제외 목록을 사용한다.
+    /// </summary>
+    public static int Randomize(SaverOptions options, Random? random = null,
+        IEnumerable<string>? excludedKeys = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         var rng = random ?? Random.Shared;
+        var excluded = excludedKeys is null
+            ? ParseExcludedKeys(options.RandomExcludedKeys)
+            : new HashSet<string>(excludedKeys, StringComparer.OrdinalIgnoreCase);
         var fields = OptionSchema.For(options.Template);
         var before = fields.ToDictionary(field => field.Key, field => GetValue(options, field.Key));
         var baseHue = rng.NextDouble() * 360;
 
         foreach (var field in fields)
         {
-            if (PreservedKeys.Contains(field.Key)) continue;
+            if (PreservedKeys.Contains(field.Key) || excluded.Contains(field.Key)) continue;
             // 팔레트는 색 목록을 담는 텍스트 필드라서 일반 텍스트와 다르게 조화로운 색으로 채운다.
             if (string.Equals(field.Key, "Palette", StringComparison.OrdinalIgnoreCase))
             {
@@ -54,11 +89,11 @@ internal static class OptionRandomizer
         }
 
         AiProjectValidator.NormalizeOptions(options, options.Template);
-        NormalizeCrossFields(options, fields);
+        NormalizeCrossFields(options, fields, excluded);
 
         // 확률은 거의 없지만 모든 값이 우연히 그대로면 첫 번째 시각 필드를 강제로 바꾼다.
         if (string.Equals(Signature(options, fields), Signature(options, fields, before), StringComparison.Ordinal))
-            ForceChange(options, fields, rng);
+            ForceChange(options, fields, rng, excluded);
 
         return fields.Count(field => !Equals(before[field.Key], GetValue(options, field.Key)));
     }
@@ -79,21 +114,28 @@ internal static class OptionRandomizer
         }
 
         AiProjectValidator.NormalizeOptions(options, options.Template);
-        NormalizeCrossFields(options, fields);
+        // 기본값 복원은 랜덤 제외 목록을 적용하지 않는다(NoExclusions).
+        NormalizeCrossFields(options, fields, NoExclusions);
         return fields.Count(field => !Equals(before[field.Key], GetValue(options, field.Key)));
     }
 
-    private static void NormalizeCrossFields(SaverOptions options, IReadOnlyList<OptionField> fields)
+    private static void NormalizeCrossFields(SaverOptions options, IReadOnlyList<OptionField> fields,
+        IReadOnlySet<string> excluded)
     {
-        // 눈 크기는 최소가 최대보다 클 수 없다. 렌더러가 보정하지만 저장값도 유효하게 남긴다.
+        // 눈 크기는 최소가 최대보다 클 수 없다. 제외한 쪽은 건드리지 않고 다른 쪽을 맞춘다.
         if (fields.Any(f => f.Key == "SnowMaxSize") && options.SnowMinSize > options.SnowMaxSize)
-            options.SnowMaxSize = options.SnowMinSize;
+        {
+            if (!excluded.Contains("SnowMaxSize")) options.SnowMaxSize = options.SnowMinSize;
+            else if (!excluded.Contains("SnowMinSize")) options.SnowMinSize = options.SnowMaxSize;
+        }
 
-        // 시계/문구에서 표시할 요소가 하나도 남지 않으면 빈 화면이 되므로 시계를 켠다.
+        // 시계/문구에서 표시할 요소가 하나도 남지 않으면 빈 화면이 되므로 표시 요소를 켠다.
+        // 시계 표시를 제외했다면 날짜 표시로 대신하고, 둘 다 제외했으면 사용자 선택을 존중한다.
         if (fields.Any(f => f.Key == "ClockDesign") &&
             !options.ShowClock && !options.ShowDate && string.IsNullOrWhiteSpace(options.Text))
         {
-            options.ShowClock = true;
+            if (!excluded.Contains("ShowClock")) options.ShowClock = true;
+            else if (!excluded.Contains("ShowDate")) options.ShowDate = true;
         }
     }
 
@@ -145,11 +187,12 @@ internal static class OptionRandomizer
         return string.Join(",", colors);
     }
 
-    private static void ForceChange(SaverOptions options, IReadOnlyList<OptionField> fields, Random rng)
+    private static void ForceChange(SaverOptions options, IReadOnlyList<OptionField> fields, Random rng,
+        IReadOnlySet<string> excluded)
     {
         foreach (var field in fields)
         {
-            if (PreservedKeys.Contains(field.Key)) continue;
+            if (PreservedKeys.Contains(field.Key) || excluded.Contains(field.Key)) continue;
             var current = GetValue(options, field.Key);
             switch (field.Type)
             {

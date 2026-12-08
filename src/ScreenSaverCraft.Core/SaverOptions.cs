@@ -168,6 +168,9 @@ public sealed class SaverOptions
     // 런타임
     public bool LockOnExit { get; set; } = false;
 
+    // 편집기 랜덤 주사위에서 제외한 옵션 키(쉼표 구분). 렌더링에는 영향을 주지 않는다.
+    public string RandomExcludedKeys { get; set; } = "";
+
     public SaverOptions Clone()
     {
         var json = System.Text.Json.JsonSerializer.Serialize(this);

@@ -288,6 +288,47 @@ try {
                 Check ($lockStateAfterReset -eq $lockBefore) '기본값 버튼이 종료 시 잠금 설정 보존'
             }
             else { Check $false '기본값 버튼이 종료 시 잠금 설정 보존' }
+
+            # 랜덤 제외: 개수를 제외로 체크하면 주사위를 굴려도 개수는 유지된다.
+            $excludeExpander = Wait-For {
+                Find-ById $win 'RandomExcludeExpander'
+            } 5000
+            Check ($null -ne $excludeExpander) '랜덤 제외 옵션 영역 표시'
+            if ($null -eq $excludeExpander) { throw '랜덤 제외 영역을 찾을 수 없습니다.' }
+            $excludeExpander.GetCurrentPattern(
+                [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+            $excludeCount = Wait-For {
+                Find-ById $win 'RandomExcludeCount' ([System.Windows.Automation.ControlType]::CheckBox)
+            } 5000
+            Check ($null -ne $excludeCount) '랜덤 제외 개수 체크박스 표시'
+            if ($null -eq $excludeCount) { throw '랜덤 제외 개수 체크박스를 찾을 수 없습니다.' }
+            $excludePattern = $excludeCount.GetCurrentPattern(
+                [System.Windows.Automation.TogglePattern]::Pattern)
+            if ($excludePattern.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::On) {
+                $excludePattern.Toggle()
+            }
+            $countBeforeExcludeRoll = [math]::Round((Find-ById $win 'OptionCount' `
+                ([System.Windows.Automation.ControlType]::Slider)).GetCurrentPattern(
+                [System.Windows.Automation.RangeValuePattern]::Pattern).Current.Value)
+            $randomizeButton2 = Find-ById $win 'RandomizeButton' ([System.Windows.Automation.ControlType]::Button)
+            $randomizeButton2.GetCurrentPattern(
+                [System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            $rolledHint = Wait-For {
+                $hint = Find-ById $win 'PresetHint' ([System.Windows.Automation.ControlType]::Text)
+                if ($hint -and $hint.Current.Name -like '*무작위 조합*') { $hint }
+            } 5000
+            Check ($null -ne $rolledHint) '랜덤 제외 상태에서 주사위 적용'
+            $countAfterExcludeRoll = [math]::Round((Find-ById $win 'OptionCount' `
+                ([System.Windows.Automation.ControlType]::Slider)).GetCurrentPattern(
+                [System.Windows.Automation.RangeValuePattern]::Pattern).Current.Value)
+            Check ($countAfterExcludeRoll -eq $countBeforeExcludeRoll) '랜덤 제외한 개수는 주사위에서도 유지'
+            # 이후 기본값·템플릿 흐름에 영향이 없도록 제외를 해제한다.
+            $excludeCountAfter = Find-ById $win 'RandomExcludeCount' `
+                ([System.Windows.Automation.ControlType]::CheckBox)
+            $excludeCountAfter.GetCurrentPattern(
+                [System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+            $excludeExpander.GetCurrentPattern(
+                [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse()
         }
         catch {
             Check $false '랜덤 주사위 클릭으로 옵션 값 변경'
@@ -295,6 +336,7 @@ try {
             Check $false '랜덤 주사위 재클릭으로 새로운 옵션'
             Check $false '기본값 버튼으로 옵션 되돌림'
             Check $false '기본값 버튼이 종료 시 잠금 설정 보존'
+            Check $false '랜덤 제외한 개수는 주사위에서도 유지'
         }
     }
     else {
@@ -303,6 +345,7 @@ try {
         Check $false '랜덤 주사위 재클릭으로 새로운 옵션'
         Check $false '기본값 버튼으로 옵션 되돌림'
         Check $false '기본값 버튼이 종료 시 잠금 설정 보존'
+        Check $false '랜덤 제외한 개수는 주사위에서도 유지'
     }
 
     # 1-0d. 템플릿마다 마지막 옵션값을 따로 저장하고 복귀 시 적용한다.

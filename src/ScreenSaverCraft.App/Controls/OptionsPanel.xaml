@@ -24,6 +24,18 @@
                       SelectionChanged="ColorTheme_SelectionChanged" />
             <TextBlock Foreground="#FF8FA0B8" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,6"
                        Text="테마를 선택하면 배경·주 색상·보조 색상·팔레트에 바로 적용됩니다." />
+            <Expander x:Name="RandomExcludeExpander" Foreground="White" Margin="0,2,0,6"
+                      AutomationProperties.AutomationId="RandomExcludeExpander"
+                      AutomationProperties.Name="랜덤 제외 옵션">
+                <Expander.Header>
+                    <TextBlock Text="🎲 랜덤 제외 옵션" Foreground="White" FontWeight="SemiBold" />
+                </Expander.Header>
+                <StackPanel>
+                    <TextBlock Foreground="#FF8FA0B8" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,2"
+                               Text="체크한 옵션은 🎲 랜덤을 눌러도 바뀌지 않습니다. 템플릿별로 저장됩니다." />
+                    <StackPanel x:Name="RandomExcludePanel" />
+                </StackPanel>
+            </Expander>
             <StackPanel x:Name="FieldsPanel" />
         </StackPanel>
     </ScrollViewer>

@@ -94,7 +94,9 @@ public partial class EditorWindow : Window
     private void Randomize_Click(object sender, RoutedEventArgs e)
     {
         var changed = OptionsPane.RandomizeOptions();
-        UpdateStatus($"옵션 {changed}개를 무작위로 바꿨습니다. 문구·미디어·잠금은 유지했습니다.");
+        UpdateStatus(changed == 0
+            ? "무작위로 바꿀 옵션이 없습니다. 랜덤 제외 옵션을 확인하세요."
+            : $"옵션 {changed}개를 무작위로 바꿨습니다. 문구·미디어·잠금은 유지했습니다.");
     }
 
     private void ResetDefaults_Click(object sender, RoutedEventArgs e)

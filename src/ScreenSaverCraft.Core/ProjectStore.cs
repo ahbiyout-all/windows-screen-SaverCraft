@@ -73,6 +73,7 @@ public static class ProjectStore
         project.Options.MediaFiles = project.Options.MediaFiles
             .Where(name => !string.IsNullOrWhiteSpace(name)).ToList();
         SanitizeWatermarkImage(project.Options);
+        SanitizeRandomExcludedKeys(project.Options);
         if (string.IsNullOrWhiteSpace(project.Options.Template) ||
             !Templates.All.Contains(project.Options.Template, StringComparer.Ordinal))
             project.Options.Template = Templates.Starfield;
@@ -97,6 +98,7 @@ public static class ProjectStore
             snapshot.MediaFiles = snapshot.MediaFiles
                 .Where(name => !string.IsNullOrWhiteSpace(name)).ToList();
             SanitizeWatermarkImage(snapshot);
+            SanitizeRandomExcludedKeys(snapshot);
             SanitizeNumbers(snapshot);
             cleaned[key] = snapshot;
         }
@@ -117,6 +119,17 @@ public static class ProjectStore
             string.Equals(name, value, StringComparison.OrdinalIgnoreCase)
             ? name
             : string.Empty;
+    }
+
+    /// <summary>랜덤 제외 키는 식별자 형태 토큰만 남기고 중복을 제거한다.</summary>
+    private static void SanitizeRandomExcludedKeys(SaverOptions options)
+    {
+        var value = options.RandomExcludedKeys ?? string.Empty;
+        var keys = value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Where(key => key.Length <= 64 && key.All(ch => char.IsLetterOrDigit(ch) || ch == '_'))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(64);
+        options.RandomExcludedKeys = string.Join(",", keys);
     }
 
     /// <summary>

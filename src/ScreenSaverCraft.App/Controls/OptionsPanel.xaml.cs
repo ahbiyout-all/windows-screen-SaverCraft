@@ -67,7 +67,11 @@ public partial class OptionsPanel : UserControl
         {
             // 무작위 조합은 어느 프리셋에도 속하지 않는다. 아무거나 선택하면 그 프리셋으로 되돌릴 수 있게 비워 둔다.
             PresetCombo.SelectedIndex = -1;
-            PresetHint.Text = "🎲 주사위로 만든 무작위 조합입니다. 다시 굴리거나 프리셋을 선택하세요.";
+            var excludedCount = OptionRandomizer.RandomizableFields(_options.Template)
+                .Count(field => OptionRandomizer.ParseExcludedKeys(_options.RandomExcludedKeys).Contains(field.Key));
+            PresetHint.Text = excludedCount > 0
+                ? $"🎲 주사위로 만든 무작위 조합입니다. 제외한 옵션 {excludedCount}개는 유지했습니다. 다시 굴리거나 프리셋을 선택하세요."
+                : "🎲 주사위로 만든 무작위 조합입니다. 다시 굴리거나 프리셋을 선택하세요.";
         }
         else
         {
@@ -77,6 +81,7 @@ public partial class OptionsPanel : UserControl
             PresetHint.Text = applied.Hint;
         }
         RefreshColorThemeCombo();
+        BuildRandomExcludePanel();
         FieldsPanel.Children.Clear();
 
         foreach (var field in OptionSchema.For(_options.Template))
@@ -125,11 +130,11 @@ public partial class OptionsPanel : UserControl
         Notify();
     }
 
-    /// <summary>현재 템플릿의 시각 옵션을 무작위로 바꾼다. 문구·미디어·잠금·성능 설정은 유지한다.</summary>
+    /// <summary>현재 템플릿의 시각 옵션을 무작위로 바꾼다. 문구·미디어·잠금·성능 설정과 제외한 옵션은 유지한다.</summary>
     public int RandomizeOptions()
     {
         var changed = OptionRandomizer.Randomize(_options);
-        _randomized = true;
+        _randomized = changed > 0;
         Rebuild();
         Notify();
         return changed;
@@ -144,6 +149,40 @@ public partial class OptionsPanel : UserControl
         Rebuild();
         Notify();
         return changed;
+    }
+
+    /// <summary>현재 템플릿에서 랜덤으로 바뀔 수 있는 옵션마다 제외 체크박스를 만든다.</summary>
+    private void BuildRandomExcludePanel()
+    {
+        RandomExcludePanel.Children.Clear();
+        var excluded = OptionRandomizer.ParseExcludedKeys(_options.RandomExcludedKeys);
+        foreach (var field in OptionRandomizer.RandomizableFields(_options.Template))
+        {
+            var check = new CheckBox
+            {
+                Content = field.Label,
+                IsChecked = excluded.Contains(field.Key),
+                Foreground = Brushes.White,
+                Margin = new Thickness(0, 4, 0, 0),
+                Tag = field.Key
+            };
+            AutomationProperties.SetAutomationId(check, "RandomExclude" + field.Key);
+            AutomationProperties.SetName(check, field.Label + " 랜덤 제외");
+            check.Checked += RandomExclude_Toggled;
+            check.Unchecked += RandomExclude_Toggled;
+            RandomExcludePanel.Children.Add(check);
+        }
+    }
+
+    private void RandomExclude_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading || sender is not CheckBox check || check.Tag is not string key) return;
+        var excluded = OptionRandomizer.ParseExcludedKeys(_options.RandomExcludedKeys);
+        if (check.IsChecked == true) excluded.Add(key);
+        else excluded.Remove(key);
+        _options.RandomExcludedKeys =
+            OptionRandomizer.FormatExcludedKeys(_options.Template, excluded);
+        Notify();
     }
 
     /// <summary>풀다운에서 고른 색상 테마를 현재 템플릿에서 쓰는 색상 옵션에 적용한다.</summary>

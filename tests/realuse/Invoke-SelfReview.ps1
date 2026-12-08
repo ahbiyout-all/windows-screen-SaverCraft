@@ -402,6 +402,20 @@ function Test-StaticInvariants {
     Assert ((Read-Text 'tests\realuse\Verify-AI.ps1') -match 'BusyOverlayText' -and
             (Read-Text 'tests\realuse\Verify-AI.ps1') -match 'BusyOverlay') `
         '작업 중 애니메이션 UI 실사용 검증 포함'
+    $randomizerCode = Read-Text 'src\ScreenSaverCraft.App\Options\OptionRandomizer.cs'
+    Assert ($randomizerCode -match 'RandomizableFields' -and
+            $randomizerCode -match 'ParseExcludedKeys' -and
+            $randomizerCode -match 'RandomExcludedKeys' -and
+            $randomizerCode -match 'excluded\.Contains\(field\.Key\)') `
+        '랜덤 제외 옵션 처리'
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Controls\OptionsPanel.xaml') -match 'RandomExcludeExpander' -and
+            $optionsCode -match 'BuildRandomExcludePanel' -and
+            $optionsCode -match 'RandomExclude_Toggled' -and
+            (Read-Text 'src\ScreenSaverCraft.Core\SaverOptions.cs') -match 'RandomExcludedKeys' -and
+            (Read-Text 'src\ScreenSaverCraft.Core\ProjectStore.cs') -match 'SanitizeRandomExcludedKeys') `
+        '랜덤 제외 선택 UI와 저장'
+    Assert ((Read-Text 'tests\realuse\Verify-EditorUI.ps1') -match 'RandomExcludeCount') `
+        '랜덤 제외 UI 실사용 검증 포함'
 
     $validatorCode = Read-Text 'src\ScreenSaverCraft.App\Ai\AiProjectValidator.cs'
     Assert ($validatorCode -match 'string PresetId' -and $validatorCode -match 'preset\.Name') `
@@ -586,6 +600,10 @@ function Test-StaticInvariants {
     Assert ($smokeCode -match '랜덤 주사위 클릭할 때마다 새로운 옵션 조합' -and
             $smokeCode -match '랜덤 주사위가 스키마 범위·형식·허용 값 유지') `
         '랜덤 주사위 스모크 테스트 포함'
+    Assert ($smokeCode -match '랜덤 제외 옵션이 주사위에서도 유지됨' -and
+            $smokeCode -match '랜덤 제외 후에도 나머지 옵션은 무작위로 바뀜' -and
+            $smokeCode -match '랜덤 제외 선택이 템플릿별 저장본에 저장·복원됨') `
+        '랜덤 제외 옵션 스모크 테스트 포함'
     Assert ($smokeCode -match '기본값 버튼이 모든 템플릿의 시각 옵션을 기본값으로 복원' -and
             $smokeCode -match '기본값 버튼이 문구·글꼴·미디어·잠금·성능·템플릿 보존') `
         '기본값 버튼 스모크 테스트 포함'

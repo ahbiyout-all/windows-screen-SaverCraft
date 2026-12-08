@@ -2319,6 +2319,48 @@ try
     }
     Check(everyClickChanges, "랜덤 주사위 클릭할 때마다 새로운 옵션 조합");
 
+    // 랜덤 제외: 사용자가 체크해 제외한 옵션은 몇 번 굴려도 유지되고, 전부 제외하면 아무것도 바뀌지 않는다.
+    var randomExcludedKeys = new[] { "Count", "Speed", "PrimaryColor", "SecondaryColor", "Palette", "BackgroundColor" };
+    var randomExcludedOk = true;
+    var randomExcludedChanged = true;
+    foreach (var template in Templates.All)
+    {
+        var excludedOptions = ScreenSaverProject.CreateDefault(template).Options;
+        // 편집기 패널과 같은 방식으로 먼저 스키마 범위·간격에 맞춘 뒤 제외 값을 비교한다.
+        AiProjectValidator.NormalizeOptions(excludedOptions, template);
+        var beforeExcluded = randomExcludedKeys.ToDictionary(key => key,
+            key => typeof(SaverOptions).GetProperty(key)?.GetValue(excludedOptions));
+        var excludedChanged = OptionRandomizer.Randomize(excludedOptions, new Random(randomSeed++), randomExcludedKeys);
+        randomExcludedChanged &= excludedChanged > 0;
+        foreach (var key in randomExcludedKeys)
+            randomExcludedOk &= Equals(beforeExcluded[key],
+                typeof(SaverOptions).GetProperty(key)?.GetValue(excludedOptions));
+
+        var allExcludedOptions = ScreenSaverProject.CreateDefault(template).Options;
+        AiProjectValidator.NormalizeOptions(allExcludedOptions, template);
+        var beforeAll = JsonSerializer.Serialize(allExcludedOptions);
+        var allExcludedChanged = OptionRandomizer.Randomize(allExcludedOptions, new Random(randomSeed++),
+            OptionRandomizer.RandomizableFields(template).Select(field => field.Key).ToArray());
+        randomExcludedOk &= allExcludedChanged == 0 &&
+            string.Equals(beforeAll, JsonSerializer.Serialize(allExcludedOptions), StringComparison.Ordinal);
+    }
+    Check(randomExcludedOk, "랜덤 제외 옵션이 주사위에서도 유지됨");
+    Check(randomExcludedChanged, "랜덤 제외 후에도 나머지 옵션은 무작위로 바뀜");
+
+    var randomExcludeProject = ScreenSaverProject.CreateDefault(Templates.Starfield);
+    randomExcludeProject.Options.RandomExcludedKeys = "Count,PrimaryColor";
+    randomExcludeProject.ApplyTemplateOptions(Templates.Bubbles);
+    randomExcludeProject.Options.RandomExcludedKeys = "Speed";
+    var randomExcludePath = Path.Combine(work, "random-exclude.ssproj");
+    ProjectStore.Save(randomExcludeProject, randomExcludePath);
+    var randomExcludeLoaded = ProjectStore.Load(randomExcludePath);
+    Check(randomExcludeLoaded.Options.RandomExcludedKeys == "Speed" &&
+          randomExcludeLoaded.TemplateOptions.TryGetValue(Templates.Starfield, out var randomExcludeStar) &&
+          randomExcludeStar.RandomExcludedKeys == "Count,PrimaryColor" &&
+          randomExcludeLoaded.ApplyTemplateOptions(Templates.Starfield) &&
+          randomExcludeLoaded.Options.RandomExcludedKeys == "Count,PrimaryColor",
+        "랜덤 제외 선택이 템플릿별 저장본에 저장·복원됨");
+
     var randomRender = ScreenSaverProject.CreateDefault(Templates.ClockText).Options;
     OptionRandomizer.Randomize(randomRender, new Random(20261203));
     using (var randomBitmap = RenderBitmap(randomRender, 10_000))
