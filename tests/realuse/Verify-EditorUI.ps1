@@ -385,21 +385,29 @@ try {
         Check $false '템플릿 전환 시 종료 시 잠금 유지'
     }
 
-    # 1-0e. 네 가지 색상 테마 버튼을 눌러 현재 템플릿 색상에 적용한다.
-    $themeButtonsFound = 0
-    foreach ($themeId in @('ColorThemeAurora', 'ColorThemeSunset', 'ColorThemeForest', 'ColorThemeGalaxy')) {
-        if (Find-ById $win $themeId ([System.Windows.Automation.ControlType]::Button)) { $themeButtonsFound++ }
-    }
-    Check ($themeButtonsFound -eq 4) '네 가지 색상 테마 버튼 표시'
-    $sunsetThemeButton = Find-ById $win 'ColorThemeSunset' ([System.Windows.Automation.ControlType]::Button)
-    if ($sunsetThemeButton) {
+    # 1-0e. 열두 가지 색상 테마를 풀다운에서 골라 현재 템플릿 색상에 적용한다.
+    $themeCombo = Find-ById $win 'ColorThemeCombo' ([System.Windows.Automation.ControlType]::ComboBox)
+    Check ($null -ne $themeCombo) '색상 테마 풀다운 표시'
+    if ($themeCombo) {
         try {
-            $sunsetThemeButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            $themeCombo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+            $themeItems = @($themeCombo.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                [System.Windows.Automation.PropertyCondition]::new(
+                    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                    [System.Windows.Automation.ControlType]::ListItem)))
+            Check ($themeItems.Count -ge 12) "색상 테마 12종 목록 표시 ($($themeItems.Count)개)"
+            $sunsetTheme = $themeItems | Where-Object { $_.Current.Name -like '*선셋 네온*' } | Select-Object -First 1
+            if ($sunsetTheme) {
+                $sunsetTheme.GetCurrentPattern(
+                    [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            }
+            $themeCombo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse()
+            if ($null -eq $sunsetTheme) { throw '선셋 네온 테마 항목을 찾을 수 없습니다.' }
             $primaryAfterTheme = Wait-For {
                 $box = Find-ById $win 'OptionPrimaryColor'
                 if ($box -and (Get-Value $box) -eq '#FF8A65') { $box }
             } 5000
-            Check ($null -ne $primaryAfterTheme) '색상 테마 클릭으로 주 색상 적용'
+            Check ($null -ne $primaryAfterTheme) '색상 테마 선택으로 주 색상 적용'
             $lockAfterTheme = Find-ById $win 'OptionLockOnExit' ([System.Windows.Automation.ControlType]::CheckBox)
             $lockStateAfterTheme = if ($lockAfterTheme) {
                 $lockAfterTheme.GetCurrentPattern(
@@ -409,12 +417,14 @@ try {
                 '색상 테마가 종료 시 잠금 설정 보존'
         }
         catch {
-            Check $false '색상 테마 클릭으로 주 색상 적용'
+            Check $false '색상 테마 12종 목록 표시'
+            Check $false '색상 테마 선택으로 주 색상 적용'
             Check $false '색상 테마가 종료 시 잠금 설정 보존'
         }
     }
     else {
-        Check $false '색상 테마 클릭으로 주 색상 적용'
+        Check $false '색상 테마 12종 목록 표시'
+        Check $false '색상 테마 선택으로 주 색상 적용'
         Check $false '색상 테마가 종료 시 잠금 설정 보존'
     }
 

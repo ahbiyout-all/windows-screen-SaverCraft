@@ -7,6 +7,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -75,7 +76,7 @@ public partial class OptionsPanel : UserControl
             PresetCombo.SelectedItem = applied;
             PresetHint.Text = applied.Hint;
         }
-        BuildColorThemes();
+        RefreshColorThemeCombo();
         FieldsPanel.Children.Clear();
 
         foreach (var field in OptionSchema.For(_options.Template))
@@ -145,7 +146,7 @@ public partial class OptionsPanel : UserControl
         return changed;
     }
 
-    /// <summary>선택한 네 가지 색상 테마를 현재 템플릿에서 쓰는 색상 옵션에 적용한다.</summary>
+    /// <summary>풀다운에서 고른 색상 테마를 현재 템플릿에서 쓰는 색상 옵션에 적용한다.</summary>
     internal int ApplyColorTheme(ColorTheme theme)
     {
         var changed = ColorThemeCatalog.Apply(_options, theme);
@@ -156,51 +157,63 @@ public partial class OptionsPanel : UserControl
         return changed;
     }
 
-    private void BuildColorThemes()
+    private void ColorTheme_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        ColorThemePanel.Children.Clear();
-        foreach (var theme in ColorThemeCatalog.All)
-        {
-            var active = ColorThemeCatalog.IsActive(_options, theme);
-            var content = new StackPanel { Orientation = Orientation.Horizontal };
-            foreach (var color in theme.Colors)
-            {
-                content.Children.Add(new Border
-                {
-                    Width = 14,
-                    Height = 14,
-                    CornerRadius = new CornerRadius(3),
-                    BorderBrush = Brushes.WhiteSmoke,
-                    BorderThickness = new Thickness(1),
-                    Background = TryParseBrush(color),
-                    Margin = new Thickness(0, 0, 3, 0),
-                    VerticalAlignment = VerticalAlignment.Center
-                });
-            }
-            content.Children.Add(new TextBlock
-            {
-                Text = theme.Name,
-                Foreground = Brushes.White,
-                FontWeight = active ? FontWeights.Bold : FontWeights.SemiBold,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(2, 0, 0, 0)
-            });
+        if (_loading) return;
+        if (ColorThemeCombo.SelectedItem is ColorThemeItem item) ApplyColorTheme(item.Theme);
+    }
 
-            var button = new Button
-            {
-                Content = content,
-                Padding = new Thickness(8, 6, 8, 6),
-                Margin = new Thickness(0, 0, 6, 6),
-                BorderBrush = active ? Brushes.LightSkyBlue : Brushes.Gray,
-                BorderThickness = new Thickness(active ? 2 : 1),
-                ToolTip = $"{theme.Description}\n배경 {theme.Background} · 주 {theme.Primary} · 보조 {theme.Secondary} · 강조 {theme.Accent}"
-            };
-            AutomationProperties.SetAutomationId(button,
-                "ColorTheme" + char.ToUpperInvariant(theme.Id[0]) + theme.Id[1..]);
-            AutomationProperties.SetName(button, "색상 테마 " + theme.Name);
-            button.Click += (_, _) => ApplyColorTheme(theme);
-            ColorThemePanel.Children.Add(button);
+    private void RefreshColorThemeCombo()
+    {
+        ColorThemeCombo.ItemTemplate ??= CreateColorThemeTemplate();
+        var items = ColorThemeCatalog.All.Select(theme => new ColorThemeItem(theme)).ToArray();
+        ColorThemeCombo.ItemsSource = items;
+        var active = ColorThemeCatalog.All.FirstOrDefault(theme => ColorThemeCatalog.IsActive(_options, theme));
+        ColorThemeCombo.SelectedItem = active is null
+            ? null
+            : items.First(item => item.Theme == active);
+    }
+
+    private static DataTemplate CreateColorThemeTemplate()
+    {
+        var stack = new FrameworkElementFactory(typeof(StackPanel));
+        stack.SetValue(StackPanel.OrientationProperty, Orientation.Horizontal);
+        foreach (var property in new[]
+        {
+            nameof(ColorThemeItem.BackgroundBrush), nameof(ColorThemeItem.PrimaryBrush),
+            nameof(ColorThemeItem.SecondaryBrush), nameof(ColorThemeItem.AccentBrush)
+        })
+        {
+            var border = new FrameworkElementFactory(typeof(Border));
+            border.SetBinding(Border.BackgroundProperty, new Binding(property));
+            border.SetValue(Border.WidthProperty, 14.0);
+            border.SetValue(Border.HeightProperty, 14.0);
+            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(3));
+            border.SetValue(Border.BorderBrushProperty, Brushes.WhiteSmoke);
+            border.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+            border.SetValue(Border.MarginProperty, new Thickness(0, 0, 3, 0));
+            border.SetValue(Border.VerticalAlignmentProperty, VerticalAlignment.Center);
+            stack.AppendChild(border);
         }
+
+        var text = new FrameworkElementFactory(typeof(TextBlock));
+        text.SetBinding(TextBlock.TextProperty, new Binding(nameof(ColorThemeItem.Name)));
+        text.SetValue(TextBlock.ForegroundProperty, Brushes.White);
+        text.SetValue(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center);
+        text.SetValue(TextBlock.MarginProperty, new Thickness(2, 0, 0, 0));
+        stack.AppendChild(text);
+        return new DataTemplate { VisualTree = stack };
+    }
+
+    private sealed class ColorThemeItem(ColorTheme theme)
+    {
+        public ColorTheme Theme { get; } = theme;
+        public string Name => Theme.Name;
+        public Brush BackgroundBrush => TryParseBrush(Theme.Background);
+        public Brush PrimaryBrush => TryParseBrush(Theme.Primary);
+        public Brush SecondaryBrush => TryParseBrush(Theme.Secondary);
+        public Brush AccentBrush => TryParseBrush(Theme.Accent);
+        public override string ToString() => Name;
     }
 
     private static TextBlock CreateLabel(OptionField field) => new()

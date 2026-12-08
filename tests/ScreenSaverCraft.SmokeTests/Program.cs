@@ -2369,8 +2369,8 @@ try
     Check(resetPreservedOk, "기본값 버튼이 문구·글꼴·미디어·잠금·성능·템플릿 보존");
     Check(resetToDefaultsOk, "기본값 버튼이 모든 템플릿의 시각 옵션을 기본값으로 복원");
 
-    // 네 가지 색상 테마: 각 테마는 네 색상으로 정의하고 현재 템플릿 스키마의 색상 옵션에만 적용한다.
-    var colorThemesDefinedOk = ColorThemeCatalog.All.Count == 4 &&
+    // 열두 가지 색상 테마: 각 테마는 네 색상으로 정의하고 현재 템플릿 스키마의 색상 옵션에만 적용한다.
+    var colorThemesDefinedOk = ColorThemeCatalog.All.Count == 12 &&
         ColorThemeCatalog.All.All(theme => theme.Colors.Count == 4 &&
             theme.Colors.Distinct(StringComparer.OrdinalIgnoreCase).Count() == 4 &&
             theme.Colors.All(color => System.Text.RegularExpressions.Regex.IsMatch(color, "^#[0-9A-Fa-f]{6}$")));
@@ -2413,7 +2413,7 @@ try
             }
         }
     }
-    Check(colorThemesDefinedOk, "네 가지 색상 테마가 네 색상으로 정의됨");
+    Check(colorThemesDefinedOk, "열두 가지 색상 테마가 네 색상으로 정의됨");
     Check(colorThemeAppliedOk, "색상 테마가 현재 템플릿의 색상 옵션에만 적용됨");
     Check(colorThemePreservedOk, "색상 테마가 문구·글꼴·미디어·잠금·성능·템플릿 보존");
 
