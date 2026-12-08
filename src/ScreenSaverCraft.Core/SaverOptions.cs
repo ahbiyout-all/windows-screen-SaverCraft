@@ -55,6 +55,12 @@ public sealed class SaverOptions
     public double WatermarkOpacity { get; set; } = 0.65;
     public int WatermarkFontSize { get; set; } = 28;
     public double WatermarkImageScale { get; set; } = 0.25;
+    public string WatermarkFontFamily { get; set; } = ""; // 비어 있으면 화면 글꼴 사용
+    public bool WatermarkBold { get; set; } = false;
+    public bool WatermarkItalic { get; set; } = false;
+    public int WatermarkRotation { get; set; } = 0; // -45..45도
+    public int WatermarkMargin { get; set; } = 24;
+    public bool WatermarkShadow { get; set; } = true;
 
     // Matrix
     public string MatrixCharacters { get; set; } = "0101101012103456789ABCDEFGHIJKLMNOPQRSTUVWXYZ가나다라마바사아자차카타파하";

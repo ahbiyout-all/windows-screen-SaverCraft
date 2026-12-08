@@ -64,7 +64,13 @@ internal static class OptionSchema
         new("WatermarkColor", "워터마크 글자색", FieldType.Color),
         new("WatermarkOpacity", "워터마크 불투명도", FieldType.Number, 0, 1, 0.05),
         new("WatermarkFontSize", "워터마크 글자 크기", FieldType.Integer, 12, 96, 2),
-        new("WatermarkImageScale", "워터마크 이미지 크기", FieldType.Number, 0.05, 0.6, 0.05)
+        new("WatermarkImageScale", "워터마크 이미지 크기", FieldType.Number, 0.05, 0.6, 0.05),
+        new("WatermarkFontFamily", "워터마크 글꼴", FieldType.Font, Hint: "비우면 화면 글꼴을 사용합니다"),
+        new("WatermarkBold", "워터마크 굵게", FieldType.Boolean),
+        new("WatermarkItalic", "워터마크 기울임", FieldType.Boolean),
+        new("WatermarkRotation", "워터마크 회전(도)", FieldType.Integer, -45, 45, 1),
+        new("WatermarkMargin", "워터마크 여백", FieldType.Integer, 0, 120, 2),
+        new("WatermarkShadow", "워터마크 그림자", FieldType.Boolean)
     ];
 
     private static readonly OptionField[] Motion =

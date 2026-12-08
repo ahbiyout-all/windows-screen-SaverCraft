@@ -372,8 +372,18 @@ function Test-StaticInvariants {
     $watermarkSchema = (Read-Text 'src\ScreenSaverCraft.App\Options\OptionSchema.cs') +
         (Read-Text 'src\ScreenSaverCraft.Core\SaverOptions.cs')
     Assert ($watermarkSchema -match 'WatermarkText' -and $watermarkSchema -match 'WatermarkImage' -and
-            $watermarkSchema -match 'WatermarkPosition' -and $watermarkSchema -match 'WatermarkOpacity') `
+            $watermarkSchema -match 'WatermarkPosition' -and $watermarkSchema -match 'WatermarkOpacity' -and
+            $watermarkSchema -match 'WatermarkFontFamily' -and $watermarkSchema -match 'WatermarkBold' -and
+            $watermarkSchema -match 'WatermarkItalic' -and $watermarkSchema -match 'WatermarkRotation' -and
+            $watermarkSchema -match 'WatermarkMargin' -and $watermarkSchema -match 'WatermarkShadow') `
         '워터마크 옵션 스키마 정의'
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Rendering\RenderEngine.cs') -match 'RotateDegrees' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Rendering\RenderEngine.cs') -match 'WatermarkShadow' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Rendering\RenderEngine.cs') -match 'WatermarkFontFamily') `
+        '워터마크 추가 옵션 렌더링 반영'
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Controls\SaverView.xaml.cs') -match 'WatermarkRotation' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Controls\SaverView.xaml.cs') -match 'WatermarkFontFamily') `
+        '영상 위 워터마크 추가 옵션 반영'
     Assert ((Read-Text 'src\ScreenSaverCraft.App\Rendering\RenderEngine.cs') -match 'DrawWatermark' -and
             (Read-Text 'src\ScreenSaverCraft.App\Rendering\RenderEngine.cs') -match '_watermarkBitmap') `
         '워터마크 렌더링 오버레이'
@@ -619,6 +629,11 @@ function Test-StaticInvariants {
             $smokeCode -match '워터마크 이미지가 오른쪽 아래에 표시됨' -and
             $smokeCode -match '워터마크가 템플릿별 저장본에 저장·복원됨') `
         '워터마크 스모크 테스트 포함'
+    Assert ($smokeCode -match '워터마크 새 옵션 기본값은 기존 표시와 동일' -and
+            $smokeCode -match '워터마크 굵게가 렌더에 반영됨' -and
+            $smokeCode -match '워터마크 회전 각도가 렌더에 반영됨' -and
+            $smokeCode -match '워터마크 여백이 커지면 모서리에서 떨어져 표시됨') `
+        '워터마크 추가 옵션 스모크 테스트 포함'
 
     foreach ($file in @('publish\Windows Screen SaverCraft.exe', 'publish\Windows Screen SaverCraft.scr',
                         'installer\output\Windows Screen SaverCraft Setup.exe')) {

@@ -2236,6 +2236,73 @@ try
           watermarkLoaded.Options.WatermarkText == "별빛 워터마크",
         "워터마크가 템플릿별 저장본에 저장·복원됨");
 
+    // 워터마크 추가 옵션: 글꼴·굵게·기울임·회전·여백·그림자가 렌더 픽셀에 반영되는지 확인한다.
+    var wmDefaults = ScreenSaverProject.CreateDefault(Templates.ClockText).Options;
+    Check(wmDefaults.WatermarkFontFamily == string.Empty && !wmDefaults.WatermarkBold &&
+          !wmDefaults.WatermarkItalic && wmDefaults.WatermarkRotation == 0 &&
+          wmDefaults.WatermarkMargin == 24 && wmDefaults.WatermarkShadow,
+        "워터마크 새 옵션 기본값은 기존 표시와 동일");
+
+    SaverOptions WmVariant(Action<SaverOptions> tweak)
+    {
+        var variant = watermarkTextOptions.Clone();
+        variant.WatermarkText = "WATERMARK";
+        variant.WatermarkFontSize = 96;
+        variant.WatermarkMargin = 24;
+        tweak(variant);
+        return variant;
+    }
+
+    int CountDiff(SKBitmap a, SKBitmap b)
+    {
+        var diff = 0;
+        for (var y = 0; y < a.Height; y += 2)
+            for (var x = 0; x < a.Width; x += 2)
+                if (a.GetPixel(x, y) != b.GetPixel(x, y)) diff++;
+        return diff;
+    }
+
+    using (var normalBitmap = RenderBitmap(WmVariant(_ => { }), 10_000))
+    {
+        using var boldBitmap = RenderBitmap(WmVariant(o => o.WatermarkBold = true), 10_000);
+        Check(CountLitInBottomRight(boldBitmap) > CountLitInBottomRight(normalBitmap),
+            "워터마크 굵게가 렌더에 반영됨");
+        using var italicBitmap = RenderBitmap(WmVariant(o => o.WatermarkItalic = true), 10_000);
+        Check(CountDiff(normalBitmap, italicBitmap) > 5, "워터마크 기울임이 렌더에 반영됨");
+        using var rotatedBitmap = RenderBitmap(WmVariant(o => o.WatermarkRotation = -35), 10_000);
+        Check(CountDiff(normalBitmap, rotatedBitmap) > 5 && CountLitInBottomRight(rotatedBitmap) > 20,
+            "워터마크 회전 각도가 렌더에 반영됨");
+        using var fontBitmap = RenderBitmap(WmVariant(o =>
+        {
+            o.WatermarkFontFamily = "굴림";
+            o.WatermarkText = "워터마크";
+        }), 10_000);
+        using var normalKoreanBitmap = RenderBitmap(WmVariant(o => o.WatermarkText = "워터마크"), 10_000);
+        Check(CountDiff(normalKoreanBitmap, fontBitmap) > 5, "워터마크 글꼴이 렌더에 반영됨");
+    }
+
+    // 그림자는 흰 배경에서 검은 그림자가 드러나는 조건으로 켬/끔을 비교한다.
+    SaverOptions WmShadowVariant(bool shadow) => WmVariant(o =>
+    {
+        o.BackgroundColor = "#FFFFFF";
+        o.WatermarkColor = "#FF0000";
+        o.WatermarkShadow = shadow;
+    });
+    using (var shadowOnBitmap = RenderBitmap(WmShadowVariant(true), 10_000))
+    using (var shadowOffBitmap = RenderBitmap(WmShadowVariant(false), 10_000))
+        Check(CountDiff(shadowOnBitmap, shadowOffBitmap) > 3, "워터마크 그림자 끄기가 렌더에 반영됨");
+
+    var wmMarginOptions = WmVariant(o => o.WatermarkMargin = 120);
+    using (var wmMarginBitmap = RenderBitmap(wmMarginOptions, 10_000))
+    {
+        var cornerLit = 0;
+        for (var y = wmMarginBitmap.Height - 18; y < wmMarginBitmap.Height; y++)
+            for (var x = wmMarginBitmap.Width - 18; x < wmMarginBitmap.Width; x++)
+                if (Luminance(wmMarginBitmap.GetPixel(x, y)) > 40) cornerLit++;
+        Check(cornerLit == 0 && CountLitInBottomRight(wmMarginBitmap) > 20,
+            "워터마크 여백이 커지면 모서리에서 떨어져 표시됨");
+    }
+
     // 옵션 패널의 랜덤 주사위: 현재 템플릿의 시각 옵션만 무작위로 바꾸고 개인 설정은 보존한다.
     var randomizedTemplates = true;
     var randomizedInRange = true;

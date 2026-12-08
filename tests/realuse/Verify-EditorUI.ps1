@@ -476,6 +476,33 @@ try {
     Check ($null -ne $watermarkText) '워터마크 문구 입력 표시'
     $watermarkOpacity = Find-ById $win 'OptionWatermarkOpacity' ([System.Windows.Automation.ControlType]::Slider)
     Check ($null -ne $watermarkOpacity) '워터마크 불투명도 슬라이더 표시'
+    $watermarkRotation = Find-ById $win 'OptionWatermarkRotation' ([System.Windows.Automation.ControlType]::Slider)
+    Check ($null -ne $watermarkRotation) '워터마크 회전 슬라이더 표시'
+    $watermarkMargin = Find-ById $win 'OptionWatermarkMargin' ([System.Windows.Automation.ControlType]::Slider)
+    Check ($null -ne $watermarkMargin) '워터마크 여백 슬라이더 표시'
+    Check ($null -ne (Find-ById $win 'OptionWatermarkBold' ([System.Windows.Automation.ControlType]::CheckBox))) `
+        '워터마크 굵게 체크박스 표시'
+    Check ($null -ne (Find-ById $win 'OptionWatermarkItalic' ([System.Windows.Automation.ControlType]::CheckBox))) `
+        '워터마크 기울임 체크박스 표시'
+    Check ($null -ne (Find-ById $win 'OptionWatermarkShadow' ([System.Windows.Automation.ControlType]::CheckBox))) `
+        '워터마크 그림자 체크박스 표시'
+    Check ($null -ne (Find-ById $win 'OptionWatermarkFontFamily' ([System.Windows.Automation.ControlType]::ComboBox))) `
+        '워터마크 글꼴 선택형 표시'
+    if ($watermarkRotation) {
+        try {
+            $watermarkRotation.GetCurrentPattern(
+                [System.Windows.Automation.RangeValuePattern]::Pattern).SetValue(-35)
+            $rotationSet = Wait-For {
+                $element = Find-ById $win 'OptionWatermarkRotation' ([System.Windows.Automation.ControlType]::Slider)
+                if ($null -eq $element) { return }
+                $range = $element.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern)
+                if ([math]::Round($range.Current.Value) -eq -35) { $element }
+            } 5000
+            Check ($null -ne $rotationSet) '워터마크 회전 값 변경 반영'
+        }
+        catch { Check $false '워터마크 회전 값 변경 반영' }
+    }
+    else { Check $false '워터마크 회전 값 변경 반영' }
     if ($watermarkText) {
         try {
             Set-Value $watermarkText 'UI 워터마크'

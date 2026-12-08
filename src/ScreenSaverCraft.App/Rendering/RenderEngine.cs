@@ -2554,7 +2554,7 @@ internal sealed class RenderEngine : IDisposable
         var opacity = Math.Clamp(o.WatermarkOpacity, 0, 1);
         if (opacity <= 0.01) return;
 
-        var margin = Math.Max(8f, 24f * (float)_scale);
+        var margin = Math.Clamp(o.WatermarkMargin, 0, 120) * (float)_scale;
         var isLeft = position.Contains("left", StringComparison.Ordinal);
         var isRight = position.Contains("right", StringComparison.Ordinal);
         var align = isLeft ? SKTextAlign.Left
@@ -2581,8 +2581,12 @@ internal sealed class RenderEngine : IDisposable
         using var font = hasText
             ? new SKFont
             {
-                Typeface = TypefaceFor(o.FontFamilyName, text + "가나다"),
-                Size = Math.Clamp(o.WatermarkFontSize, 12, 96) * (float)_scale
+                Typeface = TypefaceFor(
+                    string.IsNullOrWhiteSpace(o.WatermarkFontFamily) ? o.FontFamilyName : o.WatermarkFontFamily,
+                    text + "가나다"),
+                Size = Math.Clamp(o.WatermarkFontSize, 12, 96) * (float)_scale,
+                Embolden = o.WatermarkBold,
+                SkewX = o.WatermarkItalic ? -0.25f : 0f
             }
             : null;
         if (hasText)
@@ -2599,6 +2603,22 @@ internal sealed class RenderEngine : IDisposable
             : position.StartsWith("bottom", StringComparison.Ordinal)
                 ? h - margin - totalHeight
                 : (h - totalHeight) / 2f;
+
+        // 회전이 있으면 워터마크 블록 전체를 중심 기준으로 돌린다.
+        var rotation = Math.Clamp(o.WatermarkRotation, -45, 45);
+        var rotated = rotation != 0;
+        if (rotated)
+        {
+            var blockWidth = Math.Max(imageWidth, hasText ? font!.MeasureText(text) : 0f);
+            var centerX = isLeft ? margin + blockWidth / 2f
+                : isRight ? w - margin - blockWidth / 2f
+                : w / 2f;
+            var centerY = currentY + totalHeight / 2f;
+            canvas.Save();
+            canvas.Translate(centerX, centerY);
+            canvas.RotateDegrees(rotation);
+            canvas.Translate(-centerX, -centerY);
+        }
 
         if (hasImage)
         {
@@ -2626,11 +2646,18 @@ internal sealed class RenderEngine : IDisposable
                 IsAntialias = true,
                 Color = WithAlpha(SKColors.Black, (byte)Math.Round(opacity * 160))
             };
-            using var paint = new SKPaint { IsAntialias = true, Color = WithAlpha(color, alpha) };
+            using var paint = new SKPaint
+            {
+                IsAntialias = true,
+                Color = WithAlpha(color, alpha)
+            };
             var offset = Math.Max(1f, 2f * (float)_scale);
-            DrawTextWithFallback(canvas, text, textX + offset, baseline + offset, align, font, shadow);
+            if (o.WatermarkShadow)
+                DrawTextWithFallback(canvas, text, textX + offset, baseline + offset, align, font, shadow);
             DrawTextWithFallback(canvas, text, textX, baseline, align, font, paint);
         }
+
+        if (rotated) canvas.Restore();
     }
 
     private void DrawCenteredMessage(SKCanvas canvas, int w, int h, string message, SaverOptions o)

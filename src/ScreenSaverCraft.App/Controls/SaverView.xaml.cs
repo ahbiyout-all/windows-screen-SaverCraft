@@ -186,8 +186,11 @@ public partial class SaverView : UserControl
             : VerticalAlignment.Center;
         WatermarkStack.HorizontalAlignment = horizontal;
         WatermarkStack.VerticalAlignment = vertical;
-        var margin = Math.Max(8, 24 * ActualHeight / 1080);
-        WatermarkStack.Margin = new Thickness(margin);
+        var margin = Math.Clamp(_options.WatermarkMargin, 0, 120) * Math.Max(ActualHeight, 1) / 1080;
+        WatermarkStack.Margin = new Thickness(Math.Max(0, margin));
+        WatermarkStack.RenderTransformOrigin = new System.Windows.Point(0.5, 0.5);
+        WatermarkStack.RenderTransform = new System.Windows.Media.RotateTransform(
+            Math.Clamp(_options.WatermarkRotation, -45, 45));
         WatermarkOverlay.Opacity = opacity;
         WatermarkOverlay.Visibility = Visibility.Visible;
 
@@ -228,20 +231,27 @@ public partial class SaverView : UserControl
             WatermarkTextBlock.Text = text;
             WatermarkTextBlock.FontSize = Math.Max(8,
                 Math.Clamp(_options.WatermarkFontSize, 12, 96) * scale / dpi);
-            try { WatermarkTextBlock.FontFamily = new FontFamily(_options.FontFamilyName); } catch { }
+            var watermarkFont = string.IsNullOrWhiteSpace(_options.WatermarkFontFamily)
+                ? _options.FontFamilyName
+                : _options.WatermarkFontFamily;
+            try { WatermarkTextBlock.FontFamily = new FontFamily(watermarkFont); } catch { }
+            WatermarkTextBlock.FontWeight = _options.WatermarkBold ? FontWeights.Bold : FontWeights.Normal;
+            WatermarkTextBlock.FontStyle = _options.WatermarkItalic ? FontStyles.Italic : FontStyles.Normal;
             WatermarkTextBlock.Foreground = ReadableBrush(_options.WatermarkColor, _options.BackgroundColor);
             WatermarkTextBlock.HorizontalAlignment = horizontal;
             WatermarkTextBlock.TextAlignment = isLeft ? TextAlignment.Left
                 : isRight ? TextAlignment.Right
                 : TextAlignment.Center;
             WatermarkTextBlock.Margin = new Thickness(0, hasImage ? Math.Max(4, margin / 2) : 0, 0, 0);
-            WatermarkTextBlock.Effect = new System.Windows.Media.Effects.DropShadowEffect
-            {
-                Color = Colors.Black,
-                BlurRadius = 4,
-                ShadowDepth = 1,
-                Opacity = 0.8
-            };
+            WatermarkTextBlock.Effect = _options.WatermarkShadow
+                ? new System.Windows.Media.Effects.DropShadowEffect
+                {
+                    Color = Colors.Black,
+                    BlurRadius = 4,
+                    ShadowDepth = 1,
+                    Opacity = 0.8
+                }
+                : null;
             WatermarkTextBlock.Visibility = Visibility.Visible;
         }
         else
