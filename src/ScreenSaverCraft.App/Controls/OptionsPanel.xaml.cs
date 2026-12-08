@@ -128,6 +128,17 @@ public partial class OptionsPanel : UserControl
         return changed;
     }
 
+    /// <summary>현재 템플릿의 시각 옵션을 기본값으로 되돌린다. 문구·글꼴·미디어·잠금·최대 FPS는 유지한다.</summary>
+    public int ResetDefaultOptions()
+    {
+        var changed = OptionRandomizer.ResetToDefaults(_options);
+        _randomized = false;
+        _appliedPresetId = TemplatePresetCatalog.MatchId(_options, _options.Template);
+        Rebuild();
+        Notify();
+        return changed;
+    }
+
     private static TextBlock CreateLabel(OptionField field) => new()
     {
         Text = field.Label,

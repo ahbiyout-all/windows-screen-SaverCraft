@@ -96,6 +96,14 @@ public partial class EditorWindow : Window
         UpdateStatus($"옵션 {changed}개를 무작위로 바꿨습니다. 문구·미디어·잠금은 유지했습니다.");
     }
 
+    private void ResetDefaults_Click(object sender, RoutedEventArgs e)
+    {
+        var changed = OptionsPane.ResetDefaultOptions();
+        UpdateStatus(changed == 0
+            ? "이미 기본값입니다. 문구·글꼴·미디어·잠금·최대 FPS는 유지했습니다."
+            : $"옵션 {changed}개를 기본값으로 되돌렸습니다. 문구·글꼴·미디어·잠금·최대 FPS는 유지했습니다.");
+    }
+
     private void Name_Changed(object sender, TextChangedEventArgs e)
     {
         if (_loading) return;

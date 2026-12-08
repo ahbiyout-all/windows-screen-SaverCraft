@@ -2164,6 +2164,51 @@ try
     using (var randomBitmap = RenderBitmap(randomRender, 10_000))
         Check(randomBitmap.Width > 0 && randomBitmap.Height > 0, "랜덤 주사위 결과 렌더링");
 
+    // 기본값 버튼: 무작위·수동 변경을 새 프로젝트 기본값으로 되돌리되 개인 설정은 보존한다.
+    var resetPreservedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "Text", "FontFamilyName", "MediaFiles", "LockOnExit", "MaxFps"
+    };
+    var resetToDefaultsOk = true;
+    var resetPreservedOk = true;
+    var resetChangedOk = true;
+    var resetSeed = 7000;
+    foreach (var template in Templates.All)
+    {
+        var resetOptions = ScreenSaverProject.CreateDefault(template).Options;
+        resetOptions.Text = "기본값 테스트 문구";
+        resetOptions.FontFamilyName = "Malgun Gothic";
+        resetOptions.LockOnExit = true;
+        resetOptions.MaxFps = 42;
+        resetOptions.MediaFiles.Add("asset.png");
+        OptionRandomizer.Randomize(resetOptions, new Random(resetSeed++));
+
+        var resetChanged = OptionRandomizer.ResetToDefaults(resetOptions);
+        resetChangedOk &= resetChanged > 0;
+        resetPreservedOk &= resetOptions.Template == template &&
+            resetOptions.Text == "기본값 테스트 문구" &&
+            resetOptions.FontFamilyName == "Malgun Gothic" &&
+            resetOptions.LockOnExit && resetOptions.MaxFps == 42 &&
+            resetOptions.MediaFiles.SequenceEqual(["asset.png"]);
+
+        var expectedDefaults = ScreenSaverProject.CreateDefault(template).Options;
+        AiProjectValidator.NormalizeOptions(expectedDefaults, template);
+        foreach (var field in OptionSchema.For(template))
+        {
+            if (resetPreservedKeys.Contains(field.Key)) continue;
+            var current = typeof(SaverOptions).GetProperty(field.Key)?.GetValue(resetOptions);
+            var expected = typeof(SaverOptions).GetProperty(field.Key)?.GetValue(expectedDefaults);
+            resetToDefaultsOk &= string.Equals(
+                Convert.ToString(current, System.Globalization.CultureInfo.InvariantCulture),
+                Convert.ToString(expected, System.Globalization.CultureInfo.InvariantCulture),
+                StringComparison.Ordinal);
+        }
+        resetChangedOk &= OptionRandomizer.ResetToDefaults(resetOptions) == 0;
+    }
+    Check(resetChangedOk, "기본값 버튼이 무작위 옵션을 실제로 되돌림");
+    Check(resetPreservedOk, "기본값 버튼이 문구·글꼴·미디어·잠금·성능·템플릿 보존");
+    Check(resetToDefaultsOk, "기본값 버튼이 모든 템플릿의 시각 옵션을 기본값으로 복원");
+
     var fireworkNorm = ScreenSaverProject.CreateDefault(Templates.Fireworks).Options;
     fireworkNorm.FireworkShape = "dragon";
     fireworkNorm.FireworkSecondary = true;

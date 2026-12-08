@@ -95,6 +95,12 @@
                                 AutomationProperties.AutomationId="RandomizeButton"
                                 AutomationProperties.Name="옵션 무작위"
                                 ToolTip="현재 템플릿의 시각 옵션을 무작위로 바꿉니다. 문구·미디어·잠금은 유지합니다" />
+                        <Button x:Name="ResetDefaultsButton" DockPanel.Dock="Right" Content="↺ 기본값"
+                                Click="ResetDefaults_Click" Background="#FF37474F"
+                                FontWeight="SemiBold" Padding="9,3" Margin="0,0,0,0"
+                                AutomationProperties.AutomationId="ResetDefaultsButton"
+                                AutomationProperties.Name="기본값으로 되돌리기"
+                                ToolTip="현재 템플릿의 시각 옵션을 기본값으로 되돌립니다. 문구·글꼴·미디어·잠금·최대 FPS는 유지합니다" />
                         <TextBlock Text="옵션" Foreground="White" FontWeight="SemiBold"
                                    FontSize="14" VerticalAlignment="Center" />
                     </DockPanel>

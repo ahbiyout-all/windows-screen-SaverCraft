@@ -5,8 +5,9 @@
 | [VERSIONING.md](VERSIONING.md) | Semantic Versioning 2.0.0 규칙과 프로젝트 버전 관리 절차 |
 | [CHANGELOG.md](CHANGELOG.md) | 버전별 패치노트 전체 (최신 버전이 맨 위) |
 | [RELEASE.md](RELEASE.md) | 릴리스 절차 및 검증 체크리스트 |
-| [releases/v1.18.1.md](releases/v1.18.1.md) | 현재 버전의 상세 패치노트 |
-| [releases/v1.18.0.md](releases/v1.18.0.md) | 이전 버전의 상세 패치노트 |
+| [releases/v1.19.0.md](releases/v1.19.0.md) | 현재 버전의 상세 패치노트 |
+| [releases/v1.18.1.md](releases/v1.18.1.md) | 이전 버전의 상세 패치노트 |
+| [releases/v1.18.0.md](releases/v1.18.0.md) | 그 이전 버전의 상세 패치노트 |
 | [releases/v1.17.0.md](releases/v1.17.0.md) | 그 이전 버전의 상세 패치노트 |
 | [releases/v1.16.0.md](releases/v1.16.0.md) | 그 이전 버전의 상세 패치노트 |
 | [releases/v1.15.0.md](releases/v1.15.0.md) | 그 이전 버전의 상세 패치노트 |
@@ -28,6 +29,6 @@
 
 버전의 유일한 원본은 저장소 루트의 [`VERSION`](../VERSION) 파일입니다. 이 파일 한 곳만 수정하면 .NET 어셈블리, 설치 프로그램, About 창, 문서에 동일한 버전이 반영됩니다.
 
-- 현재 버전: **1.18.1** (Semantic Versioning 2.0.0)
+- 현재 버전: **1.19.0** (Semantic Versioning 2.0.0)
 - 전체 변경 이력: [CHANGELOG.md](CHANGELOG.md)
 - 자아성찰 실행 기록: [self-review-log.md](self-review-log.md) (정적 불변식·스모크·실사용 검증을 기능별로 교차 반복)

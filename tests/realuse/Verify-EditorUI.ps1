@@ -213,6 +213,8 @@ try {
     # 1-0c. 옵션 패널 랜덤 주사위는 클릭할 때마다 새 조합을 적용하되 잠금은 유지한다.
     $randomizeButton = Find-ById $win 'RandomizeButton' ([System.Windows.Automation.ControlType]::Button)
     Check ($null -ne $randomizeButton) '옵션 랜덤 주사위 버튼 표시'
+    $resetDefaultsButton = Find-ById $win 'ResetDefaultsButton' ([System.Windows.Automation.ControlType]::Button)
+    Check ($null -ne $resetDefaultsButton) '기본값 버튼 표시'
     if ($randomizeButton) {
         try {
             $countSlider = Find-ById $win 'OptionCount' ([System.Windows.Automation.ControlType]::Slider)
@@ -261,17 +263,46 @@ try {
             $countRangeAfter = $countSliderAfter.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern)
             $countSecond = [math]::Round($countRangeAfter.Current.Value)
             Check ($countSecond -ne $beforeSecond) '랜덤 주사위 재클릭으로 새로운 옵션'
+
+            # 기본값 버튼은 현재 개수를 새 프로젝트 기본값(160)으로 되돌려야 한다.
+            $resetDefaultsButton = Find-ById $win 'ResetDefaultsButton' ([System.Windows.Automation.ControlType]::Button)
+            if ($null -eq $resetDefaultsButton) { throw '기본값 버튼을 찾을 수 없습니다.' }
+            $countBeforeReset = Find-ById $win 'OptionCount' ([System.Windows.Automation.ControlType]::Slider)
+            if ($null -eq $countBeforeReset) { throw '기본값 확인용 OptionCount를 찾을 수 없습니다.' }
+            $countBeforeReset.GetCurrentPattern(
+                [System.Windows.Automation.RangeValuePattern]::Pattern).SetValue(321)
+            $resetDefaultsButton.GetCurrentPattern(
+                [System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            $countAfterReset = Wait-For {
+                $element = Find-ById $win 'OptionCount' ([System.Windows.Automation.ControlType]::Slider)
+                if ($null -eq $element) { return }
+                $range = $element.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern)
+                if ([math]::Round($range.Current.Value) -eq 160) { $element }
+            } 5000
+            Check ($null -ne $countAfterReset) '기본값 버튼으로 옵션 되돌림'
+
+            if ($lockCheck -and $null -ne $lockBefore) {
+                $lockAfterReset = Find-ById $win 'OptionLockOnExit' ([System.Windows.Automation.ControlType]::CheckBox)
+                $lockStateAfterReset = $lockAfterReset.GetCurrentPattern(
+                    [System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState
+                Check ($lockStateAfterReset -eq $lockBefore) '기본값 버튼이 종료 시 잠금 설정 보존'
+            }
+            else { Check $false '기본값 버튼이 종료 시 잠금 설정 보존' }
         }
         catch {
             Check $false '랜덤 주사위 클릭으로 옵션 값 변경'
             Check $false '랜덤 주사위가 종료 시 잠금 설정 보존'
             Check $false '랜덤 주사위 재클릭으로 새로운 옵션'
+            Check $false '기본값 버튼으로 옵션 되돌림'
+            Check $false '기본값 버튼이 종료 시 잠금 설정 보존'
         }
     }
     else {
         Check $false '랜덤 주사위 클릭으로 옵션 값 변경'
         Check $false '랜덤 주사위가 종료 시 잠금 설정 보존'
         Check $false '랜덤 주사위 재클릭으로 새로운 옵션'
+        Check $false '기본값 버튼으로 옵션 되돌림'
+        Check $false '기본값 버튼이 종료 시 잠금 설정 보존'
     }
 
     # 1-1. 상단 대기(초)를 마우스로 선택할 수 있어야 한다.

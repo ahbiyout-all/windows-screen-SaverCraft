@@ -6,7 +6,7 @@ using System.Globalization;
 namespace ScreenSaverCraft.App.Options;
 
 /// <summary>
-/// 현재 템플릿의 시각 옵션을 무작위로 다시 고른다.
+/// 현재 템플릿의 시각 옵션을 무작위로 다시 고르거나 기본값으로 되돌린다.
 /// 사용자가 입력한 문구·글꼴, 미디어 목록, 종료 시 잠금, 최대 FPS는 그대로 유지한다.
 /// </summary>
 internal static class OptionRandomizer
@@ -60,6 +60,26 @@ internal static class OptionRandomizer
         if (string.Equals(Signature(options, fields), Signature(options, fields, before), StringComparison.Ordinal))
             ForceChange(options, fields, rng);
 
+        return fields.Count(field => !Equals(before[field.Key], GetValue(options, field.Key)));
+    }
+
+    /// <summary>현재 템플릿의 시각 옵션을 새 프로젝트 기본값으로 되돌린다.</summary>
+    public static int ResetToDefaults(SaverOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        var fields = OptionSchema.For(options.Template);
+        var defaults = ScreenSaverProject.CreateDefault(options.Template).Options;
+        AiProjectValidator.NormalizeOptions(defaults, options.Template);
+        var before = fields.ToDictionary(field => field.Key, field => GetValue(options, field.Key));
+
+        foreach (var field in fields)
+        {
+            if (PreservedKeys.Contains(field.Key)) continue;
+            if (GetValue(defaults, field.Key) is { } value) SetValue(options, field.Key, value);
+        }
+
+        AiProjectValidator.NormalizeOptions(options, options.Template);
+        NormalizeCrossFields(options, fields);
         return fields.Count(field => !Equals(before[field.Key], GetValue(options, field.Key)));
     }
 

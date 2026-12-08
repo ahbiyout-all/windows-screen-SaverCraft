@@ -314,18 +314,28 @@ function Test-StaticInvariants {
     $editorCode = Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml.cs'
     Assert ($editorXaml -match 'AutomationProperties.AutomationId="RandomizeButton"' -and
             $editorXaml -match 'Click="Randomize_Click"') '옵션 랜덤 주사위 버튼'
+    Assert ($editorXaml -match 'AutomationProperties.AutomationId="ResetDefaultsButton"' -and
+            $editorXaml -match 'Click="ResetDefaults_Click"') '옵션 기본값 버튼'
     Assert ($editorCode -match 'Randomize_Click' -and $editorCode -match 'OptionsPane\.RandomizeOptions') `
         '옵션 랜덤 주사위 클릭 처리'
+    Assert ($editorCode -match 'ResetDefaults_Click' -and $editorCode -match 'OptionsPane\.ResetDefaultOptions') `
+        '옵션 기본값 버튼 클릭 처리'
     Assert ($optionsCode -match 'public int RandomizeOptions' -and
             $optionsCode -match 'OptionRandomizer\.Randomize' -and
             $optionsCode -match 'Rebuild\(\);' -and $optionsCode -match 'Notify\(\);') `
         '랜덤 옵션 재생성·UI 반영·프리뷰 알림'
+    Assert ($optionsCode -match 'public int ResetDefaultOptions' -and
+            $optionsCode -match 'OptionRandomizer\.ResetToDefaults' -and
+            $optionsCode -match 'TemplatePresetCatalog\.MatchId') `
+        '기본값 복원·프리셋 매칭·UI 반영'
     $randomizerSource = Read-Text 'src\ScreenSaverCraft.App\Options\OptionRandomizer.cs'
     Assert ($randomizerSource -match '"Text"' -and $randomizerSource -match '"FontFamilyName"' -and
             $randomizerSource -match '"MediaFiles"' -and $randomizerSource -match '"LockOnExit"' -and
             $randomizerSource -match '"MaxFps"') '랜덤 주사위 보존 항목'
     Assert ((Read-Text 'tests\realuse\Verify-EditorUI.ps1') -match 'RandomizeButton') `
         '랜덤 주사위 UI 실사용 검증 포함'
+    Assert ((Read-Text 'tests\realuse\Verify-EditorUI.ps1') -match 'ResetDefaultsButton') `
+        '기본값 버튼 UI 실사용 검증 포함'
 
     $validatorCode = Read-Text 'src\ScreenSaverCraft.App\Ai\AiProjectValidator.cs'
     Assert ($validatorCode -match 'string PresetId' -and $validatorCode -match 'preset\.Name') `
@@ -499,6 +509,9 @@ function Test-StaticInvariants {
     Assert ($smokeCode -match '랜덤 주사위 클릭할 때마다 새로운 옵션 조합' -and
             $smokeCode -match '랜덤 주사위가 스키마 범위·형식·허용 값 유지') `
         '랜덤 주사위 스모크 테스트 포함'
+    Assert ($smokeCode -match '기본값 버튼이 모든 템플릿의 시각 옵션을 기본값으로 복원' -and
+            $smokeCode -match '기본값 버튼이 문구·글꼴·미디어·잠금·성능·템플릿 보존') `
+        '기본값 버튼 스모크 테스트 포함'
 
     foreach ($file in @('publish\Windows Screen SaverCraft.exe', 'publish\Windows Screen SaverCraft.scr',
                         'installer\output\Windows Screen SaverCraft Setup.exe')) {
