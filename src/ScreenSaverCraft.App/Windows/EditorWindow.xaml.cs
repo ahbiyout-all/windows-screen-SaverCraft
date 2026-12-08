@@ -30,7 +30,7 @@ public partial class EditorWindow : Window
         PreviewView.Options = _project.Options;
         OptionsPane.SetOptions(_project.Options);
         OptionsPane.OptionsChanged += MarkProjectChanged;
-        // 미디어는 같은 SaverOptions 객체의 목록을 직접 수정하므로 프리뷰에 소스 재설정을 알린다.
+        // 미디어 목록은 OptionsPanel이 직접 수정하므로 변경 시 프리뷰에 소스 재설정을 알린다.
         OptionsPane.MediaChanged += () => PreviewView.Refresh();
         TemplateList.SelectedIndex = 0;
         NameBox.Text = _project.Name;
@@ -83,9 +83,10 @@ public partial class EditorWindow : Window
     private void Template_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loading || TemplateList.SelectedItem is not TemplateInfo info) return;
-        _project.Options.Template = info.Id;
+        // 이전 템플릿 값은 스냅샷으로 저장하고, 대상 템플릿의 저장본(없으면 기본값)을 적용한다.
+        if (!_project.ApplyTemplateOptions(info.Id)) return;
         OptionsPane.SetOptions(_project.Options);
-        // 템플릿도 같은 옵션 객체를 수정하므로 영상 레이어를 다시 구성한다.
+        PreviewView.Options = _project.Options;
         PreviewView.Refresh();
         MarkProjectChanged();
     }
@@ -255,7 +256,7 @@ public partial class EditorWindow : Window
         var mediaWarning = string.Empty;
         if (assets.Count > 0)
         {
-            mediaApplied = MediaProjectApplier.Apply(project.Options, assets, dialog.GenerationPrompt);
+            mediaApplied = MediaProjectApplier.Apply(project, assets, dialog.GenerationPrompt);
             if (mediaApplied.AddedCount == 0)
             {
                 // 미디어를 붙이지 못해도 AI가 만든 텍스트 프로젝트는 버리지 않는다.
@@ -266,6 +267,7 @@ public partial class EditorWindow : Window
         }
 
         _project = project;
+        _project.CaptureCurrentTemplateOptions();
         _currentFilePath = null;
         _exportedPath = null;
         var templateId = mediaApplied?.Template ?? _project.Options.Template;
@@ -316,7 +318,7 @@ public partial class EditorWindow : Window
 
         var assets = dialog.GeneratedAssets.ToList();
         if (assets.Count == 0) return;
-        var applied = MediaProjectApplier.Apply(_project.Options, assets, dialog.GenerationPrompt);
+        var applied = MediaProjectApplier.Apply(_project, assets, dialog.GenerationPrompt);
         if (applied.AddedCount == 0)
         {
             UpdateStatus("생성 결과를 추가할 수 없습니다. 안전한 내부 자산인지 확인해 주세요.");

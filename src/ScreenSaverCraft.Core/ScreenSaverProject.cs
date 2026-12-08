@@ -10,6 +10,10 @@ public sealed class ScreenSaverProject
     public int IdleSeconds { get; set; } = 600;
     public SaverOptions Options { get; set; } = new();
 
+    /// <summary>템플릿별로 마지막으로 사용한 옵션 스냅샷. 키는 템플릿 ID다.</summary>
+    public Dictionary<string, SaverOptions> TemplateOptions { get; set; } =
+        new(StringComparer.OrdinalIgnoreCase);
+
     public static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -19,7 +23,86 @@ public sealed class ScreenSaverProject
 
     public static ScreenSaverProject CreateDefault(string template = Templates.Starfield)
     {
-        var options = new SaverOptions { Template = template };
-        return new ScreenSaverProject { Options = options };
+        var project = new ScreenSaverProject
+        {
+            Options = new SaverOptions { Template = template }
+        };
+        project.CaptureCurrentTemplateOptions();
+        return project;
     }
+
+    /// <summary>현재 활성 옵션 객체를 해당 템플릿의 스냅샷으로 저장한다.</summary>
+    public bool CaptureCurrentTemplateOptions()
+    {
+        if (Options is null) return false;
+        var key = CanonicalTemplate(Options.Template) ?? Options.Template;
+        if (string.IsNullOrWhiteSpace(key)) return false;
+        TemplateOptions ??= new Dictionary<string, SaverOptions>(StringComparer.OrdinalIgnoreCase);
+        var clone = Options.Clone();
+        clone.Template = key;
+        clone.MediaFiles ??= [];
+        TemplateOptions[key] = clone;
+        return true;
+    }
+
+    /// <summary>
+    /// 저장된 템플릿 옵션의 복사본을 돌려준다. 저장본이 없으면 해당 템플릿의 기본값을 사용한다.
+    /// 종료 시 잠금과 최대 FPS는 템플릿별 시각 옵션이 아니라 현재 프로젝트의 전역 설정으로 유지한다.
+    /// </summary>
+    public SaverOptions GetTemplateOptions(string template)
+    {
+        var key = CanonicalTemplate(template);
+        if (key is null) return Options?.Clone() ?? new SaverOptions();
+
+        SaverOptions result;
+        if (TemplateOptions is not null &&
+            TemplateOptions.TryGetValue(key, out var stored) && stored is not null)
+        {
+            result = stored.Clone();
+        }
+        else
+        {
+            result = new SaverOptions { Template = key };
+        }
+
+        result.Template = key;
+        result.MediaFiles ??= [];
+        if (Options is not null)
+        {
+            result.LockOnExit = Options.LockOnExit;
+            result.MaxFps = Options.MaxFps;
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// 현재 템플릿 옵션을 저장한 뒤 대상 템플릿의 저장본(없으면 기본값)을 활성 옵션으로 적용한다.
+    /// </summary>
+    public bool ApplyTemplateOptions(string template)
+    {
+        var key = CanonicalTemplate(template);
+        if (key is null || Options is null) return false;
+
+        CaptureCurrentTemplateOptions();
+        Options = GetTemplateOptions(key);
+        CaptureCurrentTemplateOptions();
+        return true;
+    }
+
+    /// <summary>현재 템플릿과 모든 템플릿 스냅샷에 들어 있는 미디어 자산 이름을 돌려준다.</summary>
+    public IEnumerable<string> AllMediaFiles()
+    {
+        if (Options?.MediaFiles is { } current)
+            foreach (var asset in current) yield return asset;
+
+        if (TemplateOptions is null) yield break;
+        foreach (var snapshot in TemplateOptions.Values)
+        {
+            if (snapshot?.MediaFiles is not { } files) continue;
+            foreach (var asset in files) yield return asset;
+        }
+    }
+
+    private static string? CanonicalTemplate(string? template) =>
+        Templates.All.FirstOrDefault(t => string.Equals(t, template, StringComparison.OrdinalIgnoreCase));
 }

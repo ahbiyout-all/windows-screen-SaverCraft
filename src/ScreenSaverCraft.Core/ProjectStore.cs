@@ -76,7 +76,29 @@ public static class ProjectStore
             !Templates.All.Contains(project.Options.Template, StringComparer.Ordinal))
             project.Options.Template = Templates.Starfield;
         SanitizeNumbers(project.Options);
+        NormalizeTemplateOptions(project);
+        project.CaptureCurrentTemplateOptions();
         return project;
+    }
+
+    private static void NormalizeTemplateOptions(ScreenSaverProject project)
+    {
+        project.TemplateOptions ??= new Dictionary<string, SaverOptions>(StringComparer.OrdinalIgnoreCase);
+        var cleaned = new Dictionary<string, SaverOptions>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in project.TemplateOptions)
+        {
+            var key = Templates.All.FirstOrDefault(t =>
+                string.Equals(t, pair.Key, StringComparison.OrdinalIgnoreCase));
+            if (key is null) continue;
+            var snapshot = pair.Value ?? new SaverOptions { Template = key };
+            snapshot.Template = key;
+            snapshot.MediaFiles ??= [];
+            snapshot.MediaFiles = snapshot.MediaFiles
+                .Where(name => !string.IsNullOrWhiteSpace(name)).ToList();
+            SanitizeNumbers(snapshot);
+            cleaned[key] = snapshot;
+        }
+        project.TemplateOptions = cleaned;
     }
 
     /// <summary>
@@ -125,8 +147,9 @@ public static class ProjectStore
                     writer.Write(configJson);
 
                 // 엔트리 이름은 파일명이므로 중복 제거도 파일명 기준으로 해야 ZIP에 같은 엔트리가 두 번 생기지 않는다.
+                // 템플릿별 스냅샷에 남은 미디어도 현재 템플릿과 함께 패키지에 포함한다.
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var asset in project.Options.MediaFiles)
+                foreach (var asset in project.AllMediaFiles())
                 {
                     var name = Path.GetFileName(asset);
                     var source = ResolveMedia(asset);
@@ -314,8 +337,9 @@ public static class ProjectStore
             using (var writer = new StreamWriter(configEntry.Open())) writer.Write(json);
 
             // 엔트리 이름은 파일명이므로 중복 제거도 파일명 기준으로 해야 ZIP에 같은 엔트리가 두 번 생기지 않는다.
+            // 템플릿별 스냅샷에 남은 미디어도 현재 템플릿과 함께 패키지에 포함한다.
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var asset in project.Options.MediaFiles)
+            foreach (var asset in project.AllMediaFiles())
             {
                 var name = Path.GetFileName(asset);
                 var source = ResolveMedia(asset);

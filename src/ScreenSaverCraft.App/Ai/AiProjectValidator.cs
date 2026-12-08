@@ -92,6 +92,7 @@ internal static partial class AiProjectValidator
         }
 
         NormalizeCrossFields(project.Options, template, recorded);
+        project.CaptureCurrentTemplateOptions();
         changes = recorded;
         return project;
     }

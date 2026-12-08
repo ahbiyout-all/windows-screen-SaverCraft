@@ -99,6 +99,39 @@ internal static class MediaProjectApplier
         return new MediaApplyResult(target, candidates.Count, preset.Id, summary);
     }
 
+    /// <summary>
+    /// 기존 프로젝트에 미디어를 적용할 때 대상 템플릿의 저장본을 먼저 적용한다.
+    /// 추가할 자산이 없으면 현재 템플릿을 바꾸지 않는다.
+    /// </summary>
+    public static MediaApplyResult Apply(
+        ScreenSaverProject project, IReadOnlyList<MediaGeneratedAsset> assets, string prompt)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        if (assets.Count == 0)
+            return new MediaApplyResult(project.Options.Template, 0, TemplatePresetCatalog.Base, string.Empty);
+
+        var valid = assets.FirstOrDefault(a => IsInternalAsset(
+            a.AssetName, a.Kind == MediaKind.Image ? ImageExtensions : VideoExtensions));
+        if (valid is null)
+            return new MediaApplyResult(project.Options.Template, 0, TemplatePresetCatalog.Base,
+                " (안전한 내부 자산이 없어 미디어 목록과 옵션을 바꾸지 않았습니다.)");
+
+        var target = valid.Kind == MediaKind.Image ? Templates.Slideshow : Templates.Video;
+        var targetOptions = project.GetTemplateOptions(target);
+        var extensions = valid.Kind == MediaKind.Image ? ImageExtensions : VideoExtensions;
+        var seen = new HashSet<string>(targetOptions.MediaFiles, StringComparer.OrdinalIgnoreCase);
+        var hasCandidate = assets.Any(a =>
+            a.Kind == valid.Kind && IsInternalAsset(a.AssetName, extensions) && seen.Add(a.AssetName));
+        if (!hasCandidate)
+            return new MediaApplyResult(project.Options.Template, 0, TemplatePresetCatalog.Base,
+                " (이미 모두 추가된 미디어여서 옵션을 바꾸지 않았습니다.)");
+
+        project.ApplyTemplateOptions(target);
+        var result = Apply(project.Options, assets, prompt);
+        if (result.AddedCount > 0) project.CaptureCurrentTemplateOptions();
+        return result;
+    }
+
     private static bool IsInternalAsset(string name, HashSet<string> extensions)
     {
         if (string.IsNullOrWhiteSpace(name) || !Path.GetFileName(name).Equals(name, StringComparison.Ordinal)) return false;

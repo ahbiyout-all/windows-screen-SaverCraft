@@ -305,6 +305,86 @@ try {
         Check $false '기본값 버튼이 종료 시 잠금 설정 보존'
     }
 
+    # 1-0d. 템플릿마다 마지막 옵션값을 따로 저장하고 복귀 시 적용한다.
+    try {
+        $templateLock = Find-ById $win 'OptionLockOnExit' ([System.Windows.Automation.ControlType]::CheckBox)
+        if ($null -eq $templateLock) { throw '템플릿 전환 확인용 잠금 옵션을 찾을 수 없습니다.' }
+        $templateLockBefore = $templateLock.GetCurrentPattern(
+            [System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState
+
+        $templateList = Find-ById $win 'TemplateList'
+        if ($null -eq $templateList) { throw '템플릿 목록을 찾을 수 없습니다.' }
+        $templateItems = @($templateList.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                [System.Windows.Automation.ControlType]::ListItem)))
+        if ($templateItems.Count -lt 2) { throw '템플릿 목록 항목을 찾을 수 없습니다.' }
+
+        $templateItems[0].GetCurrentPattern(
+            [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $starSlider = Wait-For {
+            Find-ById $win 'OptionCount' ([System.Windows.Automation.ControlType]::Slider)
+        } 5000
+        if ($null -eq $starSlider) { throw '별빛 옵션 개수를 찾을 수 없습니다.' }
+        $starSlider.GetCurrentPattern(
+            [System.Windows.Automation.RangeValuePattern]::Pattern).SetValue(320)
+        $starSet = Wait-For {
+            $element = Find-ById $win 'OptionCount' ([System.Windows.Automation.ControlType]::Slider)
+            if ($null -eq $element) { return }
+            $range = $element.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern)
+            if ([math]::Round($range.Current.Value) -eq 320) { $element }
+        } 5000
+        Check ($null -ne $starSet) '템플릿별 옵션 저장: 별빛 개수 변경'
+
+        $templateList = Find-ById $win 'TemplateList'
+        $templateItems = @($templateList.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                [System.Windows.Automation.ControlType]::ListItem)))
+        $templateItems[1].GetCurrentPattern(
+            [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $bubbleSlider = Wait-For {
+            $element = Find-ById $win 'OptionCount' ([System.Windows.Automation.ControlType]::Slider)
+            if ($null -eq $element) { return }
+            $range = $element.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern)
+            if ([math]::Round($range.Current.Value) -eq 160) { $element }
+        } 5000
+        Check ($null -ne $bubbleSlider) '템플릿 전환 시 버블 옵션 복원'
+
+        $templateList = Find-ById $win 'TemplateList'
+        $templateItems = @($templateList.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                [System.Windows.Automation.ControlType]::ListItem)))
+        $templateItems[0].GetCurrentPattern(
+            [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $starRestored = Wait-For {
+            $element = Find-ById $win 'OptionCount' ([System.Windows.Automation.ControlType]::Slider)
+            if ($null -eq $element) { return }
+            $range = $element.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern)
+            if ([math]::Round($range.Current.Value) -eq 320) { $element }
+        } 5000
+        Check ($null -ne $starRestored) '템플릿 복귀 시 별빛 옵션 복원'
+
+        $templateList = Find-ById $win 'TemplateList'
+        $templateItems = @($templateList.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                [System.Windows.Automation.ControlType]::ListItem)))
+        $templateItems[1].GetCurrentPattern(
+            [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $templateLockAfter = Find-ById $win 'OptionLockOnExit' ([System.Windows.Automation.ControlType]::CheckBox)
+        $templateLockStateAfter = $templateLockAfter.GetCurrentPattern(
+            [System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState
+        Check ($templateLockStateAfter -eq $templateLockBefore) '템플릿 전환 시 종료 시 잠금 유지'
+    }
+    catch {
+        Check $false '템플릿별 옵션 저장: 별빛 개수 변경'
+        Check $false '템플릿 전환 시 버블 옵션 복원'
+        Check $false '템플릿 복귀 시 별빛 옵션 복원'
+        Check $false '템플릿 전환 시 종료 시 잠금 유지'
+    }
+
     # 1-1. 상단 대기(초)를 마우스로 선택할 수 있어야 한다.
     $idleBox = Find-ById $win 'IdleBox' ([System.Windows.Automation.ControlType]::ComboBox)
     Check ($null -ne $idleBox) '대기(초) 클릭 선택형 콤보박스 표시'

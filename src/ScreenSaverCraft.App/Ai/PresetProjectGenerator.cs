@@ -121,6 +121,7 @@ internal static class PresetProjectGenerator
         ApplyAdjectives(options, analysis.Adjectives, template);
         // 이 값들은 Validate를 거치지 않고 바로 적용되므로 스키마 Step에 맞춘다.
         AiProjectValidator.NormalizeOptions(options, template);
+        project.CaptureCurrentTemplateOptions();
         return project;
     }
 

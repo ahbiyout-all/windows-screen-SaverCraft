@@ -336,6 +336,21 @@ function Test-StaticInvariants {
         '랜덤 주사위 UI 실사용 검증 포함'
     Assert ((Read-Text 'tests\realuse\Verify-EditorUI.ps1') -match 'ResetDefaultsButton') `
         '기본값 버튼 UI 실사용 검증 포함'
+    Assert ($editorCode -match 'ApplyTemplateOptions\(info\.Id\)' -and
+            $editorCode -match 'PreviewView\.Options = _project\.Options') `
+        '템플릿 전환 시 저장본 적용과 프리뷰 바인딩'
+    $projectSource = Read-Text 'src\ScreenSaverCraft.Core\ScreenSaverProject.cs'
+    Assert ($projectSource -match 'TemplateOptions' -and
+            $projectSource -match 'CaptureCurrentTemplateOptions' -and
+            $projectSource -match 'ApplyTemplateOptions' -and
+            $projectSource -match 'GetTemplateOptions' -and
+            $projectSource -match 'LockOnExit' -and $projectSource -match 'MaxFps') `
+        '템플릿별 옵션 스냅샷 저장·적용, 잠금·FPS 전역 유지'
+    Assert ((Read-Text 'src\ScreenSaverCraft.Core\ProjectStore.cs') -match 'NormalizeTemplateOptions' -and
+            (Read-Text 'src\ScreenSaverCraft.Core\ProjectStore.cs') -match 'AllMediaFiles') `
+        '템플릿별 옵션 정규화와 스냅샷 미디어 포함'
+    Assert ((Read-Text 'tests\realuse\Verify-EditorUI.ps1') -match '템플릿 복귀 시 별빛 옵션 복원') `
+        '템플릿별 옵션 UI 실사용 검증 포함'
 
     $validatorCode = Read-Text 'src\ScreenSaverCraft.App\Ai\AiProjectValidator.cs'
     Assert ($validatorCode -match 'string PresetId' -and $validatorCode -match 'preset\.Name') `
@@ -512,6 +527,9 @@ function Test-StaticInvariants {
     Assert ($smokeCode -match '기본값 버튼이 모든 템플릿의 시각 옵션을 기본값으로 복원' -and
             $smokeCode -match '기본값 버튼이 문구·글꼴·미디어·잠금·성능·템플릿 보존') `
         '기본값 버튼 스모크 테스트 포함'
+    Assert ($smokeCode -match '템플릿별 옵션이 프로젝트 파일에 저장·복원' -and
+            $smokeCode -match 'TemplateOptions 없는 구 프로젝트를 현재 템플릿 저장본으로 보정') `
+        '템플릿별 옵션 저장·구형식 호환 스모크 테스트 포함'
 
     foreach ($file in @('publish\Windows Screen SaverCraft.exe', 'publish\Windows Screen SaverCraft.scr',
                         'installer\output\Windows Screen SaverCraft Setup.exe')) {

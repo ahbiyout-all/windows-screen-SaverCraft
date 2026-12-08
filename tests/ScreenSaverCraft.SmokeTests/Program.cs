@@ -252,6 +252,60 @@ try
           advancedLoaded.Options.Shuffle && !advancedLoaded.Options.KenBurns &&
           Math.Abs(advancedLoaded.Options.GifFps - 12) < 0.001, "신규 옵션 왕복");
 
+    // 3-1. 템플릿마다 옵션값을 따로 저장하고 전환 시 저장본을 적용한다.
+    var perTemplate = ScreenSaverProject.CreateDefault(Templates.Starfield);
+    perTemplate.Options.Count = 201;
+    perTemplate.Options.Speed = 0.7;
+    perTemplate.Options.PrimaryColor = "#112233";
+    perTemplate.Options.BackgroundColor = "#010203";
+    perTemplate.Options.LockOnExit = true;
+    perTemplate.Options.MaxFps = 42;
+    Check(perTemplate.ApplyTemplateOptions(Templates.Bubbles) &&
+          perTemplate.Options.Template == Templates.Bubbles &&
+          perTemplate.Options.Count == 160 && Math.Abs(perTemplate.Options.BubbleLife - 6.0) < 0.001 &&
+          perTemplate.Options.PrimaryColor == "#FFFFFF" && perTemplate.Options.BackgroundColor == "#05070F" &&
+          perTemplate.Options.LockOnExit && perTemplate.Options.MaxFps == 42,
+        "템플릿 전환 시 대상 템플릿 기본값 적용, 잠금·FPS 전역 유지");
+    perTemplate.Options.Count = 222;
+    perTemplate.Options.BubbleLife = 9.0;
+    perTemplate.Options.BackgroundColor = "#040506";
+    Check(perTemplate.ApplyTemplateOptions(Templates.Starfield) &&
+          perTemplate.Options.Count == 201 && Math.Abs(perTemplate.Options.Speed - 0.7) < 0.001 &&
+          perTemplate.Options.PrimaryColor == "#112233" && perTemplate.Options.BackgroundColor == "#010203",
+        "별빛 템플릿 옵션 저장본 복원");
+    Check(perTemplate.ApplyTemplateOptions(Templates.Bubbles) &&
+          perTemplate.Options.Count == 222 && Math.Abs(perTemplate.Options.BubbleLife - 9.0) < 0.001 &&
+          perTemplate.Options.BackgroundColor == "#040506",
+        "버블 템플릿 옵션 저장본 복원");
+    Check(!perTemplate.ApplyTemplateOptions("unknown-template") &&
+          perTemplate.Options.Template == Templates.Bubbles,
+        "알 수 없는 템플릿 전환은 현재 옵션 유지");
+
+    perTemplate.ApplyTemplateOptions(Templates.ClockText);
+    perTemplate.Options.Text = "시계 전용 문구";
+    perTemplate.Options.Count = 333;
+    perTemplate.ApplyTemplateOptions(Templates.Slideshow);
+    perTemplate.Options.SlideDuration = 8.5;
+    perTemplate.Options.MediaFiles.Add(asset);
+    var perTemplatePath = Path.Combine(work, "per-template.ssproj");
+    ProjectStore.Save(perTemplate, perTemplatePath);
+    var perTemplateLoaded = ProjectStore.Load(perTemplatePath);
+    Check(perTemplateLoaded.Options.Template == Templates.Slideshow &&
+          Math.Abs(perTemplateLoaded.Options.SlideDuration - 8.5) < 0.001 &&
+          perTemplateLoaded.Options.MediaFiles.SequenceEqual([asset]) &&
+          perTemplateLoaded.TemplateOptions.TryGetValue(Templates.Starfield, out var savedStar) &&
+          savedStar.Count == 201 &&
+          perTemplateLoaded.TemplateOptions.TryGetValue(Templates.Bubbles, out var savedBubbles) &&
+          savedBubbles.Count == 222 &&
+          perTemplateLoaded.TemplateOptions.TryGetValue(Templates.ClockText, out var savedClock) &&
+          savedClock.Text == "시계 전용 문구" && savedClock.Count == 333,
+        "템플릿별 옵션이 프로젝트 파일에 저장·복원");
+    Check(perTemplateLoaded.ApplyTemplateOptions(Templates.ClockText) &&
+          perTemplateLoaded.Options.Text == "시계 전용 문구" &&
+          perTemplateLoaded.ApplyTemplateOptions(Templates.Slideshow) &&
+          perTemplateLoaded.Options.MediaFiles.SequenceEqual([asset]),
+        "로드 후 템플릿별 문구·미디어 저장본 적용");
+
     // 4. 모든 템플릿 실제 렌더 (단색 화면이 아닌지 확인)
     foreach (var template in Templates.All)
     {
@@ -1180,6 +1234,15 @@ try
     Check(nullMediaProject.Options.MediaFiles.Count == 0, "null MediaFiles 보정");
     ProjectStore.Save(nullMediaProject, nullMediaPath);
 
+    var legacyTemplatePath = Path.Combine(work, "legacy-template-options.ssproj");
+    WriteConfigZip(legacyTemplatePath,
+        "{\"Name\":\"구형식\",\"Options\":{\"Template\":\"bubbles\",\"Count\":123,\"BubbleLife\":9.5}}");
+    var legacyTemplateProject = ProjectStore.Load(legacyTemplatePath);
+    Check(legacyTemplateProject.Options.Count == 123 &&
+          legacyTemplateProject.TemplateOptions.TryGetValue(Templates.Bubbles, out var legacySnapshot) &&
+          legacySnapshot.Count == 123 && Math.Abs(legacySnapshot.BubbleLife - 9.5) < 0.001,
+        "TemplateOptions 없는 구 프로젝트를 현재 템플릿 저장본으로 보정");
+
     // 8. 예약 장치 이름은 건너뛰고, 기존 미디어를 덮어쓸 때 백업을 남기지 않는다.
     static void WriteZip(string path, string json, params (string Name, byte[] Data)[] assets)
     {
@@ -1687,6 +1750,24 @@ try
     Check(guarded.AddedCount == 1 && guardedOptions.MediaFiles.SequenceEqual([guardedAsset.AssetName]) &&
           guardedOptions.MediaFiles.All(name => !name.Contains('/') && !name.Contains(':')),
         "중복·경로형 자산 이름은 미디어 목록에 넣지 않음");
+
+    var storedMediaProject = ScreenSaverProject.CreateDefault(Templates.ClockText);
+    storedMediaProject.Options.Text = "시계 전용 문구";
+    storedMediaProject.Options.Count = 301;
+    storedMediaProject.ApplyTemplateOptions(Templates.Slideshow);
+    storedMediaProject.Options.MediaFiles.Add(asset);
+    storedMediaProject.Options.SlideDuration = 8.5;
+    storedMediaProject.ApplyTemplateOptions(Templates.ClockText);
+    var storedMediaAsset = Asset(MediaKind.Image, Guid.NewGuid().ToString("N") + ".png", "사진");
+    var storedMediaApplied = MediaProjectApplier.Apply(storedMediaProject, [storedMediaAsset], "사진");
+    Check(storedMediaApplied.AddedCount == 1 &&
+          storedMediaProject.Options.Template == Templates.Slideshow &&
+          storedMediaProject.Options.MediaFiles.Contains(asset) &&
+          storedMediaProject.Options.MediaFiles.Contains(storedMediaAsset.AssetName),
+        "미디어 적용 시 대상 템플릿 저장본과 기존 미디어 유지");
+    Check(storedMediaProject.ApplyTemplateOptions(Templates.ClockText) &&
+          storedMediaProject.Options.Text == "시계 전용 문구" && storedMediaProject.Options.Count == 301,
+        "미디어 적용 후 이전 템플릿 옵션 복원");
 
     var presetRenderOk = true;
     foreach (var template in Templates.All)
