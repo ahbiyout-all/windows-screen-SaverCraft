@@ -16,6 +16,10 @@
                       SelectionChanged="Preset_SelectionChanged" />
             <TextBlock x:Name="PresetHint" Foreground="#FF8FA0B8" FontSize="11"
                        TextWrapping="Wrap" Margin="0,4,0,6" />
+            <TextBlock Text="색상 테마" Foreground="White" FontWeight="SemiBold" Margin="0,8,0,4" />
+            <WrapPanel x:Name="ColorThemePanel" />
+            <TextBlock Foreground="#FF8FA0B8" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,6"
+                       Text="테마를 누르면 배경·주 색상·보조 색상·팔레트에 바로 적용됩니다." />
             <StackPanel x:Name="FieldsPanel" />
         </StackPanel>
     </ScrollViewer>

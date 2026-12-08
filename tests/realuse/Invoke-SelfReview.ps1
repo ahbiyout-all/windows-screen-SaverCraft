@@ -351,6 +351,20 @@ function Test-StaticInvariants {
         '템플릿별 옵션 정규화와 스냅샷 미디어 포함'
     Assert ((Read-Text 'tests\realuse\Verify-EditorUI.ps1') -match '템플릿 복귀 시 별빛 옵션 복원') `
         '템플릿별 옵션 UI 실사용 검증 포함'
+    $colorThemeSource = Read-Text 'src\ScreenSaverCraft.App\Options\ColorThemes.cs'
+    Assert ($colorThemeSource -match 'ColorThemeCatalog' -and
+            $colorThemeSource -match '"aurora"' -and $colorThemeSource -match '"sunset"' -and
+            $colorThemeSource -match '"forest"' -and $colorThemeSource -match '"galaxy"' -and
+            $colorThemeSource -match 'OptionSchema\.For' -and
+            $colorThemeSource -match 'AiProjectValidator\.SetOption') `
+        '네 가지 색상 테마 정의와 스키마 기반 적용'
+    Assert ($optionsXaml -match 'ColorThemePanel' -and
+            $optionsCode -match 'BuildColorThemes' -and
+            $optionsCode -match 'int ApplyColorTheme' -and
+            $optionsCode -match 'ColorThemeCatalog\.Apply') `
+        '색상 테마 버튼 UI와 적용 처리'
+    Assert ((Read-Text 'tests\realuse\Verify-EditorUI.ps1') -match 'ColorThemeSunset') `
+        '색상 테마 UI 실사용 검증 포함'
 
     $validatorCode = Read-Text 'src\ScreenSaverCraft.App\Ai\AiProjectValidator.cs'
     Assert ($validatorCode -match 'string PresetId' -and $validatorCode -match 'preset\.Name') `
@@ -530,6 +544,9 @@ function Test-StaticInvariants {
     Assert ($smokeCode -match '템플릿별 옵션이 프로젝트 파일에 저장·복원' -and
             $smokeCode -match 'TemplateOptions 없는 구 프로젝트를 현재 템플릿 저장본으로 보정') `
         '템플릿별 옵션 저장·구형식 호환 스모크 테스트 포함'
+    Assert ($smokeCode -match '네 가지 색상 테마가 네 색상으로 정의됨' -and
+            $smokeCode -match '색상 테마가 현재 템플릿의 색상 옵션에만 적용됨') `
+        '네 가지 색상 테마 스모크 테스트 포함'
 
     foreach ($file in @('publish\Windows Screen SaverCraft.exe', 'publish\Windows Screen SaverCraft.scr',
                         'installer\output\Windows Screen SaverCraft Setup.exe')) {

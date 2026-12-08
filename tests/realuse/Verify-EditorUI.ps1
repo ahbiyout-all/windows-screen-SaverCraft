@@ -385,6 +385,39 @@ try {
         Check $false '템플릿 전환 시 종료 시 잠금 유지'
     }
 
+    # 1-0e. 네 가지 색상 테마 버튼을 눌러 현재 템플릿 색상에 적용한다.
+    $themeButtonsFound = 0
+    foreach ($themeId in @('ColorThemeAurora', 'ColorThemeSunset', 'ColorThemeForest', 'ColorThemeGalaxy')) {
+        if (Find-ById $win $themeId ([System.Windows.Automation.ControlType]::Button)) { $themeButtonsFound++ }
+    }
+    Check ($themeButtonsFound -eq 4) '네 가지 색상 테마 버튼 표시'
+    $sunsetThemeButton = Find-ById $win 'ColorThemeSunset' ([System.Windows.Automation.ControlType]::Button)
+    if ($sunsetThemeButton) {
+        try {
+            $sunsetThemeButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            $primaryAfterTheme = Wait-For {
+                $box = Find-ById $win 'OptionPrimaryColor'
+                if ($box -and (Get-Value $box) -eq '#FF8A65') { $box }
+            } 5000
+            Check ($null -ne $primaryAfterTheme) '색상 테마 클릭으로 주 색상 적용'
+            $lockAfterTheme = Find-ById $win 'OptionLockOnExit' ([System.Windows.Automation.ControlType]::CheckBox)
+            $lockStateAfterTheme = if ($lockAfterTheme) {
+                $lockAfterTheme.GetCurrentPattern(
+                    [System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState
+            } else { $null }
+            Check ($null -ne $templateLockBefore -and $lockStateAfterTheme -eq $templateLockBefore) `
+                '색상 테마가 종료 시 잠금 설정 보존'
+        }
+        catch {
+            Check $false '색상 테마 클릭으로 주 색상 적용'
+            Check $false '색상 테마가 종료 시 잠금 설정 보존'
+        }
+    }
+    else {
+        Check $false '색상 테마 클릭으로 주 색상 적용'
+        Check $false '색상 테마가 종료 시 잠금 설정 보존'
+    }
+
     # 1-1. 상단 대기(초)를 마우스로 선택할 수 있어야 한다.
     $idleBox = Find-ById $win 'IdleBox' ([System.Windows.Automation.ControlType]::ComboBox)
     Check ($null -ne $idleBox) '대기(초) 클릭 선택형 콤보박스 표시'

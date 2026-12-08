@@ -73,6 +73,7 @@ public partial class OptionsPanel : UserControl
             PresetCombo.SelectedItem = applied;
             PresetHint.Text = applied.Hint;
         }
+        BuildColorThemes();
         FieldsPanel.Children.Clear();
 
         foreach (var field in OptionSchema.For(_options.Template))
@@ -137,6 +138,64 @@ public partial class OptionsPanel : UserControl
         Rebuild();
         Notify();
         return changed;
+    }
+
+    /// <summary>선택한 네 가지 색상 테마를 현재 템플릿에서 쓰는 색상 옵션에 적용한다.</summary>
+    internal int ApplyColorTheme(ColorTheme theme)
+    {
+        var changed = ColorThemeCatalog.Apply(_options, theme);
+        _randomized = false;
+        _appliedPresetId = TemplatePresetCatalog.MatchId(_options, _options.Template);
+        Rebuild();
+        Notify();
+        return changed;
+    }
+
+    private void BuildColorThemes()
+    {
+        ColorThemePanel.Children.Clear();
+        foreach (var theme in ColorThemeCatalog.All)
+        {
+            var active = ColorThemeCatalog.IsActive(_options, theme);
+            var content = new StackPanel { Orientation = Orientation.Horizontal };
+            foreach (var color in theme.Colors)
+            {
+                content.Children.Add(new Border
+                {
+                    Width = 14,
+                    Height = 14,
+                    CornerRadius = new CornerRadius(3),
+                    BorderBrush = Brushes.WhiteSmoke,
+                    BorderThickness = new Thickness(1),
+                    Background = TryParseBrush(color),
+                    Margin = new Thickness(0, 0, 3, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                });
+            }
+            content.Children.Add(new TextBlock
+            {
+                Text = theme.Name,
+                Foreground = Brushes.White,
+                FontWeight = active ? FontWeights.Bold : FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(2, 0, 0, 0)
+            });
+
+            var button = new Button
+            {
+                Content = content,
+                Padding = new Thickness(8, 6, 8, 6),
+                Margin = new Thickness(0, 0, 6, 6),
+                BorderBrush = active ? Brushes.LightSkyBlue : Brushes.Gray,
+                BorderThickness = new Thickness(active ? 2 : 1),
+                ToolTip = $"{theme.Description}\n배경 {theme.Background} · 주 {theme.Primary} · 보조 {theme.Secondary} · 강조 {theme.Accent}"
+            };
+            AutomationProperties.SetAutomationId(button,
+                "ColorTheme" + char.ToUpperInvariant(theme.Id[0]) + theme.Id[1..]);
+            AutomationProperties.SetName(button, "색상 테마 " + theme.Name);
+            button.Click += (_, _) => ApplyColorTheme(theme);
+            ColorThemePanel.Children.Add(button);
+        }
     }
 
     private static TextBlock CreateLabel(OptionField field) => new()

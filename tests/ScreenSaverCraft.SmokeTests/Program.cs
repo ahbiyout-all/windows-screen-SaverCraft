@@ -2290,6 +2290,54 @@ try
     Check(resetPreservedOk, "기본값 버튼이 문구·글꼴·미디어·잠금·성능·템플릿 보존");
     Check(resetToDefaultsOk, "기본값 버튼이 모든 템플릿의 시각 옵션을 기본값으로 복원");
 
+    // 네 가지 색상 테마: 각 테마는 네 색상으로 정의하고 현재 템플릿 스키마의 색상 옵션에만 적용한다.
+    var colorThemesDefinedOk = ColorThemeCatalog.All.Count == 4 &&
+        ColorThemeCatalog.All.All(theme => theme.Colors.Count == 4 &&
+            theme.Colors.Distinct(StringComparer.OrdinalIgnoreCase).Count() == 4 &&
+            theme.Colors.All(color => System.Text.RegularExpressions.Regex.IsMatch(color, "^#[0-9A-Fa-f]{6}$")));
+    var colorThemeAppliedOk = true;
+    var colorThemePreservedOk = true;
+    foreach (var template in Templates.All)
+    {
+        foreach (var theme in ColorThemeCatalog.All)
+        {
+            var themeOptions = ScreenSaverProject.CreateDefault(template).Options;
+            themeOptions.Text = "테마 테스트 문구";
+            themeOptions.FontFamilyName = "Arial";
+            themeOptions.LockOnExit = true;
+            themeOptions.MaxFps = 42;
+            themeOptions.MediaFiles.Add("asset.png");
+            var beforePrimary = themeOptions.PrimaryColor;
+            var beforeSecondary = themeOptions.SecondaryColor;
+            var beforePalette = themeOptions.Palette;
+            var schemaKeys = OptionSchema.For(template).Select(field => field.Key)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            ColorThemeCatalog.Apply(themeOptions, theme);
+            colorThemeAppliedOk &= themeOptions.BackgroundColor == theme.Background &&
+                (!schemaKeys.Contains("PrimaryColor") || themeOptions.PrimaryColor == theme.Primary) &&
+                (schemaKeys.Contains("PrimaryColor") || themeOptions.PrimaryColor == beforePrimary) &&
+                (!schemaKeys.Contains("SecondaryColor") || themeOptions.SecondaryColor == theme.Secondary) &&
+                (schemaKeys.Contains("SecondaryColor") || themeOptions.SecondaryColor == beforeSecondary) &&
+                (!schemaKeys.Contains("Palette") || themeOptions.Palette == theme.Palette) &&
+                (schemaKeys.Contains("Palette") || themeOptions.Palette == beforePalette) &&
+                ColorThemeCatalog.IsActive(themeOptions, theme);
+            colorThemePreservedOk &= themeOptions.Template == template &&
+                themeOptions.Text == "테마 테스트 문구" && themeOptions.FontFamilyName == "Arial" &&
+                themeOptions.LockOnExit && themeOptions.MaxFps == 42 &&
+                themeOptions.MediaFiles.SequenceEqual(["asset.png"]);
+
+            if (schemaKeys.Contains("PrimaryColor"))
+            {
+                themeOptions.PrimaryColor = "#000000";
+                colorThemeAppliedOk &= !ColorThemeCatalog.IsActive(themeOptions, theme);
+            }
+        }
+    }
+    Check(colorThemesDefinedOk, "네 가지 색상 테마가 네 색상으로 정의됨");
+    Check(colorThemeAppliedOk, "색상 테마가 현재 템플릿의 색상 옵션에만 적용됨");
+    Check(colorThemePreservedOk, "색상 테마가 문구·글꼴·미디어·잠금·성능·템플릿 보존");
+
     var fireworkNorm = ScreenSaverProject.CreateDefault(Templates.Fireworks).Options;
     fireworkNorm.FireworkShape = "dragon";
     fireworkNorm.FireworkSecondary = true;
