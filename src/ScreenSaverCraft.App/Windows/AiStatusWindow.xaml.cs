@@ -186,7 +186,7 @@ public partial class AiStatusWindow : Window
     {
         if (_checking) return;
         _checking = true;
-        SetBusy(true);
+        SetBusy(true, "전체 연결 확인 중입니다. 모델마다 최소 요청을 보내고 있습니다...");
         var source = new CancellationTokenSource();
         _cancellation = source;
         try
@@ -194,6 +194,7 @@ public partial class AiStatusWindow : Window
             foreach (var provider in _generator.Providers)
             {
                 if (source.IsCancellationRequested) break;
+                BusyOverlay.Message = $"{provider.DisplayName} 확인 중입니다...";
                 await _generator.CheckAsync(provider, source.Token).ConfigureAwait(true);
                 Refresh();
             }
@@ -216,7 +217,7 @@ public partial class AiStatusWindow : Window
     {
         if (_monitor is null || _autoChecking) return;
         _autoChecking = true;
-        SetBusy(true);
+        SetBusy(true, "자동 점검 중입니다. 모델 상태와 새 무료 모델을 확인하고 있습니다...");
         var source = new CancellationTokenSource();
         _autoCancellation = source;
         try
@@ -320,11 +321,12 @@ public partial class AiStatusWindow : Window
                $"평균 건강도 {health}  |  이벤트 {_monitor.Events.Count}건";
     }
 
-    private void SetBusy(bool busy)
+    private void SetBusy(bool busy, string? message = null)
     {
         CheckAllButton.IsEnabled = !busy;
         AutoCheckButton.IsEnabled = !busy;
         RefreshButton.IsEnabled = !busy;
+        BusyOverlay.SetBusy(busy, message);
         Cursor = busy ? Cursors.Wait : Cursors.Arrow;
     }
 

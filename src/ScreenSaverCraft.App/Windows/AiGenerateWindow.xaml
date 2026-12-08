@@ -4,6 +4,7 @@
         xmlns:controls="clr-namespace:ScreenSaverCraft.App.Controls"
         Title="AI 자동 제작" Height="700" Width="600" MinWidth="480" MinHeight="540"
         Background="#FF12151E" WindowStartupLocation="CenterOwner">
+    <Grid>
     <DockPanel>
         <Border DockPanel.Dock="Bottom" Background="#FF1B1F2A" Padding="12" BorderBrush="#FF2C3444" BorderThickness="0,1,0,0">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -116,4 +117,6 @@
             </StackPanel>
         </ScrollViewer>
     </DockPanel>
+    <controls:BusyOverlay x:Name="BusyOverlay" />
+    </Grid>
 </Window>

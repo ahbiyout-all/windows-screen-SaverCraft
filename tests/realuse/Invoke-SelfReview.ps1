@@ -383,6 +383,25 @@ function Test-StaticInvariants {
         '영상 레이어 위 워터마크 오버레이'
     Assert ((Read-Text 'tests\realuse\Verify-EditorUI.ps1') -match 'OptionWatermarkText') `
         '워터마크 UI 실사용 검증 포함'
+    $busyOverlayXaml = Read-Text 'src\ScreenSaverCraft.App\Controls\BusyOverlay.xaml'
+    $busyOverlayCode = Read-Text 'src\ScreenSaverCraft.App\Controls\BusyOverlay.xaml.cs'
+    Assert ($busyOverlayXaml -match 'BusySpinnerStoryboard' -and
+            $busyOverlayXaml -match 'RepeatBehavior="Forever"' -and
+            $busyOverlayXaml -match 'BusyOverlaySpinner' -and
+            $busyOverlayXaml -match 'IsHitTestVisible="False"' -and
+            $busyOverlayCode -match 'void SetBusy' -and
+            $busyOverlayCode -match 'storyboard\.Begin') `
+        '작업 중 애니메이션 오버레이 정의'
+    foreach ($busyWindow in @('AiGenerateWindow', 'MediaGenerateWindow', 'ApiKeysWindow', 'AiStatusWindow')) {
+        Assert ((Read-Text "src\ScreenSaverCraft.App\Windows\$busyWindow.xaml") -match 'BusyOverlay') `
+            "$busyWindow 작업 중 표시 배치"
+        Assert ((Read-Text "src\ScreenSaverCraft.App\Windows\$busyWindow.xaml.cs") -match 'BusyOverlay\.SetBusy' -and
+                (Read-Text "src\ScreenSaverCraft.App\Windows\$busyWindow.xaml.cs") -match 'private void SetBusy\(bool busy') `
+            "$busyWindow 작업 중 표시 전환"
+    }
+    Assert ((Read-Text 'tests\realuse\Verify-AI.ps1') -match 'BusyOverlayText' -and
+            (Read-Text 'tests\realuse\Verify-AI.ps1') -match 'BusyOverlay') `
+        '작업 중 애니메이션 UI 실사용 검증 포함'
 
     $validatorCode = Read-Text 'src\ScreenSaverCraft.App\Ai\AiProjectValidator.cs'
     Assert ($validatorCode -match 'string PresetId' -and $validatorCode -match 'preset\.Name') `

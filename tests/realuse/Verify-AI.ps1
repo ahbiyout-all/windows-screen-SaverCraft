@@ -117,6 +117,8 @@ $stubScript = {
             $userPrompt = ''
             try { $userPrompt = ($body | ConvertFrom-Json).messages[1].content } catch { }
             $chosen = if ($userPrompt -match 'AI 아트로 만들어 줘') { $ArtContent } else { $Content }
+            # 작업 중 애니메이션이 실제로 표시되는지 포착할 수 있도록 응답을 잠시 늦춘다.
+            Start-Sleep -Milliseconds 1800
             $response = @{ choices = @(@{ message = @{ role = 'assistant'; content = $chosen } }) } |
                 ConvertTo-Json -Depth 8 -Compress
             $bytes = [Text.Encoding]::UTF8.GetBytes($response)
@@ -230,11 +232,20 @@ try {
 
     # 2. 생성 요청
     Invoke-Required $dlg 'GenerateButton' '생성'
+    $busyText = Wait-For {
+        $text = Find-ById $dlg 'BusyOverlayText' ([System.Windows.Automation.ControlType]::Text)
+        if ($text -and $text.Current.Name -like '*요청 중*') { $text }
+    } 8000 100
+    Check ($null -ne $busyText) '생성 중 작업 애니메이션 표시'
+    $busyOverlay = Find-ById $dlg 'BusyOverlay'
+    Check ($null -ne $busyOverlay) '작업 중 오버레이 표시'
     $done = Wait-For {
         $text = Find-ById $dlg 'StatusText' ([System.Windows.Automation.ControlType]::Text)
         if ($text -and $text.Current.Name -like '*AI가 프로젝트를 생성했습니다*') { $text }
     } 30000
     Check ($null -ne $done) 'AI 생성 완료 메시지'
+    $busyAfter = Find-ById $dlg 'BusyOverlay'
+    Check ($null -eq $busyAfter -or $busyAfter.Current.IsOffscreen) '완료 후 작업 중 표시 숨김'
     Check ((Find-ById $dlg 'ResultName' ([System.Windows.Automation.ControlType]::Text)).Current.Name -eq 'AI 검증 프로젝트') `
         'AI 생성 이름 표시'
     Check ((Find-ById $dlg 'ResultTemplate' ([System.Windows.Automation.ControlType]::Text)).Current.Name -eq '오로라') `

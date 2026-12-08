@@ -151,7 +151,7 @@ public partial class ApiKeysWindow : Window
         _checkCancellation?.Cancel();
         var source = new CancellationTokenSource();
         _checkCancellation = source;
-        SetBusy(true);
+        SetBusy(true, "키를 확인하는 중입니다...");
         StatusText.Text = "키를 확인하는 중입니다...";
         try
         {
@@ -230,11 +230,12 @@ public partial class ApiKeysWindow : Window
         DeleteButton.IsEnabled = false;
     }
 
-    private void SetBusy(bool busy)
+    private void SetBusy(bool busy, string? message = null)
     {
         SaveKeyButton.IsEnabled = !busy;
         CheckButton.IsEnabled = !busy;
         DeleteButton.IsEnabled = !busy && KeyList.SelectedItem is not null;
+        BusyOverlay.SetBusy(busy, message);
         Cursor = busy ? System.Windows.Input.Cursors.Wait : System.Windows.Input.Cursors.Arrow;
     }
 

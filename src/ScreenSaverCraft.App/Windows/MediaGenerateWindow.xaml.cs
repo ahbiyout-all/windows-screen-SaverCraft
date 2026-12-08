@@ -114,13 +114,17 @@ public partial class MediaGenerateWindow : Window
         var source = new CancellationTokenSource();
         _requestCancellation = source;
         var token = source.Token;
-        var progress = new Progress<string>(text => StatusText.Text = text);
+        var progress = new Progress<string>(text =>
+        {
+            StatusText.Text = text;
+            BusyOverlay.Message = text;
+        });
 
         _result = null;
         ApplyButton.IsEnabled = false;
         ResultList.ItemsSource = null;
         AttemptsText.Text = "-";
-        SetBusy(true);
+        SetBusy(true, IsGif ? "GIF 프레임을 준비합니다..." : "등록된 키에 요청 중입니다. 잠시만 기다려 주세요...");
         StatusText.Text = IsGif ? "GIF 프레임을 준비합니다..." : "등록된 키에 요청 중입니다. 잠시만 기다려 주세요...";
         try
         {
@@ -224,12 +228,13 @@ public partial class MediaGenerateWindow : Window
         RefreshKeys();
     }
 
-    private void SetBusy(bool busy)
+    private void SetBusy(bool busy, string? message = null)
     {
         GenerateButton.IsEnabled = !busy;
         KeysButton.IsEnabled = !busy;
         PickPhotosButton.IsEnabled = !busy;
         ApplyButton.IsEnabled = !busy && _result?.AnySuccess == true;
+        BusyOverlay.SetBusy(busy, message);
         Cursor = busy ? System.Windows.Input.Cursors.Wait : System.Windows.Input.Cursors.Arrow;
     }
 

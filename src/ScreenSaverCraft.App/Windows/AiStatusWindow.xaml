@@ -1,8 +1,10 @@
 <Window x:Class="ScreenSaverCraft.App.Windows.AiStatusWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:ScreenSaverCraft.App.Controls"
         Title="무료 AI 모델 상태" Height="720" Width="1060" MinWidth="780" MinHeight="560"
         Background="#FF12151E" WindowStartupLocation="CenterOwner">
+    <Grid>
     <DockPanel>
         <StackPanel DockPanel.Dock="Top" Margin="20,14,20,10">
             <TextBlock Text="무료 AI 모델 상태" FontSize="21" FontWeight="SemiBold" Foreground="White" />
@@ -154,4 +156,6 @@
             </StackPanel>
         </Grid>
     </DockPanel>
+    <controls:BusyOverlay x:Name="BusyOverlay" />
+    </Grid>
 </Window>

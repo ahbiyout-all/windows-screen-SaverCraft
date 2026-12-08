@@ -197,7 +197,11 @@ public partial class AiGenerateWindow : Window
     {
         IProgress<string> progress = new Progress<string>(value =>
         {
-            if (!token.IsCancellationRequested) StatusText.Text = value;
+            if (!token.IsCancellationRequested)
+            {
+                StatusText.Text = value;
+                BusyOverlay.Message = value;
+            }
         });
         try
         {
@@ -247,7 +251,7 @@ public partial class AiGenerateWindow : Window
         _requestCancellation = requestSource;
         var token = requestSource.Token;
 
-        SetBusy(true);
+        SetBusy(true, "무료 AI 모델에 요청 중입니다. 잠시만 기다려 주세요...");
         // 네트워크가 느릴 때 멈춰 보이지 않도록 요청 중임을 먼저 표시한다.
         ResultPanel.Visibility = Visibility.Visible;
         StatusText.Text = "무료 AI 모델에 요청 중입니다. 잠시만 기다려 주세요...";
@@ -457,10 +461,11 @@ public partial class AiGenerateWindow : Window
         return diff.Count == 0 ? "기본 옵션" : string.Join("\n", diff);
     }
 
-    private void SetBusy(bool busy)
+    private void SetBusy(bool busy, string? message = null)
     {
         GenerateButton.IsEnabled = !busy;
         ApplyButton.IsEnabled = !busy && _result is not null;
+        BusyOverlay.SetBusy(busy, message);
         Cursor = busy ? System.Windows.Input.Cursors.Wait : System.Windows.Input.Cursors.Arrow;
     }
 
