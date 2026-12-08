@@ -3,11 +3,13 @@ using ScreenSaverCraft.App.Options;
 using ScreenSaverCraft.Core;
 using Microsoft.Win32;
 using SkiaSharp;
+using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace ScreenSaverCraft.App.Controls;
 
@@ -99,6 +101,9 @@ public partial class OptionsPanel : UserControl
                     break;
                 case FieldType.Select:
                     FieldsPanel.Children.Add(CreateComboBox(field));
+                    break;
+                case FieldType.ImageAsset:
+                    FieldsPanel.Children.Add(CreateImageAssetField(field));
                     break;
                 case FieldType.MediaList:
                     FieldsPanel.Children.Add(CreateMediaList(field));
@@ -393,6 +398,100 @@ public partial class OptionsPanel : UserControl
             if (!_loading && combo.SelectedValue is not null) Set(field.Key, combo.SelectedValue.ToString()!);
         };
         return combo;
+    }
+
+    private UIElement CreateImageAssetField(OptionField field)
+    {
+        var text = new TextBox
+        {
+            Text = (Get(field.Key) ?? Default(field.Key))?.ToString() ?? string.Empty,
+            IsReadOnly = true,
+            ToolTip = field.Hint
+        };
+        AutomationProperties.SetAutomationId(text, "Option" + field.Key);
+        AutomationProperties.SetName(text, field.Label);
+
+        var preview = new Image
+        {
+            Width = 54,
+            Height = 36,
+            Stretch = Stretch.Uniform,
+            Margin = new Thickness(4, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = Visibility.Collapsed
+        };
+
+        void RefreshPreview()
+        {
+            preview.Source = null;
+            preview.Visibility = Visibility.Collapsed;
+            var path = ProjectStore.ResolveMedia(text.Text);
+            if (path is null || !File.Exists(path)) return;
+            try
+            {
+                var image = new BitmapImage();
+                image.BeginInit();
+                image.CacheOption = BitmapCacheOption.OnLoad;
+                image.UriSource = new Uri(path, UriKind.Absolute);
+                image.EndInit();
+                image.Freeze();
+                preview.Source = image;
+                preview.Visibility = Visibility.Visible;
+            }
+            catch
+            {
+                preview.Source = null;
+                preview.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        var selectButton = new Button { Content = "선택", Width = 50, Margin = new Thickness(4, 0, 0, 0) };
+        AutomationProperties.SetAutomationId(selectButton, "Option" + field.Key + "Button");
+        AutomationProperties.SetName(selectButton, field.Label + " 선택");
+        var removeButton = new Button { Content = "제거", Width = 50, Margin = new Thickness(4, 0, 0, 0) };
+        AutomationProperties.SetAutomationId(removeButton, "Option" + field.Key + "RemoveButton");
+        AutomationProperties.SetName(removeButton, field.Label + " 제거");
+
+        text.TextChanged += (_, _) => RefreshPreview();
+        selectButton.Click += (_, _) =>
+        {
+            var dialog = new OpenFileDialog
+            {
+                Filter = "이미지 파일|*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.gif"
+            };
+            if (dialog.ShowDialog() != true) return;
+            try
+            {
+                var asset = ProjectStore.ImportMedia(dialog.FileName);
+                text.Text = asset;
+                Set(field.Key, asset);
+                RefreshPreview();
+                MediaChanged?.Invoke();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"이미지를 추가할 수 없습니다: {ex.Message}",
+                    "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        };
+        removeButton.Click += (_, _) =>
+        {
+            text.Text = string.Empty;
+            Set(field.Key, string.Empty);
+            RefreshPreview();
+            MediaChanged?.Invoke();
+        };
+
+        RefreshPreview();
+        var panel = new DockPanel();
+        panel.Children.Add(selectButton);
+        DockPanel.SetDock(selectButton, Dock.Right);
+        panel.Children.Add(removeButton);
+        DockPanel.SetDock(removeButton, Dock.Right);
+        panel.Children.Add(preview);
+        DockPanel.SetDock(preview, Dock.Right);
+        panel.Children.Add(text);
+        return panel;
     }
 
     private UIElement CreateMediaList(OptionField field)

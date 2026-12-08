@@ -13,7 +13,7 @@ internal static class OptionRandomizer
 {
     private static readonly HashSet<string> PreservedKeys = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Text", "FontFamilyName", "MediaFiles", "LockOnExit", "MaxFps"
+        "Text", "FontFamilyName", "MediaFiles", "LockOnExit", "MaxFps", "WatermarkText", "WatermarkImage"
     };
 
     /// <summary>옵션을 무작위로 바꾸고 실제로 달라진 필드 수를 돌려준다.</summary>

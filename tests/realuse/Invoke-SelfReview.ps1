@@ -365,6 +365,20 @@ function Test-StaticInvariants {
         '색상 테마 버튼 UI와 적용 처리'
     Assert ((Read-Text 'tests\realuse\Verify-EditorUI.ps1') -match 'ColorThemeSunset') `
         '색상 테마 UI 실사용 검증 포함'
+    $watermarkSchema = (Read-Text 'src\ScreenSaverCraft.App\Options\OptionSchema.cs') +
+        (Read-Text 'src\ScreenSaverCraft.Core\SaverOptions.cs')
+    Assert ($watermarkSchema -match 'WatermarkText' -and $watermarkSchema -match 'WatermarkImage' -and
+            $watermarkSchema -match 'WatermarkPosition' -and $watermarkSchema -match 'WatermarkOpacity') `
+        '워터마크 옵션 스키마 정의'
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Rendering\RenderEngine.cs') -match 'DrawWatermark' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Rendering\RenderEngine.cs') -match '_watermarkBitmap') `
+        '워터마크 렌더링 오버레이'
+    Assert ($optionsCode -match 'CreateImageAssetField' -and $optionsCode -match 'FieldType\.ImageAsset') `
+        '워터마크 이미지 선택 UI'
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Controls\SaverView.xaml.cs') -match 'ConfigureWatermarkOverlay') `
+        '영상 레이어 위 워터마크 오버레이'
+    Assert ((Read-Text 'tests\realuse\Verify-EditorUI.ps1') -match 'OptionWatermarkText') `
+        '워터마크 UI 실사용 검증 포함'
 
     $validatorCode = Read-Text 'src\ScreenSaverCraft.App\Ai\AiProjectValidator.cs'
     Assert ($validatorCode -match 'string PresetId' -and $validatorCode -match 'preset\.Name') `
@@ -560,6 +574,10 @@ function Test-StaticInvariants {
         '네 가지 색상 테마 스모크 테스트 포함'
     Assert ($smokeCode -match '배경과 같은 글자색도 대비를 보정해 표시') `
         '화면보호기 글자 대비 보정 스모크 테스트 포함'
+    Assert ($smokeCode -match '워터마크 문구가 오른쪽 아래에 표시됨' -and
+            $smokeCode -match '워터마크 이미지가 오른쪽 아래에 표시됨' -and
+            $smokeCode -match '워터마크가 템플릿별 저장본에 저장·복원됨') `
+        '워터마크 스모크 테스트 포함'
 
     foreach ($file in @('publish\Windows Screen SaverCraft.exe', 'publish\Windows Screen SaverCraft.scr',
                         'installer\output\Windows Screen SaverCraft Setup.exe')) {

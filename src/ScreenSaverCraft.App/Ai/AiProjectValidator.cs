@@ -56,7 +56,7 @@ internal static partial class AiProjectValidator
             foreach (var field in OptionSchema.For(template))
             {
                 // 잠금 설정과 미디어 경로는 AI가 건드릴 수 없다.
-                if (field.Key is "LockOnExit" or "MediaFiles" || field.Type == FieldType.MediaList)
+                if (field.Key is "LockOnExit" or "MediaFiles" or "WatermarkImage" || field.Type == FieldType.MediaList)
                 {
                     if (byKey.TryGetValue(field.Key, out _))
                         recorded.Add(new OptionChange(field.Key, field.Label, "AI 응답에 포함됨", "-",

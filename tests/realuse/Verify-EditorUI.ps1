@@ -418,6 +418,42 @@ try {
         Check $false '색상 테마가 종료 시 잠금 설정 보존'
     }
 
+    # 1-0f. 워터마크 문구를 입력하고 위치를 선택할 수 있어야 한다.
+    $watermarkText = Find-ById $win 'OptionWatermarkText' ([System.Windows.Automation.ControlType]::Edit)
+    Check ($null -ne $watermarkText) '워터마크 문구 입력 표시'
+    $watermarkOpacity = Find-ById $win 'OptionWatermarkOpacity' ([System.Windows.Automation.ControlType]::Slider)
+    Check ($null -ne $watermarkOpacity) '워터마크 불투명도 슬라이더 표시'
+    if ($watermarkText) {
+        try {
+            Set-Value $watermarkText 'UI 워터마크'
+            $watermarkPosition = Find-ById $win 'OptionWatermarkPosition' ([System.Windows.Automation.ControlType]::ComboBox)
+            if ($null -eq $watermarkPosition) { throw '워터마크 위치 선택형을 찾을 수 없습니다.' }
+            $watermarkPosition.GetCurrentPattern(
+                [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+            $bottomRight = Wait-For {
+                $items = @($watermarkPosition.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                    [System.Windows.Automation.PropertyCondition]::new(
+                        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                        [System.Windows.Automation.ControlType]::ListItem)))
+                $items | Where-Object { $_.Current.Name -like '*Value = bottomright*' } | Select-Object -First 1
+            } 5000
+            if ($bottomRight) {
+                $bottomRight.GetCurrentPattern(
+                    [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            }
+            $watermarkPosition.GetCurrentPattern(
+                [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse()
+            $selection = @($watermarkPosition.GetCurrentPattern(
+                [System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection())
+            $selectedName = if ($selection.Count -gt 0) { $selection[0].Current.Name } else { '' }
+            Check ($selectedName -like '*Value = bottomright*') '워터마크 위치 선택 반영'
+        }
+        catch {
+            Check $false '워터마크 위치 선택 반영'
+        }
+    }
+    else { Check $false '워터마크 위치 선택 반영' }
+
     # 1-1. 상단 대기(초)를 마우스로 선택할 수 있어야 한다.
     $idleBox = Find-ById $win 'IdleBox' ([System.Windows.Automation.ControlType]::ComboBox)
     Check ($null -ne $idleBox) '대기(초) 클릭 선택형 콤보박스 표시'

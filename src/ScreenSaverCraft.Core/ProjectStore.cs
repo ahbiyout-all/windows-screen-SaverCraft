@@ -72,6 +72,7 @@ public static class ProjectStore
         project.Options.MediaFiles ??= [];
         project.Options.MediaFiles = project.Options.MediaFiles
             .Where(name => !string.IsNullOrWhiteSpace(name)).ToList();
+        SanitizeWatermarkImage(project.Options);
         if (string.IsNullOrWhiteSpace(project.Options.Template) ||
             !Templates.All.Contains(project.Options.Template, StringComparer.Ordinal))
             project.Options.Template = Templates.Starfield;
@@ -95,10 +96,27 @@ public static class ProjectStore
             snapshot.MediaFiles ??= [];
             snapshot.MediaFiles = snapshot.MediaFiles
                 .Where(name => !string.IsNullOrWhiteSpace(name)).ToList();
+            SanitizeWatermarkImage(snapshot);
             SanitizeNumbers(snapshot);
             cleaned[key] = snapshot;
         }
         project.TemplateOptions = cleaned;
+    }
+
+    /// <summary>워터마크 이미지는 내부 자산 파일 이름만 허용하고 경로가 섞인 값은 버린다.</summary>
+    private static void SanitizeWatermarkImage(SaverOptions options)
+    {
+        var value = options.WatermarkImage?.Trim() ?? string.Empty;
+        if (value.Length == 0)
+        {
+            options.WatermarkImage = string.Empty;
+            return;
+        }
+        var name = Path.GetFileName(value);
+        options.WatermarkImage = IsSafeAssetName(name) &&
+            string.Equals(name, value, StringComparison.OrdinalIgnoreCase)
+            ? name
+            : string.Empty;
     }
 
     /// <summary>

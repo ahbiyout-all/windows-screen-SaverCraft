@@ -42,6 +42,7 @@ internal sealed class RenderEngine : IDisposable
     private readonly List<string> _gifPaths = [];
     private readonly List<SlideItem> _slides = [];
     private readonly List<SKBitmap> _images = [];
+    private SKBitmap? _watermarkBitmap;
     private readonly List<Mesh3D> _threeDModels = [];
     private readonly List<Vec3> _threeDPoints = [];
     private readonly List<Vec3> _threeDDustPoints = [];
@@ -135,7 +136,7 @@ internal sealed class RenderEngine : IDisposable
 
     public void Render(SKCanvas canvas, int width, int height, SaverOptions options, long nowMs)
     {
-        var signature = string.Join("|", options.MediaFiles ?? []);
+        var signature = string.Join("|", options.MediaFiles ?? []) + "|" + (options.WatermarkImage ?? string.Empty);
         var state = StateSignature(options);
         var effectsNow = options.Bloom > 0.001 || options.Vignette > 0.001 || options.Grain > 0.001;
         var effectsToggled = effectsNow != _effectsActive;
@@ -187,6 +188,8 @@ internal sealed class RenderEngine : IDisposable
             default: target.Clear(ParseColor(options.BackgroundColor, SKColors.Black)); break;
         }
 
+        DrawWatermark(target, sceneWidth, sceneHeight, options);
+
         if (effectsNow) _effects.Compose(canvas, width, height, options, nowMs, _dt);
         _lastNow = nowMs;
     }
@@ -206,6 +209,8 @@ internal sealed class RenderEngine : IDisposable
         _threeDGlowSprites.Clear();
         foreach (var image in _images) image.Dispose();
         _images.Clear();
+        _watermarkBitmap?.Dispose();
+        _watermarkBitmap = null;
         _gifActive.Dispose();
         _gifStandby.Dispose();
         _slideGif.Dispose();
@@ -362,6 +367,8 @@ internal sealed class RenderEngine : IDisposable
 
         foreach (var image in _images) image.Dispose();
         _images.Clear();
+        _watermarkBitmap?.Dispose();
+        _watermarkBitmap = null;
         _gifActive.Dispose();
         _gifStandby.Dispose();
         _slideGif.Dispose();
@@ -402,6 +409,16 @@ internal sealed class RenderEngine : IDisposable
             catch
             {
                 // 손상된 미디어는 무시하고 나머지로 계속 진행한다.
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(o.WatermarkImage))
+        {
+            var watermarkPath = ProjectStore.ResolveMedia(o.WatermarkImage);
+            if (watermarkPath is not null)
+            {
+                try { _watermarkBitmap = SKBitmap.Decode(watermarkPath); }
+                catch { _watermarkBitmap = null; }
             }
         }
 
@@ -2519,6 +2536,101 @@ internal sealed class RenderEngine : IDisposable
             (byte)(a.Green + (b.Green - a.Green) * t),
             (byte)(a.Blue + (b.Blue - a.Blue) * t),
             (byte)(a.Alpha + (b.Alpha - a.Alpha) * t));
+    }
+
+    private void DrawWatermark(SKCanvas canvas, int w, int h, SaverOptions o)
+    {
+        var position = (o.WatermarkPosition ?? string.Empty).Trim().ToLowerInvariant();
+        if (position.Length == 0 || position == "none") return;
+
+        var text = (o.WatermarkText ?? string.Empty)
+            .Replace('|', ' ')
+            .ReplaceLineEndings(" ")
+            .Trim();
+        var hasText = !string.IsNullOrWhiteSpace(text);
+        var hasImage = _watermarkBitmap is not null;
+        if (!hasText && !hasImage) return;
+
+        var opacity = Math.Clamp(o.WatermarkOpacity, 0, 1);
+        if (opacity <= 0.01) return;
+
+        var margin = Math.Max(8f, 24f * (float)_scale);
+        var isLeft = position.Contains("left", StringComparison.Ordinal);
+        var isRight = position.Contains("right", StringComparison.Ordinal);
+        var align = isLeft ? SKTextAlign.Left
+            : isRight ? SKTextAlign.Right
+            : SKTextAlign.Center;
+
+        var imageWidth = 0f;
+        var imageHeight = 0f;
+        if (hasImage)
+        {
+            var desiredWidth = (float)(w * Math.Clamp(o.WatermarkImageScale, 0.05, 0.6));
+            var scale = desiredWidth / Math.Max(1, _watermarkBitmap!.Width);
+            imageWidth = desiredWidth;
+            imageHeight = (float)(_watermarkBitmap.Height * scale);
+            var maxHeight = h * 0.5f;
+            if (imageHeight > maxHeight)
+            {
+                var shrink = maxHeight / imageHeight;
+                imageWidth *= shrink;
+                imageHeight *= shrink;
+            }
+        }
+
+        using var font = hasText
+            ? new SKFont
+            {
+                Typeface = TypefaceFor(o.FontFamilyName, text + "가나다"),
+                Size = Math.Clamp(o.WatermarkFontSize, 12, 96) * (float)_scale
+            }
+            : null;
+        if (hasText)
+        {
+            while (font!.Size > 8 && font.MeasureText(text) > w * 0.82f)
+                font.Size *= 0.92f;
+        }
+
+        var gap = hasImage && hasText ? Math.Max(6f, 10f * (float)_scale) : 0f;
+        var textHeight = hasText ? font!.Size * 1.25f : 0f;
+        var totalHeight = imageHeight + gap + textHeight;
+        var currentY = position.StartsWith("top", StringComparison.Ordinal)
+            ? margin
+            : position.StartsWith("bottom", StringComparison.Ordinal)
+                ? h - margin - totalHeight
+                : (h - totalHeight) / 2f;
+
+        if (hasImage)
+        {
+            var x = isLeft ? margin : isRight ? w - margin - imageWidth : (w - imageWidth) / 2f;
+            using var imagePaint = new SKPaint
+            {
+                IsAntialias = true,
+                Color = WithAlpha(SKColors.White, (byte)Math.Round(opacity * 255))
+            };
+            canvas.DrawBitmap(_watermarkBitmap!,
+                new SKRect(x, currentY, x + imageWidth, currentY + imageHeight), Sampling, imagePaint);
+            currentY += imageHeight + gap;
+        }
+
+        if (hasText)
+        {
+            var textX = isLeft ? margin : isRight ? w - margin : w / 2f;
+            var baseline = currentY + font!.Size * 0.95f;
+            var color = EnsureTextContrast(
+                ParseColor(o.WatermarkColor, SKColors.White),
+                ParseColor(o.BackgroundColor, SKColors.Black));
+            var alpha = (byte)Math.Round(opacity * 255);
+            using var shadow = new SKPaint
+            {
+                IsAntialias = true,
+                Color = WithAlpha(SKColors.Black, (byte)Math.Round(opacity * 160))
+            };
+            using var paint = new SKPaint { IsAntialias = true, Color = WithAlpha(color, alpha) };
+            var offset = Math.Max(1f, 2f * (float)_scale);
+            DrawTextWithFallback(canvas, text, textX + offset, baseline + offset, align, font, shadow);
+            DrawTextWithFallback(canvas, text, textX, baseline, align, font, paint);
+        }
     }
 
     private void DrawCenteredMessage(SKCanvas canvas, int w, int h, string message, SaverOptions o)

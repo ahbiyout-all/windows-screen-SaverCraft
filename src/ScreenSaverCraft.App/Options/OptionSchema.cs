@@ -2,7 +2,7 @@ using ScreenSaverCraft.Core;
 
 namespace ScreenSaverCraft.App.Options;
 
-internal enum FieldType { Integer, Number, Color, Text, Font, Boolean, Select, MediaList }
+internal enum FieldType { Integer, Number, Color, Text, Font, Boolean, Select, MediaList, ImageAsset }
 
 internal sealed record SelectItem(string Value, string Label);
 
@@ -50,7 +50,21 @@ internal static class OptionSchema
         new("LockOnExit", "종료 시 컴퓨터 잠금", FieldType.Boolean),
         new("Bloom", "블룸", FieldType.Number, 0, 1, 0.05, Hint: "밝은 영역을 부드럽게 번지게 합니다."),
         new("Vignette", "비네트", FieldType.Number, 0, 1, 0.05, Hint: "가장자리를 어둡게 만듭니다."),
-        new("Grain", "그레인", FieldType.Number, 0, 1, 0.05, Hint: "필름 같은 미세 노이즈를 더합니다.")
+        new("Grain", "그레인", FieldType.Number, 0, 1, 0.05, Hint: "필름 같은 미세 노이즈를 더합니다."),
+        new("WatermarkText", "워터마크 문구", FieldType.Text, Hint: "예: © AhBiYout (비우면 표시하지 않음)"),
+        new("WatermarkImage", "워터마크 이미지", FieldType.ImageAsset, Hint: "투명 PNG 로고를 권장합니다"),
+        new("WatermarkPosition", "워터마크 위치", FieldType.Select, Items:
+        [
+            new SelectItem("none", "숨김"), new SelectItem("topleft", "왼쪽 위"),
+            new SelectItem("top", "위쪽 가운데"), new SelectItem("topright", "오른쪽 위"),
+            new SelectItem("left", "가운데 왼쪽"), new SelectItem("center", "가운데"),
+            new SelectItem("right", "가운데 오른쪽"), new SelectItem("bottomleft", "왼쪽 아래"),
+            new SelectItem("bottom", "아래쪽 가운데"), new SelectItem("bottomright", "오른쪽 아래")
+        ]),
+        new("WatermarkColor", "워터마크 글자색", FieldType.Color),
+        new("WatermarkOpacity", "워터마크 불투명도", FieldType.Number, 0, 1, 0.05),
+        new("WatermarkFontSize", "워터마크 글자 크기", FieldType.Integer, 12, 96, 2),
+        new("WatermarkImageScale", "워터마크 이미지 크기", FieldType.Number, 0.05, 0.6, 0.05)
     ];
 
     private static readonly OptionField[] Motion =

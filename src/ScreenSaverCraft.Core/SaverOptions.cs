@@ -47,6 +47,15 @@ public sealed class SaverOptions
     public double Vignette { get; set; } = 0;
     public double Grain { get; set; } = 0;
 
+    // 워터마크 (모든 템플릿 공통 오버레이, 비어 있으면 표시하지 않음)
+    public string WatermarkText { get; set; } = "";
+    public string WatermarkImage { get; set; } = ""; // 내부 자산 파일 이름만 저장
+    public string WatermarkPosition { get; set; } = "bottomright"; // none, topleft, top, topright, left, center, right, bottomleft, bottom, bottomright
+    public string WatermarkColor { get; set; } = "#FFFFFF";
+    public double WatermarkOpacity { get; set; } = 0.65;
+    public int WatermarkFontSize { get; set; } = 28;
+    public double WatermarkImageScale { get; set; } = 0.25;
+
     // Matrix
     public string MatrixCharacters { get; set; } = "0101101012103456789ABCDEFGHIJKLMNOPQRSTUVWXYZ가나다라마바사아자차카타파하";
     public double MatrixGlow { get; set; } = 0.6;

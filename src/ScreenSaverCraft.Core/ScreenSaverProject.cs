@@ -89,17 +89,21 @@ public sealed class ScreenSaverProject
         return true;
     }
 
-    /// <summary>현재 템플릿과 모든 템플릿 스냅샷에 들어 있는 미디어 자산 이름을 돌려준다.</summary>
+    /// <summary>현재 템플릿과 모든 템플릿 스냅샷에 들어 있는 미디어·워터마크 자산 이름을 돌려준다.</summary>
     public IEnumerable<string> AllMediaFiles()
     {
         if (Options?.MediaFiles is { } current)
             foreach (var asset in current) yield return asset;
+        if (!string.IsNullOrWhiteSpace(Options?.WatermarkImage))
+            yield return Options.WatermarkImage;
 
         if (TemplateOptions is null) yield break;
         foreach (var snapshot in TemplateOptions.Values)
         {
-            if (snapshot?.MediaFiles is not { } files) continue;
-            foreach (var asset in files) yield return asset;
+            if (snapshot?.MediaFiles is { } files)
+                foreach (var asset in files) yield return asset;
+            if (!string.IsNullOrWhiteSpace(snapshot?.WatermarkImage))
+                yield return snapshot.WatermarkImage;
         }
     }
 

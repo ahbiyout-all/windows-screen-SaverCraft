@@ -2178,6 +2178,64 @@ try
     }
     Check(invisibleTextOk, "배경과 같은 글자색도 대비를 보정해 표시");
 
+    // 워터마크: 빈 시계 화면에서 텍스트·이미지 오버레이가 지정 위치에만 표시되는지 확인한다.
+    int CountLitInBottomRight(SKBitmap bitmap)
+    {
+        var count = 0;
+        for (var y = bitmap.Height * 2 / 3; y < bitmap.Height; y++)
+            for (var x = bitmap.Width * 2 / 3; x < bitmap.Width; x++)
+                if (Luminance(bitmap.GetPixel(x, y)) > 40) count++;
+        return count;
+    }
+
+    var watermarkTextOptions = ScreenSaverProject.CreateDefault(Templates.ClockText).Options;
+    watermarkTextOptions.BackgroundColor = "#000000";
+    watermarkTextOptions.Text = string.Empty;
+    watermarkTextOptions.ShowClock = false;
+    watermarkTextOptions.ShowDate = false;
+    watermarkTextOptions.AnalogClock = false;
+    watermarkTextOptions.Trail = 1.0;
+    watermarkTextOptions.WatermarkText = "워터마크";
+    watermarkTextOptions.WatermarkPosition = "bottomright";
+    watermarkTextOptions.WatermarkOpacity = 1.0;
+    watermarkTextOptions.WatermarkColor = "#FFFFFF";
+    using (var watermarkTextBitmap = RenderBitmap(watermarkTextOptions, 10_000))
+        Check(CountLitInBottomRight(watermarkTextBitmap) > 20, "워터마크 문구가 오른쪽 아래에 표시됨");
+
+    var watermarkNoneOptions = watermarkTextOptions.Clone();
+    watermarkNoneOptions.WatermarkPosition = "none";
+    using (var watermarkNoneBitmap = RenderBitmap(watermarkNoneOptions, 10_000))
+        Check(CountLitInBottomRight(watermarkNoneBitmap) == 0, "워터마크 위치를 숨김으로 하면 표시하지 않음");
+
+    var watermarkAsset = Import(CreateTestImage(work, "watermark.png", SKColors.Magenta));
+    var watermarkImageOptions = ScreenSaverProject.CreateDefault(Templates.ClockText).Options;
+    watermarkImageOptions.BackgroundColor = "#000000";
+    watermarkImageOptions.Text = string.Empty;
+    watermarkImageOptions.ShowClock = false;
+    watermarkImageOptions.ShowDate = false;
+    watermarkImageOptions.Trail = 1.0;
+    watermarkImageOptions.WatermarkImage = watermarkAsset;
+    watermarkImageOptions.WatermarkPosition = "bottomright";
+    watermarkImageOptions.WatermarkOpacity = 1.0;
+    watermarkImageOptions.WatermarkImageScale = 0.25;
+    using (var watermarkImageBitmap = RenderBitmap(watermarkImageOptions, 10_000))
+        Check(CountLitInBottomRight(watermarkImageBitmap) > 20, "워터마크 이미지가 오른쪽 아래에 표시됨");
+
+    var watermarkProject = ScreenSaverProject.CreateDefault(Templates.Starfield);
+    watermarkProject.Options.WatermarkText = "별빛 워터마크";
+    watermarkProject.Options.WatermarkPosition = "topright";
+    watermarkProject.ApplyTemplateOptions(Templates.Bubbles);
+    watermarkProject.Options.WatermarkText = "버블 워터마크";
+    var watermarkPath = Path.Combine(work, "watermark.ssproj");
+    ProjectStore.Save(watermarkProject, watermarkPath);
+    var watermarkLoaded = ProjectStore.Load(watermarkPath);
+    Check(watermarkLoaded.Options.WatermarkText == "버블 워터마크" &&
+          watermarkLoaded.TemplateOptions.TryGetValue(Templates.Starfield, out var watermarkStar) &&
+          watermarkStar.WatermarkText == "별빛 워터마크" && watermarkStar.WatermarkPosition == "topright" &&
+          watermarkLoaded.ApplyTemplateOptions(Templates.Starfield) &&
+          watermarkLoaded.Options.WatermarkText == "별빛 워터마크",
+        "워터마크가 템플릿별 저장본에 저장·복원됨");
+
     // 옵션 패널의 랜덤 주사위: 현재 템플릿의 시각 옵션만 무작위로 바꾸고 개인 설정은 보존한다.
     var randomizedTemplates = true;
     var randomizedInRange = true;

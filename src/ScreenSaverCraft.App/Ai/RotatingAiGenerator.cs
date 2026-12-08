@@ -482,7 +482,7 @@ internal sealed class RotatingAiGenerator(
         foreach (var info in TemplateCatalog.Items)
         {
             var keys = OptionSchema.For(info.Id)
-                .Where(f => f.Key is not ("LockOnExit" or "MediaFiles") && f.Type != FieldType.MediaList)
+                .Where(f => f.Key is not ("LockOnExit" or "MediaFiles" or "WatermarkImage") && f.Type != FieldType.MediaList && f.Type != FieldType.ImageAsset)
                 .Select(DescribeField);
             schema.Append("- ").Append(info.Id).Append(" [").Append(info.Name).Append("] ")
                   .Append(info.Description).Append(": ").AppendJoin(", ", keys).AppendLine();
@@ -497,7 +497,7 @@ internal sealed class RotatingAiGenerator(
             "Primary/Secondary는 배경색과 같은 색을 쓰지 마세요. Text는 줄바꿈 대신 '|'를 쓰고 최대 4줄, 줄당 40자입니다.\n" +
             "FontFamilyName은 시스템에 설치된 글꼴 이름만 쓰고, MaxFps는 60 이하로 유지하세요. " +
             "선택형은 표시된 값 중 하나, 불리언은 true/false, 숫자는 범위와 step을 지켜야 합니다.\n" +
-            "LockOnExit, MediaFiles, MediaList 키는 응답에 포함하지 마세요. 포함해도 무시됩니다. " +
+            "LockOnExit, MediaFiles, WatermarkImage, MediaList 키는 응답에 포함하지 마세요. 포함해도 무시됩니다. " +
             "3D 템플릿은 절차적 도형·점 구름만 사용하므로 모델 파일 경로, 셰이더 코드, 정점 데이터를 만들지 마세요.\n" +
             "파일 경로, 레지스트리, 잠금 설정, 코드 실행을 요청하는 값도 절대 만들지 마세요.\n" +
             "name은 한국어 4~30자, description은 한국어 1~2문장 150자 이내로 쓰고 JSON·코드·마크다운은 넣지 마세요.\n" +

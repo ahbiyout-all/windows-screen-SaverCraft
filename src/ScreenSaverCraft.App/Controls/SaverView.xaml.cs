@@ -92,7 +92,11 @@ public partial class SaverView : UserControl
             ReleaseSurface();
             _engine.Dispose();
         };
-        SizeChanged += (_, _) => RebuildSurface();
+        SizeChanged += (_, _) =>
+        {
+            RebuildSurface();
+            if (VideoPlayer.Visibility == Visibility.Visible) ConfigureWatermarkOverlay();
+        };
         VideoPlayer.MediaOpened += OnMediaOpened;
         VideoPlayer.MediaEnded += OnMediaEnded;
     }
@@ -137,6 +141,7 @@ public partial class SaverView : UserControl
         VideoPlayer.Visibility = useLayer ? Visibility.Visible : Visibility.Collapsed;
         if (!useLayer)
         {
+            WatermarkOverlay.Visibility = Visibility.Collapsed;
             VideoPlayer.Stop();
             VideoPlayer.Source = null;
             return;
@@ -149,6 +154,145 @@ public partial class SaverView : UserControl
             // 재생은 MediaOpened에서 한 번만 시작한다. 여기서도 Play()를 부르면 처음부터 다시 재생된다.
             VideoPlayer.Source = new Uri(path!, UriKind.Absolute);
         }
+        ConfigureWatermarkOverlay();
+    }
+
+    /// <summary>영상 레이어 위에도 워터마크가 보이도록 WPF 오버레이를 맞춘다. 일반 캔버스 재생에서는 렌더러가 그린다.</summary>
+    private void ConfigureWatermarkOverlay()
+    {
+        var position = (_options.WatermarkPosition ?? string.Empty).Trim().ToLowerInvariant();
+        var opacity = Math.Clamp(_options.WatermarkOpacity, 0, 1);
+        var text = (_options.WatermarkText ?? string.Empty)
+            .Replace('|', ' ')
+            .ReplaceLineEndings(" ")
+            .Trim();
+        var imagePath = ProjectStore.ResolveMedia(_options.WatermarkImage);
+        var hasImage = !string.IsNullOrWhiteSpace(imagePath) &&
+                       System.IO.File.Exists(imagePath);
+        var hasText = !string.IsNullOrWhiteSpace(text);
+        if (position.Length == 0 || position == "none" || opacity <= 0.01 || (!hasText && !hasImage))
+        {
+            WatermarkOverlay.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var isLeft = position.Contains("left", StringComparison.Ordinal);
+        var isRight = position.Contains("right", StringComparison.Ordinal);
+        var horizontal = isLeft ? HorizontalAlignment.Left
+            : isRight ? HorizontalAlignment.Right
+            : HorizontalAlignment.Center;
+        var vertical = position.StartsWith("top", StringComparison.Ordinal) ? VerticalAlignment.Top
+            : position.StartsWith("bottom", StringComparison.Ordinal) ? VerticalAlignment.Bottom
+            : VerticalAlignment.Center;
+        WatermarkStack.HorizontalAlignment = horizontal;
+        WatermarkStack.VerticalAlignment = vertical;
+        var margin = Math.Max(8, 24 * ActualHeight / 1080);
+        WatermarkStack.Margin = new Thickness(margin);
+        WatermarkOverlay.Opacity = opacity;
+        WatermarkOverlay.Visibility = Visibility.Visible;
+
+        if (hasImage)
+        {
+            try
+            {
+                var image = new BitmapImage();
+                image.BeginInit();
+                image.CacheOption = BitmapCacheOption.OnLoad;
+                image.UriSource = new Uri(imagePath!, UriKind.Absolute);
+                image.EndInit();
+                image.Freeze();
+                WatermarkImageControl.Source = image;
+                WatermarkImageControl.MaxWidth = Math.Max(1, ActualWidth * Math.Clamp(_options.WatermarkImageScale, 0.05, 0.6));
+                WatermarkImageControl.MaxHeight = Math.Max(1, ActualHeight * 0.5);
+                WatermarkImageControl.HorizontalAlignment = horizontal;
+                WatermarkImageControl.Visibility = Visibility.Visible;
+            }
+            catch
+            {
+                WatermarkImageControl.Source = null;
+                WatermarkImageControl.Visibility = Visibility.Collapsed;
+                hasImage = false;
+            }
+        }
+        else
+        {
+            WatermarkImageControl.Source = null;
+            WatermarkImageControl.Visibility = Visibility.Collapsed;
+        }
+
+        if (hasText)
+        {
+            var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+            if (dpi <= 0) dpi = 1;
+            var scale = Math.Clamp(ActualHeight * dpi / 1080, 0.25, 3.0);
+            WatermarkTextBlock.Text = text;
+            WatermarkTextBlock.FontSize = Math.Max(8,
+                Math.Clamp(_options.WatermarkFontSize, 12, 96) * scale / dpi);
+            try { WatermarkTextBlock.FontFamily = new FontFamily(_options.FontFamilyName); } catch { }
+            WatermarkTextBlock.Foreground = ReadableBrush(_options.WatermarkColor, _options.BackgroundColor);
+            WatermarkTextBlock.HorizontalAlignment = horizontal;
+            WatermarkTextBlock.TextAlignment = isLeft ? TextAlignment.Left
+                : isRight ? TextAlignment.Right
+                : TextAlignment.Center;
+            WatermarkTextBlock.Margin = new Thickness(0, hasImage ? Math.Max(4, margin / 2) : 0, 0, 0);
+            WatermarkTextBlock.Effect = new System.Windows.Media.Effects.DropShadowEffect
+            {
+                Color = Colors.Black,
+                BlurRadius = 4,
+                ShadowDepth = 1,
+                Opacity = 0.8
+            };
+            WatermarkTextBlock.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            WatermarkTextBlock.Visibility = Visibility.Collapsed;
+        }
+
+        if (!hasText && !hasImage) WatermarkOverlay.Visibility = Visibility.Collapsed;
+    }
+
+    private static SolidColorBrush ReadableBrush(string? foregroundValue, string? backgroundValue)
+    {
+        var foreground = Windows.ColorPickerWindow.TryParse(foregroundValue ?? string.Empty, out var parsedForeground)
+            ? parsedForeground
+            : Colors.White;
+        var background = Windows.ColorPickerWindow.TryParse(backgroundValue ?? string.Empty, out var parsedBackground)
+            ? parsedBackground
+            : Colors.Black;
+        if (ContrastRatio(foreground, background) >= 3.0)
+            return new SolidColorBrush(foreground);
+
+        var target = ContrastRatio(Colors.White, background) >= ContrastRatio(Colors.Black, background)
+            ? Colors.White
+            : Colors.Black;
+        for (var step = 1; step <= 20; step++)
+        {
+            var t = step / 20.0;
+            var blended = Color.FromRgb(
+                (byte)Math.Round(foreground.R + (target.R - foreground.R) * t),
+                (byte)Math.Round(foreground.G + (target.G - foreground.G) * t),
+                (byte)Math.Round(foreground.B + (target.B - foreground.B) * t));
+            if (ContrastRatio(blended, background) >= 3.0) return new SolidColorBrush(blended);
+        }
+        return new SolidColorBrush(target);
+    }
+
+    private static double ContrastRatio(Color first, Color second)
+    {
+        var lighter = Math.Max(RelativeLuminance(first), RelativeLuminance(second));
+        var darker = Math.Min(RelativeLuminance(first), RelativeLuminance(second));
+        return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    private static double RelativeLuminance(Color color)
+    {
+        static double Channel(byte value)
+        {
+            var scaled = value / 255.0;
+            return scaled <= 0.03928 ? scaled / 12.92 : Math.Pow((scaled + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * Channel(color.R) + 0.7152 * Channel(color.G) + 0.0722 * Channel(color.B);
     }
 
     private void RebuildSurface()

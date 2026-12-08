@@ -9,5 +9,11 @@
         <Image x:Name="FrameImage" Stretch="Fill" RenderOptions.BitmapScalingMode="LowQuality" />
         <MediaElement x:Name="VideoPlayer" Stretch="Uniform" Visibility="Collapsed"
                       LoadedBehavior="Manual" UnloadedBehavior="Stop" />
+        <Grid x:Name="WatermarkOverlay" Visibility="Collapsed" IsHitTestVisible="False">
+            <StackPanel x:Name="WatermarkStack" Margin="24">
+                <Image x:Name="WatermarkImageControl" Stretch="Uniform" Visibility="Collapsed" />
+                <TextBlock x:Name="WatermarkTextBlock" Visibility="Collapsed" />
+            </StackPanel>
+        </Grid>
     </Grid>
 </UserControl>
