@@ -7,31 +7,42 @@
              d:DesignWidth="300" d:DesignHeight="500">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="14,10,14,20">
-            <TextBlock Text="프리셋" Foreground="White" FontWeight="SemiBold" Margin="0,0,0,4" />
+            <TextBlock Text="앱 테마" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" Margin="0,0,0,4" />
+            <ComboBox x:Name="AppThemeCombo"
+                      AutomationProperties.AutomationId="AppThemeCombo"
+                      AutomationProperties.Name="앱 테마"
+                      ToolTip="앱 레이아웃 색상 테마를 바꿉니다. 선택은 다음 실행에도 유지됩니다"
+                      SelectionChanged="AppTheme_SelectionChanged">
+                <ComboBoxItem Content="다크" Tag="dark" />
+                <ComboBoxItem Content="라이트" Tag="light" />
+                <ComboBoxItem Content="오션 딥" Tag="ocean" />
+                <ComboBoxItem Content="세피아" Tag="sepia" />
+            </ComboBox>
+            <TextBlock Text="프리셋" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" Margin="0,8,0,4" />
             <ComboBox x:Name="PresetCombo"
                       AutomationProperties.AutomationId="PresetCombo"
                       AutomationProperties.Name="템플릿 프리셋"
                       ToolTip="선택하면 이 템플릿의 주요 옵션이 일괄로 바뀝니다"
                       DisplayMemberPath="Name"
                       SelectionChanged="Preset_SelectionChanged" />
-            <TextBlock x:Name="PresetHint" Foreground="#FF8FA0B8" FontSize="11"
+            <TextBlock x:Name="PresetHint" Foreground="{DynamicResource MutedTextBrush}" FontSize="11"
                        TextWrapping="Wrap" Margin="0,4,0,6" />
-            <TextBlock Text="색상 테마" Foreground="White" FontWeight="SemiBold" Margin="0,8,0,4" />
+            <TextBlock Text="색상 테마" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" Margin="0,8,0,4" />
             <ComboBox x:Name="ColorThemeCombo"
                       AutomationProperties.AutomationId="ColorThemeCombo"
                       AutomationProperties.Name="색상 테마"
                       ToolTip="선택하면 배경·주 색상·보조 색상·팔레트에 바로 적용됩니다"
                       SelectionChanged="ColorTheme_SelectionChanged" />
-            <TextBlock Foreground="#FF8FA0B8" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,6"
+            <TextBlock Foreground="{DynamicResource MutedTextBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,6"
                        Text="테마를 선택하면 배경·주 색상·보조 색상·팔레트에 바로 적용됩니다." />
-            <Expander x:Name="RandomExcludeExpander" Foreground="White" Margin="0,2,0,6"
+            <Expander x:Name="RandomExcludeExpander" Foreground="{DynamicResource TextBrush}" Margin="0,2,0,6"
                       AutomationProperties.AutomationId="RandomExcludeExpander"
                       AutomationProperties.Name="랜덤 제외 옵션">
                 <Expander.Header>
-                    <TextBlock Text="🎲 랜덤 제외 옵션" Foreground="White" FontWeight="SemiBold" />
+                    <TextBlock Text="🎲 랜덤 제외 옵션" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" />
                 </Expander.Header>
                 <StackPanel>
-                    <TextBlock Foreground="#FF8FA0B8" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,2"
+                    <TextBlock Foreground="{DynamicResource MutedTextBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,2"
                                Text="체크한 옵션은 🎲 랜덤을 눌러도 바뀌지 않습니다. 템플릿별로 저장됩니다." />
                     <StackPanel x:Name="RandomExcludePanel" />
                 </StackPanel>

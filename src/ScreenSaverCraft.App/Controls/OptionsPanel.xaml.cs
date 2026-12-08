@@ -1,5 +1,6 @@
 using ScreenSaverCraft.App.Ai;
 using ScreenSaverCraft.App.Options;
+using ScreenSaverCraft.App.Themes;
 using ScreenSaverCraft.Core;
 using Microsoft.Win32;
 using SkiaSharp;
@@ -33,6 +34,11 @@ public partial class OptionsPanel : UserControl
         // XAML 이벤트 등록 시 콤보가 아직 비어 있으므로 초기화 중에는 프리셋 변경을 무시한다.
         _loading = true;
         InitializeComponent();
+        foreach (ComboBoxItem item in AppThemeCombo.Items)
+        {
+            if (string.Equals(item.Tag as string, AppThemeCatalog.CurrentId, StringComparison.OrdinalIgnoreCase))
+                AppThemeCombo.SelectedItem = item;
+        }
         _loading = false;
     }
 
@@ -130,6 +136,16 @@ public partial class OptionsPanel : UserControl
         Notify();
     }
 
+    private void AppTheme_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || AppThemeCombo.SelectedItem is not ComboBoxItem { Tag: string id }) return;
+        var theme = AppThemeCatalog.Find(id);
+        AppThemeCatalog.Apply(theme.Id);
+        AppThemeStore.SaveId(theme.Id);
+        // 코드로 만든 컨트롤은 다시 그려야 새 테마 브러시를 받는다.
+        Rebuild();
+    }
+
     /// <summary>현재 템플릿의 시각 옵션을 무작위로 바꾼다. 문구·미디어·잠금·성능 설정과 제외한 옵션은 유지한다.</summary>
     public int RandomizeOptions()
     {
@@ -162,10 +178,10 @@ public partial class OptionsPanel : UserControl
             {
                 Content = field.Label,
                 IsChecked = excluded.Contains(field.Key),
-                Foreground = Brushes.White,
                 Margin = new Thickness(0, 4, 0, 0),
                 Tag = field.Key
             };
+            check.SetResourceReference(Control.ForegroundProperty, "TextBrush");
             AutomationProperties.SetAutomationId(check, "RandomExclude" + field.Key);
             AutomationProperties.SetName(check, field.Label + " 랜덤 제외");
             check.Checked += RandomExclude_Toggled;
@@ -228,7 +244,7 @@ public partial class OptionsPanel : UserControl
             border.SetValue(Border.WidthProperty, 14.0);
             border.SetValue(Border.HeightProperty, 14.0);
             border.SetValue(Border.CornerRadiusProperty, new CornerRadius(3));
-            border.SetValue(Border.BorderBrushProperty, Brushes.WhiteSmoke);
+            border.SetResourceReference(Border.BorderBrushProperty, "LineBrush");
             border.SetValue(Border.BorderThicknessProperty, new Thickness(1));
             border.SetValue(Border.MarginProperty, new Thickness(0, 0, 3, 0));
             border.SetValue(Border.VerticalAlignmentProperty, VerticalAlignment.Center);
@@ -237,7 +253,7 @@ public partial class OptionsPanel : UserControl
 
         var text = new FrameworkElementFactory(typeof(TextBlock));
         text.SetBinding(TextBlock.TextProperty, new Binding(nameof(ColorThemeItem.Name)));
-        text.SetValue(TextBlock.ForegroundProperty, Brushes.White);
+        text.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         text.SetValue(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center);
         text.SetValue(TextBlock.MarginProperty, new Thickness(2, 0, 0, 0));
         stack.AppendChild(text);
@@ -255,13 +271,17 @@ public partial class OptionsPanel : UserControl
         public override string ToString() => Name;
     }
 
-    private static TextBlock CreateLabel(OptionField field) => new()
+    private TextBlock CreateLabel(OptionField field)
     {
-        Text = field.Label,
-        FontWeight = FontWeights.SemiBold,
-        Foreground = Brushes.White,
-        Margin = new Thickness(0, 10, 0, 4)
-    };
+        var label = new TextBlock
+        {
+            Text = field.Label,
+            FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(0, 10, 0, 4)
+        };
+        label.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+        return label;
+    }
 
     private UIElement CreateSlider(OptionField field)
     {
@@ -282,9 +302,9 @@ public partial class OptionsPanel : UserControl
             Text = Format(value, field),
             Width = 46,
             TextAlignment = TextAlignment.Right,
-            Foreground = Brushes.LightSkyBlue,
             VerticalAlignment = VerticalAlignment.Center
         };
+        label.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
         slider.ValueChanged += (_, e) =>
         {
             if (_loading) return;
@@ -424,9 +444,9 @@ public partial class OptionsPanel : UserControl
         {
             Content = field.Label,
             IsChecked = Get(field.Key) is bool b && b,
-            Foreground = Brushes.White,
             Margin = new Thickness(0, 10, 0, 0)
         };
+        check.SetResourceReference(Control.ForegroundProperty, "TextBrush");
         AutomationProperties.SetAutomationId(check, "Option" + field.Key);
         AutomationProperties.SetName(check, field.Label);
         check.Checked += (_, _) => { if (!_loading) Set(field.Key, true); };
@@ -548,7 +568,9 @@ public partial class OptionsPanel : UserControl
 
     private UIElement CreateMediaList(OptionField field)
     {
-        var list = new ListBox { Height = 105, Background = Brushes.WhiteSmoke };
+        var list = new ListBox { Height = 105 };
+        list.SetResourceReference(ListBox.BackgroundProperty, "SurfaceBrush");
+        list.SetResourceReference(Control.ForegroundProperty, "TextBrush");
         foreach (var file in _options.MediaFiles) list.Items.Add(file);
 
         var addButton = new Button { Content = "추가", Width = 58, Margin = new Thickness(0, 4, 4, 0) };

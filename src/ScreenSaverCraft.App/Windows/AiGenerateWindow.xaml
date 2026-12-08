@@ -3,10 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:ScreenSaverCraft.App.Controls"
         Title="AI 자동 제작" Height="700" Width="600" MinWidth="480" MinHeight="540"
-        Background="#FF12151E" WindowStartupLocation="CenterOwner">
+        Background="{DynamicResource AppBackgroundBrush}" WindowStartupLocation="CenterOwner">
     <Grid>
     <DockPanel>
-        <Border DockPanel.Dock="Bottom" Background="#FF1B1F2A" Padding="12" BorderBrush="#FF2C3444" BorderThickness="0,1,0,0">
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}" Padding="12" BorderBrush="{DynamicResource ButtonBrush}" BorderThickness="0,1,0,0">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button x:Name="ModelStatusButton" Content="모델 상태" Width="100" Margin="0,0,8,0"
                         Click="ModelStatus_Click" AutomationProperties.AutomationId="ModelStatusButton" />
@@ -19,56 +19,56 @@
 
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="20">
-                <TextBlock Text="AI 자동 제작" FontSize="21" FontWeight="SemiBold" Foreground="White" />
-                <TextBlock Margin="0,6,0,16" Foreground="#FF9FB0C8" FontSize="12" TextWrapping="Wrap"
+                <TextBlock Text="AI 자동 제작" FontSize="21" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+                <TextBlock Margin="0,6,0,16" Foreground="{DynamicResource MutedTextBrush}" FontSize="12" TextWrapping="Wrap"
                            Text="원하는 화면보호기의 분위기를 한국어로 적어주세요. 키·가입 없이 사용 가능한 무료 AI가 템플릿·색상·속도·문구를 제안합니다. 원하면 키 없이 실제 이미지나 애니메이션 GIF도 함께 만들 수 있습니다." />
 
-                <TextBlock Text="요구 사항" Foreground="White" FontWeight="SemiBold" Margin="0,0,0,6" />
+                <TextBlock Text="요구 사항" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" Margin="0,0,0,6" />
                 <TextBox x:Name="PromptBox" Height="90" AcceptsReturn="True" TextWrapping="Wrap"
-                         VerticalScrollBarVisibility="Auto" Background="#FF0E1118" Foreground="White"
-                         BorderBrush="#FF3D485E" Padding="8"
+                         VerticalScrollBarVisibility="Auto" Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}"
+                         BorderBrush="{DynamicResource LineBrush}" Padding="8"
                          AutomationProperties.AutomationId="PromptBox"
                          AutomationProperties.Name="요구 사항" />
 
-                <TextBlock Text="분위기" Foreground="White" FontWeight="SemiBold" Margin="0,14,0,6" />
-                <ComboBox x:Name="MoodCombo" BorderBrush="#FF3D485E"
+                <TextBlock Text="분위기" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" Margin="0,14,0,6" />
+                <ComboBox x:Name="MoodCombo" BorderBrush="{DynamicResource LineBrush}"
                           AutomationProperties.AutomationId="MoodCombo"
                           AutomationProperties.Name="분위기">
                 </ComboBox>
 
-                <TextBlock Text="화면 문구 (선택)" Foreground="White" FontWeight="SemiBold" Margin="0,14,0,6" />
-                <TextBox x:Name="CustomTextBox" Background="#FF0E1118" Foreground="White"
-                         BorderBrush="#FF3D485E" Padding="8"
+                <TextBlock Text="화면 문구 (선택)" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" Margin="0,14,0,6" />
+                <TextBox x:Name="CustomTextBox" Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}"
+                         BorderBrush="{DynamicResource LineBrush}" Padding="8"
                          AutomationProperties.AutomationId="CustomTextBox"
                          AutomationProperties.Name="화면 문구" />
 
                 <CheckBox x:Name="UseAiCheck" Content="무료 AI 사용 (해제하면 규칙 기반 프리셋으로 생성)"
-                          Foreground="#FFCFD8E3" IsChecked="True" Margin="0,14,0,0"
+                          Foreground="{DynamicResource SecondaryTextBrush}" IsChecked="True" Margin="0,14,0,0"
                           AutomationProperties.AutomationId="UseAiCheck" />
 
                 <CheckBox x:Name="AttachMediaCheck" Content="이미지·애니메이션 GIF 자동 첨부 (키 없이 외부 서비스에 요청)"
-                          Foreground="#FFCFD8E3" IsChecked="False" Margin="0,8,0,0"
+                          Foreground="{DynamicResource SecondaryTextBrush}" IsChecked="False" Margin="0,8,0,0"
                           AutomationProperties.AutomationId="AttachMediaCheck" />
                 <ComboBox x:Name="MediaKindCombo" Width="210" HorizontalAlignment="Left" Margin="0,6,0,0"
-                          BorderBrush="#FF3D485E" SelectedIndex="0"
+                          BorderBrush="{DynamicResource LineBrush}" SelectedIndex="0"
                           IsEnabled="{Binding IsChecked, ElementName=AttachMediaCheck}"
                           AutomationProperties.AutomationId="MediaKindCombo"
                           AutomationProperties.Name="미디어 종류">
                     <ComboBoxItem Content="정적 이미지" />
                     <ComboBoxItem Content="애니메이션 GIF" />
                 </ComboBox>
-                <TextBlock Foreground="#FF8FA0B8" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"
+                <TextBlock Foreground="{DynamicResource MutedTextBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"
                            Text="기본 해제이며, 무료 서비스에 요청하므로 한도에 걸리면 프로젝트 생성은 유지되고 미디어만 건너뜁니다." />
 
-                <TextBlock x:Name="ModelListText" Foreground="#FF8FA0B8" FontSize="11" TextWrapping="Wrap"
+                <TextBlock x:Name="ModelListText" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" TextWrapping="Wrap"
                            Margin="0,8,0,0" AutomationProperties.AutomationId="ModelListText" />
 
-                <TextBlock x:Name="AssignedModelText" Foreground="#FF4FC3F7" FontSize="11" TextWrapping="Wrap"
+                <TextBlock x:Name="AssignedModelText" Foreground="{DynamicResource AccentBrush}" FontSize="11" TextWrapping="Wrap"
                            Margin="0,8,0,0" AutomationProperties.AutomationId="AssignedModelText" />
 
-                <TextBlock Text="제외되거나 잠시 회피 중인 모델" Foreground="#FF8FA0B8" FontSize="11"
+                <TextBlock Text="제외되거나 잠시 회피 중인 모델" Foreground="{DynamicResource MutedTextBrush}" FontSize="11"
                            Margin="0,12,0,2" />
-                <TextBlock x:Name="ModelReasonText" Foreground="#FFFFB74D" FontSize="11" TextWrapping="Wrap"
+                <TextBlock x:Name="ModelReasonText" Foreground="{DynamicResource WarningBrush}" FontSize="11" TextWrapping="Wrap"
                            AutomationProperties.AutomationId="ModelReasonText" />
 
                 <Button x:Name="GenerateButton" Content="AI로 생성" Height="40" Margin="0,18,0,0"
@@ -76,38 +76,38 @@
                         AutomationProperties.AutomationId="GenerateButton" />
 
                 <Border x:Name="ResultPanel" Visibility="Collapsed" Margin="0,18,0,0" Padding="14"
-                        Background="#FF171D28" BorderBrush="#FF3D485E" BorderThickness="1" CornerRadius="4">
+                        Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="4">
                     <StackPanel>
-                        <TextBlock x:Name="StatusText" Foreground="#FF4FC3F7" TextWrapping="Wrap"
+                        <TextBlock x:Name="StatusText" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"
                                    AutomationProperties.AutomationId="StatusText" />
-                        <TextBlock x:Name="ResultSource" Foreground="#FFB0BEC5" FontSize="11" Margin="0,6,0,0"
+                        <TextBlock x:Name="ResultSource" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11" Margin="0,6,0,0"
                                    TextWrapping="Wrap" AutomationProperties.AutomationId="ResultSource" />
-                        <TextBlock x:Name="ResultFailures" Foreground="#FFFFB74D" FontSize="11" Margin="0,6,0,0"
+                        <TextBlock x:Name="ResultFailures" Foreground="{DynamicResource WarningBrush}" FontSize="11" Margin="0,6,0,0"
                                    TextWrapping="Wrap" AutomationProperties.AutomationId="ResultFailures" />
-                        <TextBlock x:Name="ResultMedia" Foreground="#FF81C784" FontSize="11" Margin="0,6,0,0"
+                        <TextBlock x:Name="ResultMedia" Foreground="{DynamicResource SuccessBrush}" FontSize="11" Margin="0,6,0,0"
                                    TextWrapping="Wrap" AutomationProperties.AutomationId="ResultMedia" />
-                        <Border Height="170" Margin="0,12,0,0" Background="#FF05070F" BorderBrush="#FF3D485E"
+                        <Border Height="170" Margin="0,12,0,0" Background="#FF05070F" BorderBrush="{DynamicResource LineBrush}"
                                 BorderThickness="1" CornerRadius="3">
                             <controls:SaverView x:Name="ResultPreview"
                                                 AutomationProperties.AutomationId="ResultPreview" />
                         </Border>
                         <TextBlock Text="미리보기는 생성된 옵션을 복사해 표시합니다. 적용 전에도 실제 렌더 결과를 확인하세요."
-                                   Foreground="#FF8FA0B8" FontSize="10" Margin="0,4,0,0" />
-                        <TextBlock Text="프로젝트 이름" Foreground="#FF8FA0B8" FontSize="11" Margin="0,12,0,2" />
-                        <TextBlock x:Name="ResultName" Foreground="White" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource MutedTextBrush}" FontSize="10" Margin="0,4,0,0" />
+                        <TextBlock Text="프로젝트 이름" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" Margin="0,12,0,2" />
+                        <TextBlock x:Name="ResultName" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold"
                                    AutomationProperties.AutomationId="ResultName" />
-                        <TextBlock Text="선택된 템플릿" Foreground="#FF8FA0B8" FontSize="11" Margin="0,10,0,2" />
-                        <TextBlock x:Name="ResultTemplate" Foreground="White"
+                        <TextBlock Text="선택된 템플릿" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" Margin="0,10,0,2" />
+                        <TextBlock x:Name="ResultTemplate" Foreground="{DynamicResource TextBrush}"
                                    AutomationProperties.AutomationId="ResultTemplate" />
-                        <TextBlock Text="선택 이유" Foreground="#FF8FA0B8" FontSize="11" Margin="0,10,0,2" />
-                        <TextBlock x:Name="ResultDescription" Foreground="#FFCFD8E3" TextWrapping="Wrap"
+                        <TextBlock Text="선택 이유" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" Margin="0,10,0,2" />
+                        <TextBlock x:Name="ResultDescription" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"
                                    AutomationProperties.AutomationId="ResultDescription" />
-                        <TextBlock Text="적용할 옵션" Foreground="#FF8FA0B8" FontSize="11" Margin="0,10,0,2" />
-                        <TextBlock x:Name="ResultOptions" Foreground="#FFCFD8E3" FontSize="12"
+                        <TextBlock Text="적용할 옵션" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" Margin="0,10,0,2" />
+                        <TextBlock x:Name="ResultOptions" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
                                    TextWrapping="Wrap" FontFamily="Consolas"
                                    AutomationProperties.AutomationId="ResultOptions" />
-                        <TextBlock Text="변경·보정 내역" Foreground="#FF8FA0B8" FontSize="11" Margin="0,10,0,2" />
-                        <TextBlock x:Name="ResultChanges" Foreground="#FFCFD8E3" FontSize="11"
+                        <TextBlock Text="변경·보정 내역" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" Margin="0,10,0,2" />
+                        <TextBlock x:Name="ResultChanges" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11"
                                    TextWrapping="Wrap" AutomationProperties.AutomationId="ResultChanges" />
                         <Button x:Name="UndoButton" Content="이전 결과로 되돌리기" Width="150" Margin="0,12,0,0"
                                 IsEnabled="False" Click="Undo_Click"

@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:ScreenSaverCraft.App.Controls"
         Title="색상 선택" Height="580" Width="470" ResizeMode="NoResize"
-        WindowStartupLocation="CenterOwner" Background="#FF1B1F2A">
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource PanelBrush}">
     <Window.Resources>
         <Style x:Key="RoundSwatch" TargetType="Button">
             <Setter Property="Template">
@@ -23,34 +23,34 @@
         </Grid.ColumnDefinitions>
 
         <StackPanel Grid.Column="0">
-            <TextBlock Text="원형 팔레트" Foreground="White" FontWeight="SemiBold" />
+            <TextBlock Text="원형 팔레트" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" />
             <controls:ColorWheel x:Name="Wheel" Width="208" Height="208" Margin="0,8,0,0"
                                  AutomationProperties.AutomationId="ColorWheel"
                                  AutomationProperties.Name="원형 색상 팔레트"
                                  AutomationProperties.HelpText="테두리에서 색조를, 안쪽 원에서 채도를 고릅니다. 화살표 키로도 조정할 수 있습니다." />
-            <TextBlock Text="밝기" Foreground="White" Margin="0,10,0,0" />
+            <TextBlock Text="밝기" Foreground="{DynamicResource TextBrush}" Margin="0,10,0,0" />
             <Slider x:Name="ValueSlider" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" />
-            <TextBlock Text="원형 빠른 색상" Foreground="White" Margin="0,10,0,0" />
+            <TextBlock Text="원형 빠른 색상" Foreground="{DynamicResource TextBrush}" Margin="0,10,0,0" />
             <Canvas x:Name="PresetCanvas" Width="112" Height="112" HorizontalAlignment="Center"
                     AutomationProperties.AutomationId="PresetColorRing"
                     AutomationProperties.Name="원형 빠른 색상" />
         </StackPanel>
 
         <StackPanel Grid.Column="1" Margin="14,0,0,0">
-            <TextBlock Text="선택한 색" Foreground="White" />
-            <Border x:Name="Preview" Height="52" BorderBrush="#FF4FC3F7" BorderThickness="1"
+            <TextBlock Text="선택한 색" Foreground="{DynamicResource TextBrush}" />
+            <Border x:Name="Preview" Height="52" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1"
                     Margin="0,4,0,14" AutomationProperties.AutomationId="ColorPreview" />
-            <TextBlock Text="빨강 (R)" Foreground="White" />
+            <TextBlock Text="빨강 (R)" Foreground="{DynamicResource TextBrush}" />
             <Slider x:Name="RedSlider" Minimum="0" Maximum="255" TickFrequency="1" IsSnapToTickEnabled="True" />
-            <TextBlock Text="초록 (G)" Foreground="White" Margin="0,6,0,0" />
+            <TextBlock Text="초록 (G)" Foreground="{DynamicResource TextBrush}" Margin="0,6,0,0" />
             <Slider x:Name="GreenSlider" Minimum="0" Maximum="255" TickFrequency="1" IsSnapToTickEnabled="True" />
-            <TextBlock Text="파랑 (B)" Foreground="White" Margin="0,6,0,0" />
+            <TextBlock Text="파랑 (B)" Foreground="{DynamicResource TextBrush}" Margin="0,6,0,0" />
             <Slider x:Name="BlueSlider" Minimum="0" Maximum="255" TickFrequency="1" IsSnapToTickEnabled="True" />
             <DockPanel Margin="0,10,0,0">
-                <TextBlock Text="HEX" Foreground="White" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBlock Text="HEX" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
                 <TextBox x:Name="HexBox" />
             </DockPanel>
-            <TextBlock x:Name="HintText" Foreground="#FFB0BEC5" TextWrapping="Wrap" Margin="0,10,0,0"
+            <TextBlock x:Name="HintText" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,10,0,0"
                        Text="원 밖 테두리는 색조, 안쪽은 채도입니다. 화살표 키: 색조 ←/→, 채도 ↑/↓ (Shift로 미세 조정)" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
                 <Button Content="확인" Width="80" Click="Ok_Click" />

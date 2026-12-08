@@ -534,6 +534,64 @@ try {
     }
     else { Check $false '워터마크 위치 선택 반영' }
 
+    # 1-0g. 앱 테마 콤보에서 라이트를 고르면 선택이 반영되고, 다시 다크로 되돌릴 수 있어야 한다.
+    $appThemeCombo = Find-ById $win 'AppThemeCombo' ([System.Windows.Automation.ControlType]::ComboBox)
+    Check ($null -ne $appThemeCombo) '앱 테마 선택형 표시'
+    if ($appThemeCombo) {
+        try {
+            $appThemeCombo.GetCurrentPattern(
+                [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+            $appThemeItems = @($appThemeCombo.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                [System.Windows.Automation.PropertyCondition]::new(
+                    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                    [System.Windows.Automation.ControlType]::ListItem)))
+            Check ($appThemeItems.Count -ge 4) "앱 테마 4종 목록 표시 ($($appThemeItems.Count)개)"
+            $lightItem = $appThemeItems | Where-Object { $_.Current.Name -like '*라이트*' } | Select-Object -First 1
+            if ($lightItem) {
+                $lightItem.GetCurrentPattern(
+                    [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            }
+            $appThemeCombo.GetCurrentPattern(
+                [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse()
+            if ($null -eq $lightItem) { throw '라이트 테마 항목을 찾을 수 없습니다.' }
+            $themeSelected = Wait-For {
+                $comboNow = Find-ById $win 'AppThemeCombo' ([System.Windows.Automation.ControlType]::ComboBox)
+                if ($null -eq $comboNow) { return }
+                $sel = @($comboNow.GetCurrentPattern(
+                    [System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection())
+                if ($sel.Count -gt 0 -and $sel[0].Current.Name -like '*라이트*') { $comboNow }
+            } 5000
+            Check ($null -ne $themeSelected) '앱 테마 라이트 선택 반영'
+            # 이후 검증은 기존 다크 테마 기준으로 되돌린다.
+            $appThemeCombo.GetCurrentPattern(
+                [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+            $darkItem = Wait-For {
+                $items = @($appThemeCombo.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                    [System.Windows.Automation.PropertyCondition]::new(
+                        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                        [System.Windows.Automation.ControlType]::ListItem)))
+                $items | Where-Object { $_.Current.Name -like '*다크*' } | Select-Object -First 1
+            } 5000
+            if ($darkItem) {
+                $darkItem.GetCurrentPattern(
+                    [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            }
+            $appThemeCombo.GetCurrentPattern(
+                [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse()
+            Check ($null -ne $darkItem) '앱 테마 다크 복귀 항목 표시'
+        }
+        catch {
+            Check $false '앱 테마 4종 목록 표시'
+            Check $false '앱 테마 라이트 선택 반영'
+            Check $false '앱 테마 다크 복귀 항목 표시'
+        }
+    }
+    else {
+        Check $false '앱 테마 4종 목록 표시'
+        Check $false '앱 테마 라이트 선택 반영'
+        Check $false '앱 테마 다크 복귀 항목 표시'
+    }
+
     # 1-1. 상단 대기(초)를 마우스로 선택할 수 있어야 한다.
     $idleBox = Find-ById $win 'IdleBox' ([System.Windows.Automation.ControlType]::ComboBox)
     Check ($null -ne $idleBox) '대기(초) 클릭 선택형 콤보박스 표시'

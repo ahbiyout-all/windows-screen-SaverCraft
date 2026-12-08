@@ -15,11 +15,11 @@
         </Storyboard>
     </UserControl.Resources>
     <!-- 반투명 배경으로 창 전체를 덮되 클릭은 통과시켜 닫기·취소가 계속 가능하게 한다. -->
-    <Grid Background="#D912151E">
+    <Grid Background="{DynamicResource OverlayBrush}">
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
             <Grid Width="56" Height="56" HorizontalAlignment="Center">
-                <Ellipse Stroke="#FF2C3444" StrokeThickness="6" Fill="Transparent" />
-                <Ellipse Stroke="#FF4FC3F7" StrokeThickness="6" Fill="Transparent"
+                <Ellipse Stroke="{DynamicResource ButtonBrush}" StrokeThickness="6" Fill="Transparent" />
+                <Ellipse Stroke="{DynamicResource AccentBrush}" StrokeThickness="6" Fill="Transparent"
                          StrokeDashArray="20 16" StrokeStartLineCap="Round"
                          AutomationProperties.AutomationId="BusyOverlaySpinner"
                          AutomationProperties.Name="작업 중 애니메이션">
@@ -29,7 +29,7 @@
                 </Ellipse>
             </Grid>
             <TextBlock x:Name="MessageText" Margin="0,12,0,0" HorizontalAlignment="Center"
-                       Foreground="White" FontSize="13" FontWeight="SemiBold" TextAlignment="Center"
+                       Foreground="{DynamicResource TextBrush}" FontSize="13" FontWeight="SemiBold" TextAlignment="Center"
                        TextWrapping="Wrap" MaxWidth="420"
                        AutomationProperties.AutomationId="BusyOverlayText"
                        Text="작업 중입니다..." />

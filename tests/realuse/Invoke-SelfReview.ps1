@@ -412,6 +412,19 @@ function Test-StaticInvariants {
     Assert ((Read-Text 'tests\realuse\Verify-AI.ps1') -match 'BusyOverlayText' -and
             (Read-Text 'tests\realuse\Verify-AI.ps1') -match 'BusyOverlay') `
         '작업 중 애니메이션 UI 실사용 검증 포함'
+    $appThemeCode = Read-Text 'src\ScreenSaverCraft.App\Themes\AppTheme.cs'
+    Assert ($appThemeCode -match '"dark"' -and $appThemeCode -match '"light"' -and
+            $appThemeCode -match '"ocean"' -and $appThemeCode -match '"sepia"' -and
+            $appThemeCode -match 'ContrastRatio' -and
+            $appThemeCode -match 'DynamicResource|MergedDictionaries') `
+        '앱 테마 4종 정의와 적용'
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\App.xaml') -match 'ButtonTextBrush' -and
+            (Read-Text 'src\ScreenSaverCraft.App\App.xaml') -match 'HighlightTextBrush' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Controls\OptionsPanel.xaml') -match 'AppThemeCombo' -and
+            (Read-Text 'tests\realuse\Verify-EditorUI.ps1') -match 'AppThemeCombo') `
+        '앱 테마 선택 UI와 동적 리소스 연결'
+    Assert ((Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs') -match '앱 테마 4종이 모두 가독성 있는 대비로 정의됨') `
+        '앱 테마 대비 스모크 테스트 포함'
     $randomizerCode = Read-Text 'src\ScreenSaverCraft.App\Options\OptionRandomizer.cs'
     Assert ($randomizerCode -match 'RandomizableFields' -and
             $randomizerCode -match 'ParseExcludedKeys' -and
@@ -522,12 +535,12 @@ function Test-StaticInvariants {
         '패치노트 템플릿의 검증 결과 기재 규칙'
 
     $appXaml = Read-Text 'src\ScreenSaverCraft.App\App.xaml'
-    Assert ($appXaml -match 'IsEnabled" Value="False"[\s\S]{0,120}#FF374151') `
+    Assert ($appXaml -match 'IsEnabled" Value="False"[\s\S]{0,120}DisabledTextBrush') `
         '비활성 버튼의 어두운 글자 지정'
     Assert ($appXaml -match 'TargetType="ComboBoxItem"' -and
             $appXaml -match 'Property="IsHighlighted"' -and
             $appXaml -match 'Property="IsSelected"' -and
-            $appXaml -match '#FFCCE8FF' -and $appXaml -match '#FF0E1118') `
+            $appXaml -match 'HighlightBrush' -and $appXaml -match 'HighlightTextBrush') `
         '드롭다운 선택·강조 항목의 어두운 글자 지정'
     Assert ($appXaml -match 'TargetType="MenuItem"' -and $appXaml -match 'TargetType="ContextMenu"' -and
             $appXaml -match 'TargetType="ToolTip"') '팝업 메뉴·툴팁 어두운 배경 지정'
@@ -538,7 +551,7 @@ function Test-StaticInvariants {
             $renderEngineCode -match 'ContrastRatio' -and
             ([regex]::Matches($renderEngineCode, 'EnsureTextContrast\(').Count -ge 5)) `
         '화면보호기 글자색 대비 보정'
-    Assert ((Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml') -match '#FFB0BEC5') `
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml') -match 'Description[^\r\n]*SecondaryTextBrush') `
         '선택된 템플릿 설명 글자색 대비 개선'
     Assert ((Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml') -match 'Background="#99000000"') `
         '미리보기 안내 글자 배경 지정'

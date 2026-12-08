@@ -2,6 +2,7 @@
 using ScreenSaverCraft.App.Controls;
 using ScreenSaverCraft.App.MediaAi;
 using ScreenSaverCraft.App.Options;
+using ScreenSaverCraft.App.Themes;
 using ScreenSaverCraft.Core;
 using SkiaSharp;
 using Microsoft.Win32;
@@ -2525,6 +2526,29 @@ try
     Check(colorThemesDefinedOk, "열두 가지 색상 테마가 네 색상으로 정의됨");
     Check(colorThemeAppliedOk, "색상 테마가 현재 템플릿의 색상 옵션에만 적용됨");
     Check(colorThemePreservedOk, "색상 테마가 문구·글꼴·미디어·잠금·성능·템플릿 보존");
+
+    // 앱 테마: 다크 외 3종이 있고 모든 글자색이 배경과 4.5:1 이상 대비를 이룬다.
+    var appThemesOk = AppThemeCatalog.All.Count == 4 &&
+        AppThemeCatalog.All.Select(theme => theme.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 4 &&
+        AppThemeCatalog.All.Select(theme => theme.AppBackground).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 4 &&
+        AppThemeCatalog.All.All(theme =>
+            AppThemeCatalog.ContrastRatio(theme.Text, theme.AppBackground) >= 4.5 &&
+            AppThemeCatalog.ContrastRatio(theme.Text, theme.Panel) >= 4.5 &&
+            AppThemeCatalog.ContrastRatio(theme.Text, theme.Surface) >= 4.5 &&
+            AppThemeCatalog.ContrastRatio(theme.SecondaryText, theme.AppBackground) >= 4.5 &&
+            AppThemeCatalog.ContrastRatio(theme.MutedText, theme.AppBackground) >= 4.5 &&
+            AppThemeCatalog.ContrastRatio(theme.Accent, theme.Panel) >= 4.5 &&
+            AppThemeCatalog.ContrastRatio(theme.Warning, theme.Panel) >= 4.5 &&
+            AppThemeCatalog.ContrastRatio(theme.Success, theme.Panel) >= 4.5 &&
+            AppThemeCatalog.ContrastRatio(theme.ButtonText, theme.Button) >= 4.5 &&
+            AppThemeCatalog.ContrastRatio(theme.SelectedText, theme.Selected) >= 4.5 &&
+            AppThemeCatalog.ContrastRatio(theme.HighlightText, theme.Highlight) >= 4.5);
+    Check(appThemesOk, "앱 테마 4종이 모두 가독성 있는 대비로 정의됨");
+    Check(AppThemeCatalog.Find("light").Name == "라이트" &&
+          AppThemeCatalog.Find("ocean").Name == "오션 딥" &&
+          AppThemeCatalog.Find("sepia").Name == "세피아" &&
+          AppThemeCatalog.Find("없는테마").Id == "dark",
+        "앱 테마 조회와 알 수 없는 테마의 다크 폴백");
 
     var fireworkNorm = ScreenSaverProject.CreateDefault(Templates.Fireworks).Options;
     fireworkNorm.FireworkShape = "dragon";

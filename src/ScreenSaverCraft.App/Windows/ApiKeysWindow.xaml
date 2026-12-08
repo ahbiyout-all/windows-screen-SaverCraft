@@ -3,16 +3,16 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:ScreenSaverCraft.App.Controls"
         Title="API 키 관리" Height="660" Width="850" MinWidth="720" MinHeight="560"
-        Background="#FF12151E" WindowStartupLocation="CenterOwner">
+        Background="{DynamicResource AppBackgroundBrush}" WindowStartupLocation="CenterOwner">
     <Grid>
     <DockPanel>
-        <Border DockPanel.Dock="Bottom" Background="#FF1B1F2A" Padding="12"
-                BorderBrush="#FF2C3444" BorderThickness="0,1,0,0">
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}" Padding="12"
+                BorderBrush="{DynamicResource ButtonBrush}" BorderThickness="0,1,0,0">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <TextBlock x:Name="StorageText" VerticalAlignment="Center" Margin="0,0,16,0"
-                           Foreground="#FF8FA0B8" FontSize="11" TextWrapping="Wrap" MaxWidth="480"
+                           Foreground="{DynamicResource MutedTextBrush}" FontSize="11" TextWrapping="Wrap" MaxWidth="480"
                            AutomationProperties.AutomationId="StorageText" />
-                <Button x:Name="CloseButton" Content="닫기" Width="100" Click="Close_Click" Background="#FF2C3444"
+                <Button x:Name="CloseButton" Content="닫기" Width="100" Click="Close_Click" Background="{DynamicResource ButtonBrush}"
                         AutomationProperties.AutomationId="CloseButton" />
             </StackPanel>
         </Border>
@@ -23,25 +23,25 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Background="#FF171D28" BorderBrush="#FF3D485E" BorderThickness="1"
+            <Border Grid.Column="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
                     CornerRadius="4" Padding="12" Margin="0,0,14,0">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="등록된 키" FontSize="16" FontWeight="SemiBold"
-                               Foreground="White" Margin="0,0,0,4" />
-                    <TextBlock DockPanel.Dock="Top" Foreground="#FF8FA0B8" FontSize="11" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4" />
+                    <TextBlock DockPanel.Dock="Top" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" TextWrapping="Wrap"
                                Margin="0,0,0,10"
                                Text="키는 Windows DPAPI로 암호화되어 이 PC의 현재 사용자만 읽을 수 있습니다." />
-                    <ListBox x:Name="KeyList" Background="#FF0E1118" Foreground="White"
-                             BorderBrush="#FF3D485E" SelectionChanged="KeyList_SelectionChanged"
+                    <ListBox x:Name="KeyList" Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}"
+                             BorderBrush="{DynamicResource LineBrush}" SelectionChanged="KeyList_SelectionChanged"
                              AutomationProperties.AutomationId="KeyList"
                              AutomationProperties.Name="등록된 키">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Margin="4">
-                                    <TextBlock Text="{Binding DisplayName}" Foreground="White" FontWeight="SemiBold" />
-                                    <TextBlock Text="{Binding MaskedKey}" Foreground="#FF4FC3F7"
+                                    <TextBlock Text="{Binding DisplayName}" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding MaskedKey}" Foreground="{DynamicResource AccentBrush}"
                                                FontFamily="Consolas" FontSize="11" />
-                                    <TextBlock Text="{Binding LastError}" Foreground="#FFFFB74D"
+                                    <TextBlock Text="{Binding LastError}" Foreground="{DynamicResource WarningBrush}"
                                                FontSize="10" TextWrapping="Wrap" />
                                 </StackPanel>
                             </DataTemplate>
@@ -52,54 +52,54 @@
 
             <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
                 <StackPanel>
-                    <TextBlock Text="키 등록 / 수정" FontSize="16" FontWeight="SemiBold" Foreground="White" />
-                    <TextBlock Foreground="#FF9FB0C8" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,14"
+                    <TextBlock Text="키 등록 / 수정" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+                    <TextBlock Foreground="{DynamicResource MutedTextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,14"
                                Text="제공자와 키를 등록한 뒤 'AI 미디어 생성'에서 이미지·영상을 만들 수 있습니다. 키 값은 화면과 파일 모두에서 마스킹/암호화됩니다." />
 
-                    <TextBlock Text="제공자" Foreground="White" FontWeight="SemiBold" Margin="0,0,0,4" />
-                    <ComboBox x:Name="ProviderCombo" BorderBrush="#FF3D485E" Height="30"
+                    <TextBlock Text="제공자" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" Margin="0,0,0,4" />
+                    <ComboBox x:Name="ProviderCombo" BorderBrush="{DynamicResource LineBrush}" Height="30"
                               SelectionChanged="Provider_SelectionChanged"
                               AutomationProperties.AutomationId="ProviderCombo"
                               AutomationProperties.Name="제공자">
                     </ComboBox>
 
-                    <TextBlock Text="이름 (선택)" Foreground="White" FontWeight="SemiBold" Margin="0,10,0,4" />
-                    <TextBox x:Name="LabelBox" Background="#FF0E1118" Foreground="White"
-                             BorderBrush="#FF3D485E" Padding="6"
+                    <TextBlock Text="이름 (선택)" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" Margin="0,10,0,4" />
+                    <TextBox x:Name="LabelBox" Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}"
+                             BorderBrush="{DynamicResource LineBrush}" Padding="6"
                              AutomationProperties.AutomationId="LabelBox" AutomationProperties.Name="이름" />
 
-                    <TextBlock Text="API 키" Foreground="White" FontWeight="SemiBold" Margin="0,10,0,4" />
-                    <PasswordBox x:Name="KeyBox" Background="#FF0E1118" Foreground="White"
-                                 BorderBrush="#FF3D485E" Padding="6"
+                    <TextBlock Text="API 키" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" Margin="0,10,0,4" />
+                    <PasswordBox x:Name="KeyBox" Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}"
+                                 BorderBrush="{DynamicResource LineBrush}" Padding="6"
                                  AutomationProperties.AutomationId="KeyBox" AutomationProperties.Name="API 키" />
-                    <TextBlock Foreground="#FF8FA0B8" FontSize="10" Margin="0,4,0,0"
+                    <TextBlock Foreground="{DynamicResource MutedTextBrush}" FontSize="10" Margin="0,4,0,0"
                                Text="기존 키를 수정할 때 비워 두면 저장된 키를 그대로 사용합니다." />
 
-                    <TextBlock Text="모델 (비우면 기본 모델)" Foreground="White" FontWeight="SemiBold"
+                    <TextBlock Text="모델 (비우면 기본 모델)" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold"
                                Margin="0,10,0,4" />
-                    <TextBox x:Name="ModelBox" Background="#FF0E1118" Foreground="White"
-                             BorderBrush="#FF3D485E" Padding="6"
+                    <TextBox x:Name="ModelBox" Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}"
+                             BorderBrush="{DynamicResource LineBrush}" Padding="6"
                              AutomationProperties.AutomationId="ModelBox" AutomationProperties.Name="모델" />
 
                     <Border x:Name="CustomPanel" Visibility="Collapsed" Margin="0,12,0,0" Padding="12"
-                            Background="#FF171D28" BorderBrush="#FF3D485E" BorderThickness="1" CornerRadius="4">
+                            Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="4">
                         <StackPanel>
-                            <TextBlock Text="사용자 정의 엔드포인트" Foreground="White" FontWeight="SemiBold" />
-                            <TextBlock Foreground="#FF8FA0B8" FontSize="10" TextWrapping="Wrap" Margin="0,4,0,8"
+                            <TextBlock Text="사용자 정의 엔드포인트" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" />
+                            <TextBlock Foreground="{DynamicResource MutedTextBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,4,0,8"
                                        Text="주소에 {prompt}와 {model} 자리표시자를 넣을 수 있습니다." />
-                            <TextBox x:Name="EndpointBox" Background="#FF0E1118" Foreground="White"
-                                     BorderBrush="#FF3D485E" Padding="6"
+                            <TextBox x:Name="EndpointBox" Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}"
+                                     BorderBrush="{DynamicResource LineBrush}" Padding="6"
                                      AutomationProperties.AutomationId="EndpointBox" AutomationProperties.Name="엔드포인트" />
 
-                            <TextBlock Text="요청 방식" Foreground="White" Margin="0,10,0,4" />
-                            <ComboBox x:Name="MethodCombo" Height="28" BorderBrush="#FF3D485E"
+                            <TextBlock Text="요청 방식" Foreground="{DynamicResource TextBrush}" Margin="0,10,0,4" />
+                            <ComboBox x:Name="MethodCombo" Height="28" BorderBrush="{DynamicResource LineBrush}"
                                       AutomationProperties.AutomationId="MethodCombo">
                                 <ComboBoxItem Content="GET" IsSelected="True" />
                                 <ComboBoxItem Content="POST (JSON 본문)" />
                             </ComboBox>
 
-                            <TextBlock Text="인증 방식" Foreground="White" Margin="0,10,0,4" />
-                            <ComboBox x:Name="AuthCombo" Height="28" BorderBrush="#FF3D485E"
+                            <TextBlock Text="인증 방식" Foreground="{DynamicResource TextBrush}" Margin="0,10,0,4" />
+                            <ComboBox x:Name="AuthCombo" Height="28" BorderBrush="{DynamicResource LineBrush}"
                                       AutomationProperties.AutomationId="AuthCombo">
                                 <ComboBoxItem Content="Bearer" IsSelected="True" />
                                 <ComboBoxItem Content="쿼리 key=" />
@@ -107,26 +107,26 @@
                                 <ComboBoxItem Content="없음" />
                             </ComboBox>
 
-                            <TextBlock Text="인증 헤더 이름" Foreground="White" Margin="0,10,0,4" />
-                            <TextBox x:Name="AuthHeaderBox" Text="X-API-Key" Background="#FF0E1118"
-                                     Foreground="White" BorderBrush="#FF3D485E" Padding="6"
+                            <TextBlock Text="인증 헤더 이름" Foreground="{DynamicResource TextBrush}" Margin="0,10,0,4" />
+                            <TextBox x:Name="AuthHeaderBox" Text="X-API-Key" Background="{DynamicResource SurfaceBrush}"
+                                     Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource LineBrush}" Padding="6"
                                      AutomationProperties.AutomationId="AuthHeaderBox" />
 
-                            <TextBlock Text="응답 방식" Foreground="White" Margin="0,10,0,4" />
-                            <ComboBox x:Name="ResponseCombo" Height="28" BorderBrush="#FF3D485E"
+                            <TextBlock Text="응답 방식" Foreground="{DynamicResource TextBrush}" Margin="0,10,0,4" />
+                            <ComboBox x:Name="ResponseCombo" Height="28" BorderBrush="{DynamicResource LineBrush}"
                                       AutomationProperties.AutomationId="ResponseCombo">
                                 <ComboBoxItem Content="Base64" IsSelected="True" />
                                 <ComboBoxItem Content="URL" />
                                 <ComboBoxItem Content="원본 바이트" />
                             </ComboBox>
 
-                            <TextBlock Text="응답 경로" Foreground="White" Margin="0,10,0,4" />
-                            <TextBox x:Name="ResponsePathBox" Text="data.0.b64_json" Background="#FF0E1118"
-                                     Foreground="White" BorderBrush="#FF3D485E" Padding="6"
+                            <TextBlock Text="응답 경로" Foreground="{DynamicResource TextBrush}" Margin="0,10,0,4" />
+                            <TextBox x:Name="ResponsePathBox" Text="data.0.b64_json" Background="{DynamicResource SurfaceBrush}"
+                                     Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource LineBrush}" Padding="6"
                                      AutomationProperties.AutomationId="ResponsePathBox" />
 
-                            <TextBlock Text="생성 종류" Foreground="White" Margin="0,10,0,4" />
-                            <ComboBox x:Name="CustomKindCombo" Height="28" BorderBrush="#FF3D485E"
+                            <TextBlock Text="생성 종류" Foreground="{DynamicResource TextBrush}" Margin="0,10,0,4" />
+                            <ComboBox x:Name="CustomKindCombo" Height="28" BorderBrush="{DynamicResource LineBrush}"
                                       AutomationProperties.AutomationId="CustomKindCombo">
                                 <ComboBoxItem Content="이미지" IsSelected="True" />
                                 <ComboBoxItem Content="영상" />
@@ -136,17 +136,17 @@
 
                     <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
                         <Button x:Name="SaveKeyButton" Content="추가 / 수정" Width="120" Height="34"
-                                Click="SaveKey_Click" Background="#FF5E35B1"
+                                Click="SaveKey_Click" Background="#FF5E35B1" Style="{StaticResource SaturatedButtonStyle}"
                                 FontWeight="SemiBold" AutomationProperties.AutomationId="SaveKeyButton" />
                         <Button x:Name="CheckButton" Content="연결 확인" Width="110" Height="34" Margin="8,0,0,0"
-                                Click="Check_Click" Background="#FF2C3444"
+                                Click="Check_Click" Background="{DynamicResource ButtonBrush}"
                                 AutomationProperties.AutomationId="CheckButton" />
                         <Button x:Name="DeleteButton" Content="선택 키 삭제" Width="120" Height="34" Margin="8,0,0,0"
-                                Click="Delete_Click" Background="#FF2C3444"
+                                Click="Delete_Click" Background="{DynamicResource ButtonBrush}"
                                 AutomationProperties.AutomationId="DeleteButton" />
                     </StackPanel>
 
-                    <TextBlock x:Name="StatusText" Foreground="#FF4FC3F7" TextWrapping="Wrap" Margin="0,12,0,0"
+                    <TextBlock x:Name="StatusText" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="0,12,0,0"
                                AutomationProperties.AutomationId="StatusText" />
                 </StackPanel>
             </ScrollViewer>

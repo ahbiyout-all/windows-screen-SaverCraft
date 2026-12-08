@@ -3,32 +3,32 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:ScreenSaverCraft.App.Controls"
         Title="AI 미디어 생성" Height="720" Width="700" MinWidth="560" MinHeight="600"
-        Background="#FF12151E" WindowStartupLocation="CenterOwner">
+        Background="{DynamicResource AppBackgroundBrush}" WindowStartupLocation="CenterOwner">
     <Grid>
     <DockPanel>
-        <Border DockPanel.Dock="Bottom" Background="#FF1B1F2A" Padding="12"
-                BorderBrush="#FF2C3444" BorderThickness="0,1,0,0">
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}" Padding="12"
+                BorderBrush="{DynamicResource ButtonBrush}" BorderThickness="0,1,0,0">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button x:Name="KeysButton" Content="API 키 관리" Width="120" Margin="0,0,8,0"
-                        Click="Keys_Click" Background="#FF5E35B1"
+                        Click="Keys_Click" Background="#FF5E35B1" Style="{StaticResource SaturatedButtonStyle}"
                         AutomationProperties.AutomationId="KeysButton" />
                 <Button x:Name="CloseButton" Content="닫기" Width="90" Margin="0,0,8,0"
-                        Click="Close_Click" Background="#FF2C3444"
+                        Click="Close_Click" Background="{DynamicResource ButtonBrush}"
                         AutomationProperties.AutomationId="CloseButton" />
                 <Button x:Name="ApplyButton" Content="편집기에 추가" Width="140" IsEnabled="False"
-                        Click="Apply_Click" Background="#FF2E7D32" FontWeight="SemiBold"
+                        Click="Apply_Click" Background="#FF2E7D32" Style="{StaticResource SaturatedButtonStyle}" FontWeight="SemiBold"
                         AutomationProperties.AutomationId="ApplyButton" />
             </StackPanel>
         </Border>
 
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="20">
-                <TextBlock Text="AI 미디어 생성" FontSize="21" FontWeight="SemiBold" Foreground="White" />
-                <TextBlock Foreground="#FF9FB0C8" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,16"
+                <TextBlock Text="AI 미디어 생성" FontSize="21" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+                <TextBlock Foreground="{DynamicResource MutedTextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,16"
                            Text="등록한 API 키로 이미지·영상·애니메이션 GIF를 생성합니다. 실패하면 다음 키·제공자로 자동 전환하며, 결과는 앱이 만든 내부 자산으로만 저장됩니다." />
 
-                <TextBlock Text="미디어 종류" Foreground="White" FontWeight="SemiBold" Margin="0,0,0,4" />
-                <ComboBox x:Name="KindCombo" Height="30" BorderBrush="#FF3D485E"
+                <TextBlock Text="미디어 종류" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" Margin="0,0,0,4" />
+                <ComboBox x:Name="KindCombo" Height="30" BorderBrush="{DynamicResource LineBrush}"
                           AutomationProperties.AutomationId="KindCombo"
                           AutomationProperties.Name="미디어 종류">
                     <ComboBoxItem Content="이미지" IsSelected="True" />
@@ -36,30 +36,30 @@
                     <ComboBoxItem Content="GIF" />
                 </ComboBox>
 
-                <TextBlock Text="사용할 키" Foreground="White" FontWeight="SemiBold" Margin="0,12,0,4" />
-                <ComboBox x:Name="KeyCombo" Height="30" BorderBrush="#FF3D485E"
+                <TextBlock Text="사용할 키" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" Margin="0,12,0,4" />
+                <ComboBox x:Name="KeyCombo" Height="30" BorderBrush="{DynamicResource LineBrush}"
                           AutomationProperties.AutomationId="KeyCombo"
                           AutomationProperties.Name="사용할 키">
                 </ComboBox>
-                <TextBlock Foreground="#FF8FA0B8" FontSize="10" TextWrapping="Wrap" Margin="0,4,0,0"
+                <TextBlock Foreground="{DynamicResource MutedTextBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,4,0,0"
                            Text="'자동(모든 키)'은 성공 이력이 최근인 키부터 순서대로 시도합니다." />
 
-                <TextBlock Text="모델 (비우면 키의 기본 모델)" Foreground="White" FontWeight="SemiBold"
+                <TextBlock Text="모델 (비우면 키의 기본 모델)" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold"
                            Margin="0,12,0,4" />
-                <TextBox x:Name="ModelBox" Background="#FF0E1118" Foreground="White"
-                         BorderBrush="#FF3D485E" Padding="6"
+                <TextBox x:Name="ModelBox" Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}"
+                         BorderBrush="{DynamicResource LineBrush}" Padding="6"
                          AutomationProperties.AutomationId="ModelBox" AutomationProperties.Name="모델" />
 
-                <TextBlock Text="프롬프트" Foreground="White" FontWeight="SemiBold" Margin="0,12,0,4" />
+                <TextBlock Text="프롬프트" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" Margin="0,12,0,4" />
                 <TextBox x:Name="PromptBox" Height="110" AcceptsReturn="True" TextWrapping="Wrap"
-                         VerticalScrollBarVisibility="Auto" Background="#FF0E1118" Foreground="White"
-                         BorderBrush="#FF3D485E" Padding="8"
+                         VerticalScrollBarVisibility="Auto" Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}"
+                         BorderBrush="{DynamicResource LineBrush}" Padding="8"
                          AutomationProperties.AutomationId="PromptBox"
                          AutomationProperties.Name="프롬프트" />
 
                 <StackPanel x:Name="ImageOptions" Orientation="Horizontal" Margin="0,12,0,0">
-                    <TextBlock Text="생성 개수" Foreground="White" VerticalAlignment="Center" Margin="0,0,8,0" />
-                    <ComboBox x:Name="CountCombo" Width="80" Height="28" BorderBrush="#FF3D485E"
+                    <TextBlock Text="생성 개수" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <ComboBox x:Name="CountCombo" Width="80" Height="28" BorderBrush="{DynamicResource LineBrush}"
                               AutomationProperties.AutomationId="CountCombo">
                         <ComboBoxItem Content="1" IsSelected="True" />
                         <ComboBoxItem Content="2" />
@@ -69,15 +69,15 @@
                 </StackPanel>
 
                 <StackPanel x:Name="VideoOptions" Orientation="Horizontal" Margin="0,12,0,0" Visibility="Collapsed">
-                    <TextBlock Text="영상 길이(초)" Foreground="White" VerticalAlignment="Center" Margin="0,0,8,0" />
-                    <TextBox x:Name="DurationBox" Text="5" Width="70" Background="#FF0E1118"
-                             Foreground="White" BorderBrush="#FF3D485E" Padding="6"
+                    <TextBlock Text="영상 길이(초)" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBox x:Name="DurationBox" Text="5" Width="70" Background="{DynamicResource SurfaceBrush}"
+                             Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource LineBrush}" Padding="6"
                              AutomationProperties.AutomationId="DurationBox" />
                 </StackPanel>
 
                 <StackPanel x:Name="GifOptions" Margin="0,12,0,0" Visibility="Collapsed">
-                    <TextBlock Text="GIF 프레임 출처" Foreground="White" FontWeight="SemiBold" Margin="0,0,0,4" />
-                    <ComboBox x:Name="GifSourceCombo" Height="30" BorderBrush="#FF3D485E"
+                    <TextBlock Text="GIF 프레임 출처" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" Margin="0,0,0,4" />
+                    <ComboBox x:Name="GifSourceCombo" Height="30" BorderBrush="{DynamicResource LineBrush}"
                               AutomationProperties.AutomationId="GifSourceCombo"
                               AutomationProperties.Name="GIF 프레임 출처">
                         <ComboBoxItem Content="AI 이미지" IsSelected="True" />
@@ -85,8 +85,8 @@
                         <ComboBoxItem Content="사용자 사진" />
                     </ComboBox>
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <TextBlock Text="프레임 수" Foreground="White" VerticalAlignment="Center" Margin="0,0,8,0" />
-                        <ComboBox x:Name="GifFrameCombo" Width="70" Height="28" BorderBrush="#FF3D485E"
+                        <TextBlock Text="프레임 수" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <ComboBox x:Name="GifFrameCombo" Width="70" Height="28" BorderBrush="{DynamicResource LineBrush}"
                                   AutomationProperties.AutomationId="GifFrameCombo">
                             <ComboBoxItem Content="2" />
                             <ComboBoxItem Content="3" IsSelected="True" />
@@ -95,18 +95,18 @@
                             <ComboBoxItem Content="8" />
                             <ComboBoxItem Content="12" />
                         </ComboBox>
-                        <TextBlock Text="간격(초)" Foreground="White" VerticalAlignment="Center" Margin="16,0,8,0" />
-                        <TextBox x:Name="GifDelayBox" Text="0.20" Width="70" Background="#FF0E1118"
-                                 Foreground="White" BorderBrush="#FF3D485E" Padding="6"
+                        <TextBlock Text="간격(초)" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="16,0,8,0" />
+                        <TextBox x:Name="GifDelayBox" Text="0.20" Width="70" Background="{DynamicResource SurfaceBrush}"
+                                 Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource LineBrush}" Padding="6"
                                  AutomationProperties.AutomationId="GifDelayBox" />
-                        <TextBlock Text="영상 길이(초)" Foreground="White" VerticalAlignment="Center" Margin="16,0,8,0" />
-                        <TextBox x:Name="GifVideoDurationBox" Text="5" Width="60" Background="#FF0E1118"
-                                 Foreground="White" BorderBrush="#FF3D485E" Padding="6"
+                        <TextBlock Text="영상 길이(초)" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="16,0,8,0" />
+                        <TextBox x:Name="GifVideoDurationBox" Text="5" Width="60" Background="{DynamicResource SurfaceBrush}"
+                                 Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource LineBrush}" Padding="6"
                                  AutomationProperties.AutomationId="GifVideoDurationBox" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <TextBlock Text="최대 크기" Foreground="White" VerticalAlignment="Center" Margin="0,0,8,0" />
-                        <ComboBox x:Name="GifSizeCombo" Width="120" Height="28" BorderBrush="#FF3D485E"
+                        <TextBlock Text="최대 크기" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <ComboBox x:Name="GifSizeCombo" Width="120" Height="28" BorderBrush="{DynamicResource LineBrush}"
                                   AutomationProperties.AutomationId="GifSizeCombo">
                             <ComboBoxItem Content="320 x 240" />
                             <ComboBoxItem Content="480 x 360" IsSelected="True" />
@@ -115,13 +115,13 @@
                         </ComboBox>
                     </StackPanel>
                     <StackPanel x:Name="PhotoRow" Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
-                        <Button x:Name="PickPhotosButton" Content="사진 선택" Width="100" Click="PickPhotos_Click" Background="#FF37474F"
+                        <Button x:Name="PickPhotosButton" Content="사진 선택" Width="100" Click="PickPhotos_Click" Background="#FF37474F" Style="{StaticResource SaturatedButtonStyle}"
                                 AutomationProperties.AutomationId="PickPhotosButton" />
-                        <TextBlock x:Name="PhotoStatusText" Text="선택된 사진 없음" Foreground="#FF9FB0C8"
+                        <TextBlock x:Name="PhotoStatusText" Text="선택된 사진 없음" Foreground="{DynamicResource MutedTextBrush}"
                                    VerticalAlignment="Center" Margin="10,0,0,0"
                                    AutomationProperties.AutomationId="PhotoStatusText" />
                     </StackPanel>
-                    <TextBlock Foreground="#FF8FA0B8" FontSize="10" TextWrapping="Wrap" Margin="0,8,0,0"
+                    <TextBlock Foreground="{DynamicResource MutedTextBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,8,0,0"
                                Text="AI 이미지는 프레임 수만큼 순서대로 생성한 뒤 합칩니다. 생성 영상은 프레임을 추출하고, 사용자 사진은 선택한 순서대로 재생됩니다. 중간 이미지·영상은 GIF 한 파일로 합친 뒤 정리됩니다." />
                 </StackPanel>
 
@@ -129,26 +129,26 @@
                         FontSize="14" FontWeight="SemiBold" Click="Generate_Click"
                         AutomationProperties.AutomationId="GenerateButton" />
 
-                <Border Margin="0,18,0,0" Padding="14" Background="#FF171D28" BorderBrush="#FF3D485E"
+                <Border Margin="0,18,0,0" Padding="14" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource LineBrush}"
                         BorderThickness="1" CornerRadius="4">
                     <StackPanel>
-                        <TextBlock Text="진행 상황" Foreground="#FF8FA0B8" FontSize="11" />
-                        <TextBlock x:Name="StatusText" Foreground="#FF4FC3F7" TextWrapping="Wrap"
+                        <TextBlock Text="진행 상황" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" />
+                        <TextBlock x:Name="StatusText" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"
                                    AutomationProperties.AutomationId="StatusText" />
-                        <TextBlock Text="자동 전환 기록" Foreground="#FF8FA0B8" FontSize="11" Margin="0,12,0,2" />
-                        <TextBlock x:Name="AttemptsText" Foreground="#FFB0BEC5" FontSize="11" TextWrapping="Wrap"
+                        <TextBlock Text="자동 전환 기록" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" Margin="0,12,0,2" />
+                        <TextBlock x:Name="AttemptsText" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11" TextWrapping="Wrap"
                                    AutomationProperties.AutomationId="AttemptsText" />
-                        <TextBlock Text="생성 결과" Foreground="#FF8FA0B8" FontSize="11" Margin="0,12,0,2" />
-                        <ListBox x:Name="ResultList" Height="150" Background="#FF0E1118" Foreground="White"
-                                 BorderBrush="#FF3D485E"
+                        <TextBlock Text="생성 결과" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" Margin="0,12,0,2" />
+                        <ListBox x:Name="ResultList" Height="150" Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}"
+                                 BorderBrush="{DynamicResource LineBrush}"
                                  AutomationProperties.AutomationId="ResultList"
                                  AutomationProperties.Name="생성 결과">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel Margin="4">
-                                        <TextBlock Text="{Binding AssetName}" Foreground="White"
+                                        <TextBlock Text="{Binding AssetName}" Foreground="{DynamicResource TextBrush}"
                                                    FontFamily="Consolas" FontSize="11" />
-                                        <TextBlock Foreground="#FFB0BEC5" FontSize="10">
+                                        <TextBlock Foreground="{DynamicResource SecondaryTextBrush}" FontSize="10">
                                             <Run Text="{Binding Provider}" /> · <Run Text="{Binding Model}" /> ·
                                             <Run Text="{Binding Bytes}" /> bytes
                                         </TextBlock>
@@ -156,7 +156,7 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <TextBlock Foreground="#FF8FA0B8" FontSize="10" TextWrapping="Wrap" Margin="0,8,0,0"
+                        <TextBlock Foreground="{DynamicResource MutedTextBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,8,0,0"
                                    Text="생성된 자산은 '편집기에 추가'를 누를 때 프로젝트의 미디어 목록에 들어갑니다. 저장 또는 .scr 내보내기는 편집기에서 계속 진행합니다." />
                     </StackPanel>
                 </Border>

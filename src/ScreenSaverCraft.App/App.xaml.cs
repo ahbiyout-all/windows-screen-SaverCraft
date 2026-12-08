@@ -1,4 +1,5 @@
 ﻿using ScreenSaverCraft.App.Ai;
+using ScreenSaverCraft.App.Themes;
 using ScreenSaverCraft.App.Windows;
 using ScreenSaverCraft.Core;
 using System.IO;
@@ -36,6 +37,14 @@ public partial class App : Application
 
         _runtime = first.Equals("/s", StringComparison.OrdinalIgnoreCase) ||
                    first.Equals("/p", StringComparison.OrdinalIgnoreCase);
+
+        // 저장된 앱 테마를 창이 열리기 전에 적용한다. 실패해도 기본 다크 테마로 시작한다.
+        try { AppThemeCatalog.Apply(AppThemeStore.LoadId()); }
+        catch (Exception ex)
+        {
+            LogError(ex);
+            try { AppThemeCatalog.Apply(AppThemeCatalog.DarkId); } catch { /* 무시 */ }
+        }
 
         // /s는 부모 창 핸들을 받지 않는다. 두 번째 인자가 숫자여도 전체화면으로 실행해야 한다.
         if (first.Equals("/s", StringComparison.OrdinalIgnoreCase))

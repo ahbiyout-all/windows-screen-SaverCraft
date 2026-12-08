@@ -222,7 +222,7 @@ try {
     if (Test-Path $globalXaml) {
         $xamlText = Get-Content $globalXaml -Raw
         Check ([regex]::IsMatch($xamlText,
-            '(?s)TargetType="ComboBoxItem".*?Property="IsHighlighted".*?Property="Foreground"\s+Value="#FF0E1118".*?Property="IsSelected"')) `
+            '(?s)TargetType="ComboBoxItem".*?Property="IsHighlighted".*?Property="Foreground"\s+Value="\{DynamicResource HighlightTextBrush\}".*?Property="IsSelected"')) `
             '분위기 항목 선택·강조 글자색 명시'
     }
 

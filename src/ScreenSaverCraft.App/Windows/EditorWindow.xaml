@@ -3,38 +3,38 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:ScreenSaverCraft.App.Controls"
         Title="Windows Screen SaverCraft - 화면보호기 제작" Height="780" Width="1280"
-        MinWidth="1024" MinHeight="620" Background="#FF12151E">
+        MinWidth="1024" MinHeight="620" Background="{DynamicResource AppBackgroundBrush}">
     <DockPanel>
-        <ToolBarTray DockPanel.Dock="Top" Background="#FF1B1F2A">
-            <ToolBar Background="#FF1B1F2A">
-                <Button x:Name="NewButton" Content="새로 만들기" Click="New_Click" Background="#FF2C3444" />
-                <Button x:Name="OpenButton" Content="열기" Click="Open_Click" Background="#FF2C3444" />
-                <Button x:Name="SaveButton" Content="저장" Click="Save_Click" Background="#FF2C3444" />
+        <ToolBarTray DockPanel.Dock="Top" Background="{DynamicResource PanelBrush}">
+            <ToolBar Background="{DynamicResource PanelBrush}">
+                <Button x:Name="NewButton" Content="새로 만들기" Click="New_Click" Background="{DynamicResource ButtonBrush}" />
+                <Button x:Name="OpenButton" Content="열기" Click="Open_Click" Background="{DynamicResource ButtonBrush}" />
+                <Button x:Name="SaveButton" Content="저장" Click="Save_Click" Background="{DynamicResource ButtonBrush}" />
                 <Separator />
-                <Button x:Name="AiGenerateButton" Content="AI 자동 제작" Click="AiGenerate_Click" Background="#FF5E35B1" FontWeight="SemiBold"
+                <Button x:Name="AiGenerateButton" Content="AI 자동 제작" Click="AiGenerate_Click" Background="#FF5E35B1" Style="{StaticResource SaturatedButtonStyle}" FontWeight="SemiBold"
                         AutomationProperties.AutomationId="AiGenerateButton" />
-                <Button x:Name="AiStatusButton" Content="무료 AI 상태" Click="AiStatus_Click" Background="#FF5E35B1"
+                <Button x:Name="AiStatusButton" Content="무료 AI 상태" Click="AiStatus_Click" Background="#FF5E35B1" Style="{StaticResource SaturatedButtonStyle}"
                         ToolTip="키 없는 무료 AI 모델 목록과 현재 상태를 확인합니다"
                         AutomationProperties.AutomationId="AiStatusButton" />
-                <Button x:Name="ApiKeysButton" Content="API 키 관리" Click="ApiKeys_Click" Background="#FF6D4C41"
+                <Button x:Name="ApiKeysButton" Content="API 키 관리" Click="ApiKeys_Click" Background="#FF6D4C41" Style="{StaticResource SaturatedButtonStyle}"
                         ToolTip="미디어 생성에 사용할 API 키를 DPAPI로 암호화해 등록합니다"
                         AutomationProperties.AutomationId="ApiKeysButton" />
-                <Button x:Name="MediaGenerateButton" Content="AI 미디어 생성" Click="MediaGenerate_Click" Background="#FF2E7D32" FontWeight="SemiBold"
+                <Button x:Name="MediaGenerateButton" Content="AI 미디어 생성" Click="MediaGenerate_Click" Background="#FF2E7D32" Style="{StaticResource SaturatedButtonStyle}" FontWeight="SemiBold"
                         ToolTip="등록한 키로 이미지·영상을 생성해 프로젝트에 추가합니다"
                         AutomationProperties.AutomationId="MediaGenerateButton" />
                 <Separator />
-                <Button x:Name="TestButton" Content="전체화면 테스트" Click="Test_Click" Background="#FF2C3444" />
-                <Button x:Name="ExportButton" Content=".scr 내보내기" Click="Export_Click" Background="#FF2C3444" />
+                <Button x:Name="TestButton" Content="전체화면 테스트" Click="Test_Click" Background="{DynamicResource ButtonBrush}" />
+                <Button x:Name="ExportButton" Content=".scr 내보내기" Click="Export_Click" Background="{DynamicResource ButtonBrush}" />
                 <Separator />
-                <Button x:Name="ApplyButton" Content="Windows에 적용" Click="Apply_Click" Background="#FF2C3444" />
-                <Button x:Name="RemoveButton" Content="적용 해제" Click="Remove_Click" Background="#FF2C3444" />
+                <Button x:Name="ApplyButton" Content="Windows에 적용" Click="Apply_Click" Background="{DynamicResource ButtonBrush}" />
+                <Button x:Name="RemoveButton" Content="적용 해제" Click="Remove_Click" Background="{DynamicResource ButtonBrush}" />
                 <Separator />
-                <Button x:Name="AboutButton" Content="제작자 정보" Click="About_Click" Background="#FF2C3444" />
+                <Button x:Name="AboutButton" Content="제작자 정보" Click="About_Click" Background="{DynamicResource ButtonBrush}" />
                 <Separator />
-                <TextBlock Text="이름" Foreground="White" VerticalAlignment="Center" Margin="4,0" />
-                <TextBox x:Name="NameBox" Width="140" TextChanged="Name_Changed" />
-                <TextBlock Text="대기(초)" Foreground="White" VerticalAlignment="Center" Margin="8,0,4,0" />
-                <ComboBox x:Name="IdleBox" Width="80" IsEditable="True"
+                <TextBlock Text="이름" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="4,0" />
+                <TextBox x:Name="NameBox" Width="110" TextChanged="Name_Changed" />
+                <TextBlock Text="대기(초)" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="8,0,4,0" />
+                <ComboBox x:Name="IdleBox" Width="64" IsEditable="True"
                           SelectionChanged="Idle_SelectionChanged" LostFocus="Idle_LostFocus"
                           AutomationProperties.AutomationId="IdleBox"
                           AutomationProperties.Name="대기(초)"
@@ -43,8 +43,8 @@
             </ToolBar>
         </ToolBarTray>
 
-        <StatusBar DockPanel.Dock="Bottom" Background="#FF1B1F2A">
-            <TextBlock x:Name="StatusText" Foreground="#FFB0BEC5"
+        <StatusBar DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}">
+            <TextBlock x:Name="StatusText" Foreground="{DynamicResource SecondaryTextBrush}"
                        AutomationProperties.AutomationId="StatusText" />
         </StatusBar>
 
@@ -55,9 +55,9 @@
                 <ColumnDefinition Width="318" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Background="#FF171B24" BorderBrush="#FF2C3444" BorderThickness="0,0,1,0">
+            <Border Grid.Column="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource ButtonBrush}" BorderThickness="0,0,1,0">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="템플릿" Foreground="White" FontWeight="SemiBold"
+                    <TextBlock DockPanel.Dock="Top" Text="템플릿" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold"
                                FontSize="14" Margin="14,14,0,10" />
                     <ListBox x:Name="TemplateList" Background="Transparent" BorderThickness="0"
                              SelectionChanged="Template_SelectionChanged">
@@ -65,10 +65,10 @@
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal" Margin="6">
                                     <TextBlock Text="{Binding Icon}" FontSize="24" Width="34"
-                                               VerticalAlignment="Center" Foreground="#FF4FC3F7" />
+                                               VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}" />
                                     <StackPanel>
-                                        <TextBlock Text="{Binding Name}" Foreground="White" FontWeight="SemiBold" />
-                                        <TextBlock Text="{Binding Description}" Foreground="#FFB0BEC5" FontSize="10" />
+                                        <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Description}" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="10" />
                                     </StackPanel>
                                 </StackPanel>
                             </DataTemplate>
@@ -77,7 +77,7 @@
                 </DockPanel>
             </Border>
 
-            <Border Grid.Column="1" Margin="12" Background="#000000" BorderBrush="#FF2C3444" BorderThickness="1"
+            <Border Grid.Column="1" Margin="12" Background="#000000" BorderBrush="{DynamicResource ButtonBrush}" BorderThickness="1"
                     CornerRadius="4" ClipToBounds="True">
                 <Grid>
                     <controls:SaverView x:Name="PreviewView" />
@@ -86,22 +86,22 @@
                 </Grid>
             </Border>
 
-            <Border Grid.Column="2" Background="#FF171B24" BorderBrush="#FF2C3444" BorderThickness="1,0,0,0">
+            <Border Grid.Column="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource ButtonBrush}" BorderThickness="1,0,0,0">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="14,14,0,10">
                         <Button x:Name="RandomizeButton" DockPanel.Dock="Right" Content="🎲 랜덤"
-                                Click="Randomize_Click" Background="#FF2E7D32"
+                                Click="Randomize_Click" Background="#FF2E7D32" Style="{StaticResource SaturatedButtonStyle}"
                                 FontWeight="SemiBold" Padding="9,3" Margin="8,0,14,0"
                                 AutomationProperties.AutomationId="RandomizeButton"
                                 AutomationProperties.Name="옵션 무작위"
                                 ToolTip="현재 템플릿의 시각 옵션을 무작위로 바꿉니다. 문구·미디어·잠금과 랜덤 제외 옵션은 유지합니다" />
                         <Button x:Name="ResetDefaultsButton" DockPanel.Dock="Right" Content="↺ 기본값"
-                                Click="ResetDefaults_Click" Background="#FF37474F"
+                                Click="ResetDefaults_Click" Background="#FF37474F" Style="{StaticResource SaturatedButtonStyle}"
                                 FontWeight="SemiBold" Padding="9,3" Margin="0,0,0,0"
                                 AutomationProperties.AutomationId="ResetDefaultsButton"
                                 AutomationProperties.Name="기본값으로 되돌리기"
                                 ToolTip="현재 템플릿의 시각 옵션을 기본값으로 되돌립니다. 문구·글꼴·미디어·잠금·최대 FPS는 유지합니다" />
-                        <TextBlock Text="옵션" Foreground="White" FontWeight="SemiBold"
+                        <TextBlock Text="옵션" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold"
                                    FontSize="14" VerticalAlignment="Center" />
                     </DockPanel>
                     <controls:OptionsPanel x:Name="OptionsPane" />
