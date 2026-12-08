@@ -68,7 +68,7 @@
                                                VerticalAlignment="Center" Foreground="#FF4FC3F7" />
                                     <StackPanel>
                                         <TextBlock Text="{Binding Name}" Foreground="White" FontWeight="SemiBold" />
-                                        <TextBlock Text="{Binding Description}" Foreground="#FF8FA0B8" FontSize="10" />
+                                        <TextBlock Text="{Binding Description}" Foreground="#FFB0BEC5" FontSize="10" />
                                     </StackPanel>
                                 </StackPanel>
                             </DataTemplate>
@@ -81,8 +81,8 @@
                     CornerRadius="4" ClipToBounds="True">
                 <Grid>
                     <controls:SaverView x:Name="PreviewView" />
-                    <TextBlock Text="실시간 미리보기" Foreground="#66FFFFFF" FontSize="11"
-                               HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="10" />
+                    <TextBlock Text="실시간 미리보기" Foreground="White" Background="#99000000" FontSize="11"
+                               HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="10" Padding="4,1" />
                 </Grid>
             </Border>
 

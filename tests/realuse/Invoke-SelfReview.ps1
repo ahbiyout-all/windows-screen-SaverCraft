@@ -470,6 +470,17 @@ function Test-StaticInvariants {
         '드롭다운 선택·강조 항목의 어두운 글자 지정'
     Assert ($appXaml -match 'TargetType="MenuItem"' -and $appXaml -match 'TargetType="ContextMenu"' -and
             $appXaml -match 'TargetType="ToolTip"') '팝업 메뉴·툴팁 어두운 배경 지정'
+    Assert ($appXaml -match 'TargetType="ListBoxItem"' -and $appXaml -match 'TargetType="ListViewItem"' -and
+            $appXaml -match 'Property="IsMouseOver"') '목록 선택·마우스 오버 글자 지정'
+    $renderEngineCode = Read-Text 'src\ScreenSaverCraft.App\Rendering\RenderEngine.cs'
+    Assert ($renderEngineCode -match 'EnsureTextContrast' -and
+            $renderEngineCode -match 'ContrastRatio' -and
+            ([regex]::Matches($renderEngineCode, 'EnsureTextContrast\(').Count -ge 5)) `
+        '화면보호기 글자색 대비 보정'
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml') -match '#FFB0BEC5') `
+        '선택된 템플릿 설명 글자색 대비 개선'
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml') -match 'Background="#99000000"') `
+        '미리보기 안내 글자 배경 지정'
     $buttonForegrounds = @()
     Get-ChildItem 'src\ScreenSaverCraft.App\Windows\*.xaml' | ForEach-Object {
         $buttonForegrounds += [regex]::Matches([IO.File]::ReadAllText($_.FullName), '<Button\b[^>]*Foreground="White"')
@@ -547,6 +558,8 @@ function Test-StaticInvariants {
     Assert ($smokeCode -match '네 가지 색상 테마가 네 색상으로 정의됨' -and
             $smokeCode -match '색상 테마가 현재 템플릿의 색상 옵션에만 적용됨') `
         '네 가지 색상 테마 스모크 테스트 포함'
+    Assert ($smokeCode -match '배경과 같은 글자색도 대비를 보정해 표시') `
+        '화면보호기 글자 대비 보정 스모크 테스트 포함'
 
     foreach ($file in @('publish\Windows Screen SaverCraft.exe', 'publish\Windows Screen SaverCraft.scr',
                         'installer\output\Windows Screen SaverCraft Setup.exe')) {

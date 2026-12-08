@@ -701,8 +701,9 @@ internal sealed class RenderEngine : IDisposable
         var rows = h / cell + 3;
         var chars = string.IsNullOrEmpty(o.MatrixCharacters) ? "01" : o.MatrixCharacters;
         var tail = Math.Max(3, Math.Min(rows, (int)(12 * o.Spread)));
-        var primary = ParseColor(o.PrimaryColor, SKColors.White);
-        var secondary = ParseColor(o.SecondaryColor, SKColors.Green);
+        var textBackground = ParseColor(o.BackgroundColor, SKColors.Black);
+        var primary = EnsureTextContrast(ParseColor(o.PrimaryColor, SKColors.White), textBackground);
+        var secondary = EnsureTextContrast(ParseColor(o.SecondaryColor, SKColors.Green), textBackground);
         using var paint = new SKPaint { IsAntialias = true };
         using var blur = o.MatrixGlow > 0.01
             ? SKMaskFilter.CreateBlur(SKBlurStyle.Normal, (2 + 6 * (float)o.MatrixGlow) * (float)_scale) : null;
@@ -1099,8 +1100,9 @@ internal sealed class RenderEngine : IDisposable
         {
             Typeface = TypefaceFor(o.FontFamilyName, string.Concat(lines) + date + "가나다0123456789")
         };
-        var primary = ParseColor(o.PrimaryColor, SKColors.White);
-        var secondary = ParseColor(o.SecondaryColor, SKColors.Cyan);
+        var textBackground = ParseColor(o.BackgroundColor, SKColors.Black);
+        var primary = EnsureTextContrast(ParseColor(o.PrimaryColor, SKColors.White), textBackground);
+        var secondary = EnsureTextContrast(ParseColor(o.SecondaryColor, SKColors.Cyan), textBackground);
         var align = ParseTextAlign(o.TextAlignment);
         var (anchorX, anchorY) = ClockAnchor(o.ClockPosition, w, h);
         var lineSpacing = (float)Math.Clamp(o.LineSpacing, 0.6, 2.0);
@@ -1556,6 +1558,7 @@ internal sealed class RenderEngine : IDisposable
             Style = SKPaintStyle.Fill,
             Color = WithAlpha(ParseColor(o.BackgroundColor, SKColors.Black), 170)
         };
+        var textBackground = ParseColor(o.BackgroundColor, SKColors.Black);
         using var font = new SKFont { Typeface = TypefaceFor(o.FontFamilyName, string.Concat(lines) + "가나다") };
         var motion = (o.AiArtTextMotion ?? "static").ToLowerInvariant();
         var motionTime = nowMs / 1000.0;
@@ -1574,7 +1577,7 @@ internal sealed class RenderEngine : IDisposable
             w / 2f + widest / 2f + padX + motionX, top + (lines.Length - 1) * gap + padY), backdrop);
         foreach (var line in lines)
         {
-            textPaint.Color = WithAlpha(PaletteAt(0), textAlpha);
+            textPaint.Color = WithAlpha(EnsureTextContrast(PaletteAt(0), textBackground), textAlpha);
             DrawGlowText(canvas, line, w / 2f + motionX, top, SKTextAlign.Center, font, textPaint,
                 blur is null ? null : glowPaint);
             top += gap;
@@ -2473,6 +2476,41 @@ internal sealed class RenderEngine : IDisposable
         return colors.Length == 0 ? fallback : colors;
     }
 
+    /// <summary>
+    /// 글자색이 배경과 너무 비슷하면 대비비를 최소 3:1까지 끌어올린다.
+    /// 저장된 옵션은 바꾸지 않고 렌더링할 때만 밝은 쪽 또는 어두운 쪽으로 보정한다.
+    /// </summary>
+    private static SKColor EnsureTextContrast(SKColor foreground, SKColor background, double minimumRatio = 3.0)
+    {
+        if (ContrastRatio(foreground, background) >= minimumRatio) return foreground;
+        var target = ContrastRatio(SKColors.White, background) >= ContrastRatio(SKColors.Black, background)
+            ? SKColors.White
+            : SKColors.Black;
+        for (var step = 1; step <= 20; step++)
+        {
+            var blended = WithAlpha(Lerp(foreground, target, step / 20.0), foreground.Alpha);
+            if (ContrastRatio(blended, background) >= minimumRatio) return blended;
+        }
+        return WithAlpha(target, foreground.Alpha);
+    }
+
+    private static double ContrastRatio(SKColor first, SKColor second)
+    {
+        var lighter = Math.Max(RelativeLuminance(first), RelativeLuminance(second));
+        var darker = Math.Min(RelativeLuminance(first), RelativeLuminance(second));
+        return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    private static double RelativeLuminance(SKColor color)
+    {
+        static double Channel(byte value)
+        {
+            var scaled = value / 255.0;
+            return scaled <= 0.03928 ? scaled / 12.92 : Math.Pow((scaled + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * Channel(color.Red) + 0.7152 * Channel(color.Green) + 0.0722 * Channel(color.Blue);
+    }
+
     private static SKColor Lerp(SKColor a, SKColor b, double t)
     {
         t = Math.Clamp(t, 0, 1);
@@ -2488,7 +2526,8 @@ internal sealed class RenderEngine : IDisposable
         using var paint = new SKPaint
         {
             IsAntialias = true,
-            Color = ParseColor(o.PrimaryColor, SKColors.White)
+            Color = EnsureTextContrast(ParseColor(o.PrimaryColor, SKColors.White),
+                ParseColor(o.BackgroundColor, SKColors.Black))
         };
         using var font = new SKFont
         {

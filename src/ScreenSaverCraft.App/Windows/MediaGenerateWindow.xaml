@@ -146,7 +146,7 @@
                                     <StackPanel Margin="4">
                                         <TextBlock Text="{Binding AssetName}" Foreground="White"
                                                    FontFamily="Consolas" FontSize="11" />
-                                        <TextBlock Foreground="#FF8FA0B8" FontSize="10">
+                                        <TextBlock Foreground="#FFB0BEC5" FontSize="10">
                                             <Run Text="{Binding Provider}" /> · <Run Text="{Binding Model}" /> ·
                                             <Run Text="{Binding Bytes}" /> bytes
                                         </TextBlock>

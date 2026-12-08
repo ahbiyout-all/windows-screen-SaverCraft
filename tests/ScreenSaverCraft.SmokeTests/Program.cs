@@ -2157,6 +2157,27 @@ try
         Check(changed, "자동 시계 디자인은 기존 아날로그 스위치를 그대로 따름");
     }
 
+    // 글자색이 배경색과 같아도 렌더링 시 대비를 보정해 문구가 보이게 한다.
+    var invisibleTextOk = true;
+    foreach (var template in new[] { Templates.ClockText, Templates.Matrix, Templates.AiArt })
+    {
+        var invisibleOptions = ScreenSaverProject.CreateDefault(template).Options;
+        invisibleOptions.BackgroundColor = "#000000";
+        invisibleOptions.PrimaryColor = "#000000";
+        invisibleOptions.SecondaryColor = "#000000";
+        invisibleOptions.Palette = "#000000,#000000";
+        invisibleOptions.Text = "보이는 문구";
+        invisibleOptions.ShowDate = true;
+        invisibleOptions.Trail = 1.0;
+        using var invisibleBitmap = RenderBitmap(invisibleOptions, 10_000);
+        var lit = 0;
+        for (var y = 0; y < invisibleBitmap.Height; y += 2)
+            for (var x = 0; x < invisibleBitmap.Width; x += 2)
+                if (Luminance(invisibleBitmap.GetPixel(x, y)) > 40) lit++;
+        invisibleTextOk &= lit > 10;
+    }
+    Check(invisibleTextOk, "배경과 같은 글자색도 대비를 보정해 표시");
+
     // 옵션 패널의 랜덤 주사위: 현재 템플릿의 시각 옵션만 무작위로 바꾸고 개인 설정은 보존한다.
     var randomizedTemplates = true;
     var randomizedInRange = true;

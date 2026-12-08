@@ -30,6 +30,9 @@
             <Setter Property="Foreground" Value="White" />
             <Setter Property="Padding" Value="6,4" />
             <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="#FF8FA0B8" />
+                </Trigger>
                 <Trigger Property="IsHighlighted" Value="True">
                     <Setter Property="Background" Value="#FFCCE8FF" />
                     <Setter Property="Foreground" Value="#FF0E1118" />
@@ -38,17 +41,34 @@
                     <Setter Property="Background" Value="#FFCCE8FF" />
                     <Setter Property="Foreground" Value="#FF0E1118" />
                 </Trigger>
-                <Trigger Property="IsEnabled" Value="False">
-                    <Setter Property="Foreground" Value="#FF8FA0B8" />
-                </Trigger>
             </Style.Triggers>
         </Style>
 
-        <!-- 시스템 강조 배경은 밝지만 항목 내용의 명시적 색상은 유지되므로 글자색만 바꾸지 않는다. -->
+        <!--
+          선택 행 배경은 회색 계열이라 기본(검정) 글자가 묻힐 수 있다.
+          마우스 오버·선택 상태에서는 흰 글자로 바꾸고, 항목 내부에 명시 색이 있는 경우도
+          어두운 배경 위에서 읽히도록 배경을 어두운 파랑 회색으로 유지한다.
+        -->
         <Style TargetType="ListBoxItem">
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="Background" Value="#FF2C4A66" />
+                    <Setter Property="Foreground" Value="White" />
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Foreground" Value="White" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style TargetType="ListViewItem">
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#FF2C4A66" />
+                    <Setter Property="Foreground" Value="White" />
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Foreground" Value="White" />
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -63,12 +83,12 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="White" />
             <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="#FF8FA0B8" />
+                </Trigger>
                 <Trigger Property="IsHighlighted" Value="True">
                     <Setter Property="Background" Value="#FFCCE8FF" />
                     <Setter Property="Foreground" Value="#FF0E1118" />
-                </Trigger>
-                <Trigger Property="IsEnabled" Value="False">
-                    <Setter Property="Foreground" Value="#FF8FA0B8" />
                 </Trigger>
             </Style.Triggers>
         </Style>
