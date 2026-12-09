@@ -1788,6 +1788,50 @@ try
     }
     Check(presetRenderOk, "모든 템플릿이 화려한 프리셋 적용 후에도 실제 픽셀 출력");
 
+    var extendedCoverage = true;
+    var extendedMissing = new List<string>();
+    foreach (var template in Templates.All)
+    {
+        var expected = OptionSchema.For(template)
+            .Where(field => !TemplatePresetCatalog.NonPresetKeys.Contains(field.Key))
+            .Select(field => field.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var preset in TemplatePresetCatalog.For(template))
+        {
+            var covered = preset.Values.Select(value => value.Key)
+                .Concat(TemplatePresetCatalog.ExtendedValues(preset).Select(value => value.Key))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var key in expected.Where(key => !covered.Contains(key)))
+                extendedMissing.Add($"{template}/{preset.Id}/{key}");
+            extendedCoverage &= expected.All(covered.Contains);
+        }
+    }
+    Check(extendedCoverage, "모든 프리셋이 템플릿별 적용 가능한 시각 옵션을 빠짐없이 다룸" +
+        (extendedMissing.Count > 0 ? " (" + string.Join(", ", extendedMissing.Take(12)) + ")" : ""));
+
+    var calmExtras = ScreenSaverProject.CreateDefault(Templates.Starfield).Options;
+    TemplatePresetCatalog.Apply(calmExtras,
+        TemplatePresetCatalog.Get(Templates.Starfield, TemplatePresetCatalog.Calm)!, Templates.Starfield);
+    Check(calmExtras.BackgroundColor == "#031A26" && calmExtras.PrimaryColor == "#4FC3F7" &&
+          calmExtras.SecondaryColor == "#00B0FF" && Math.Abs(calmExtras.Spread - 0.6) < 0.001,
+        "잔잔한 프리셋이 색상·퍼짐 확장 옵션까지 적용");
+
+    var vividExtras = ScreenSaverProject.CreateDefault(Templates.Starfield).Options;
+    TemplatePresetCatalog.Apply(vividExtras,
+        TemplatePresetCatalog.Get(Templates.Starfield, TemplatePresetCatalog.Vivid)!, Templates.Starfield);
+    Check(ColorThemeCatalog.IsActive(vividExtras, ColorThemeCatalog.Find("sunset")!),
+        "화려한 프리셋 색상이 선셋 네온 테마와 일치");
+
+    var baseExtras = ScreenSaverProject.CreateDefault(Templates.Starfield).Options;
+    baseExtras.BackgroundColor = "#123456";
+    baseExtras.PrimaryColor = "#ABCDEF";
+    baseExtras.Spread = 2.5;
+    TemplatePresetCatalog.Apply(baseExtras,
+        TemplatePresetCatalog.Get(Templates.Starfield, TemplatePresetCatalog.Base)!, Templates.Starfield);
+    Check(baseExtras.BackgroundColor == "#05070F" && baseExtras.PrimaryColor == "#FFFFFF" &&
+          Math.Abs(baseExtras.Spread - 1.0) < 0.001,
+        "기본 프리셋은 확장 옵션도 기본값으로 되돌림");
+
     var matchOptions = ScreenSaverProject.CreateDefault(Templates.Starfield).Options;
     Check(TemplatePresetCatalog.MatchId(matchOptions, Templates.Starfield) == TemplatePresetCatalog.Base,
         "기본 옵션은 기본 프리셋으로 인식");

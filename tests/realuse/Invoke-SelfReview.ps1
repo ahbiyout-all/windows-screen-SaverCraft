@@ -304,6 +304,11 @@ function Test-StaticInvariants {
     Assert ($presets -match 'ForbiddenKeys[\s\S]{0,240}MediaFiles[\s\S]{0,120}LockOnExit' -and
             $presets -match 'MatchId' -and $presets -match 'IdFromName' -and $presets -match 'ResolveId') `
         '프리셋의 차단 키·복원·추천 규칙'
+    Assert ($presets -match 'ExtendedValues' -and $presets -match 'NonPresetKeys' -and
+            $presets -match 'TryExtendedValue' -and $presets -match 'ColorThemeCatalog\.Find') `
+        '프리셋 확장 시각 옵션·색상 테마 연결'
+    Assert ($presets -match 'WatermarkText' -and $presets -match 'MaxFps' -and
+            $presets -match 'FontFamilyName') '프리셋이 사용자·전역 설정을 보존'
     $optionsXaml = Read-Text 'src\ScreenSaverCraft.App\Controls\OptionsPanel.xaml'
     Assert ($optionsXaml -match 'AutomationProperties.AutomationId="PresetCombo"') '옵션 패널 프리셋 자동화 ID'
     $optionsCode = Read-Text 'src\ScreenSaverCraft.App\Controls\OptionsPanel.xaml.cs'
@@ -517,7 +522,12 @@ function Test-StaticInvariants {
     Assert ($smokeCode -match '14종 템플릿 × 3종 프리셋 등록' -and
             $smokeCode -match '안전한 자산이 없으면 템플릿·프리셋·잠금 설정을 바꾸지 않음') `
         '프리셋·미디어 안전성 스모크 테스트 포함'
-    Assert ((Read-Text 'tests\realuse\Verify-EditorUI.ps1') -match 'PresetCombo') `
+    Assert ($smokeCode -match '모든 프리셋이 템플릿별 적용 가능한 시각 옵션을 빠짐없이 다룸' -and
+            $smokeCode -match '잔잔한 프리셋이 색상·퍼짐 확장 옵션까지 적용' -and
+            $smokeCode -match '화려한 프리셋 색상이 선셋 네온 테마와 일치') `
+        '프리셋 확장 옵션 스모크 테스트 포함'
+    Assert ((Read-Text 'tests\realuse\Verify-EditorUI.ps1') -match 'PresetCombo' -and
+            (Read-Text 'tests\realuse\Verify-EditorUI.ps1') -match '프리셋이 색상 옵션도 함께 적용') `
         '프리셋 UI 실사용 검증 포함'
 
     foreach ($url in @('https://github.com/ahbiyout-all/windows-screen-SaverCraft',

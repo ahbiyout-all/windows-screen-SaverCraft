@@ -189,6 +189,13 @@ try {
             $afterPreset = @($presetCombo.GetCurrentPattern($selectionPattern).Current.GetSelection())
             $afterName = if ($afterPreset.Count -gt 0) { $afterPreset[0].Current.Name } else { '' }
             Check ($afterName -ne '' -and $afterName -ne $beforeName) '프리셋 선택값 변경 반영'
+            if ($presetItems.Count -ge 3) {
+                $presetColor = Wait-For {
+                    $box = Find-ById $win 'OptionPrimaryColor' ([System.Windows.Automation.ControlType]::Edit)
+                    if ($box -and (Get-Value $box) -eq '#4FC3F7') { $box }
+                } 5000
+                Check ($null -ne $presetColor) '프리셋이 색상 옵션도 함께 적용'
+            }
         }
         catch {
             Check $false '프리셋 3종 목록 표시'

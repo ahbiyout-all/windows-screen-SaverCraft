@@ -32,6 +32,17 @@ internal static class TemplatePresetCatalog
         "Template", "MediaFiles", "LockOnExit", "Text"
     };
 
+    /// <summary>
+    /// 프리셋이 건드리지 않는 사용자·전역 설정. 프리셋은 화면에 보이는 시각 옵션만 다룬다.
+    /// </summary>
+    internal static readonly HashSet<string> NonPresetKeys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Template", "MediaFiles", "LockOnExit", "MaxFps", "Text", "FontFamilyName",
+        "WatermarkText", "WatermarkImage", "WatermarkPosition", "WatermarkColor",
+        "WatermarkOpacity", "WatermarkFontSize", "WatermarkImageScale", "WatermarkFontFamily",
+        "WatermarkBold", "WatermarkItalic", "WatermarkRotation", "WatermarkMargin", "WatermarkShadow"
+    };
+
     /// <summary>1.15.0·1.16.0에서 추가된 키. legacy 프로젝트는 이 키들이 없으므로 비교에서 제외한다.</summary>
     internal static readonly HashSet<string> NewKeys = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -281,15 +292,108 @@ internal static class TemplatePresetCatalog
     public static TemplatePreset Resolve(string template, string mood, IReadOnlyList<string> adjectives) =>
         Get(template, ResolveId(template, mood, adjectives)) ?? Default(template);
 
+    /// <summary>
+    /// 프리셋의 핵심 값 외에 해당 템플릿에서 쓸 수 있는 나머지 시각 옵션을 채운다.
+    /// 기본은 중립값, 잔잔한은 딥 오션, 화려한은 선셋 네온 색감을 쓴다.
+    /// </summary>
+    internal static IReadOnlyList<(string Key, object Value)> ExtendedValues(TemplatePreset preset)
+    {
+        var core = preset.Values.Select(value => value.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var result = new List<(string Key, object Value)>();
+        foreach (var field in OptionSchema.For(preset.Template))
+        {
+            if (core.Contains(field.Key) || NonPresetKeys.Contains(field.Key)) continue;
+            if (TryExtendedValue(field, preset.Id, out var value))
+                result.Add((field.Key, value));
+        }
+        return result;
+    }
+
+    private static bool TryExtendedValue(OptionField field, string presetId, out object value)
+    {
+        var calm = presetId.Equals(Calm, StringComparison.OrdinalIgnoreCase);
+        var vivid = presetId.Equals(Vivid, StringComparison.OrdinalIgnoreCase);
+        var theme = calm ? ColorThemeCatalog.Find("ocean")
+            : vivid ? ColorThemeCatalog.Find("sunset")
+            : null;
+
+        switch (field.Key)
+        {
+            case "BackgroundColor":
+                value = theme?.Background ?? "#05070F";
+                return true;
+            case "PrimaryColor":
+                value = theme?.Primary ?? "#FFFFFF";
+                return true;
+            case "SecondaryColor":
+                value = theme?.Secondary ?? "#4FC3F7";
+                return true;
+            case "Palette":
+                value = theme?.Palette ?? "#00E676,#4FC3F7,#7C4DFF,#EC407A";
+                return true;
+            case "Spread":
+                value = vivid ? 2.0 : calm ? 0.6 : 1.0;
+                return true;
+            case "Size":
+                value = vivid ? 5 : calm ? 2 : 3;
+                return true;
+            case "Trail":
+                value = vivid ? 0.12 : calm ? 0.5 : 0.28;
+                return true;
+            case "MatrixCharacters":
+                value = vivid
+                    ? "01アイウエオカキクケコサシスセソタチツテト"
+                    : calm ? "01"
+                    : "0101101012103456789ABCDEFGHIJKLMNOPQRSTUVWXYZ가나다라마바사아자차카타파하";
+                return true;
+            case "Shuffle":
+                value = vivid;
+                return true;
+            case "SnowMinSize":
+                value = vivid ? 3 : calm ? 1 : 2;
+                return true;
+            case "SnowMaxSize":
+                value = vivid ? 14 : calm ? 5 : 8;
+                return true;
+            case "AiArtShowText":
+                value = true;
+                return true;
+            case "FontSize":
+                value = vivid ? 88 : calm ? 48 : 64;
+                return true;
+            case "Speed":
+                value = vivid ? 1.8 : calm ? 0.5 : 1.0;
+                return true;
+            case "Use24Hour":
+                value = true;
+                return true;
+            case "ThreeDTilt":
+                value = vivid ? 0.6 : calm ? 0.1 : 0.25;
+                return true;
+            default:
+                value = null!;
+                return false;
+        }
+    }
+
     /// <summary>프리셋 값을 옵션에 적용한 뒤 스키마 범위와 step으로 정규화한다.</summary>
     public static void Apply(SaverOptions options, TemplatePreset preset, string template)
     {
         if (options.Template != template) options.Template = template;
         var allowed = OptionSchema.For(template).Select(f => f.Key)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var applied = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (key, value) in preset.Values)
         {
             if (ForbiddenKeys.Contains(key) || !allowed.Contains(key)) continue;
+            AiProjectValidator.SetOption(options, key, value);
+            applied.Add(key);
+        }
+        // 핵심 값이 아닌 템플릿별 시각 옵션도 함께 적용해 프리셋이 화면 전체를 구성한다.
+        foreach (var (key, value) in ExtendedValues(preset))
+        {
+            if (NonPresetKeys.Contains(key) || !allowed.Contains(key) || applied.Contains(key)) continue;
             AiProjectValidator.SetOption(options, key, value);
         }
         AiProjectValidator.NormalizeOptions(options, template);
