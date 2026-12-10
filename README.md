@@ -2,7 +2,7 @@
 
 Windows 화면보호기(`.scr`)를 만들고 등록하는 데스크톱 앱입니다. 템플릿을 선택하고 옵션을 조정한 뒤, 설정이 내장된 독립 실행형 `.scr` 파일로 내보낼 수 있습니다.
 
-- **현재 버전:** 1.28.1 ([Semantic Versioning 2.0.0](docs/VERSIONING.md) 준수)
+- **현재 버전:** 1.29.0 ([Semantic Versioning 2.0.0](docs/VERSIONING.md) 준수)
 - **문서:** [문서 목차](docs/README.md) · [변경 로그 / 패치노트](docs/CHANGELOG.md) · [릴리스 절차](docs/RELEASE.md)
 - 버전의 유일한 원본은 저장소 루트의 `VERSION` 파일입니다.
 
@@ -197,11 +197,18 @@ SkiaSharp로 프레임을 그려 `WriteableBitmap`에 복사하고 WPF `Image`�
 
 | 항목 | 내용 |
 |---|---|
-| 개발자 · 저작권 | AhBiYout (Copyright © 2026 AhBiYout. All rights reserved.) |
-| 소속회사 | (주)청운정보시스템 — <https://cisnet.co.kr> |
+| 개발자, 저작권자 | AhBiYout (Copyright © 2026 AhBiYout. All rights reserved.) |
+| GitHub 계정 (Owner) | [AhBiYout](https://github.com/AhBiYout) |
+| 공식 사용자 표시명 (Git Author) | [AhBiYout-all](https://github.com/AhBiYout-all) |
+| 공식 블로그 | <https://ahbiyoutvibe.blogspot.com/> |
+| 소속사 (Affiliation) | [(주)청운정보시스템](https://www.cisnet.co.kr) — <https://www.cisnet.co.kr> |
 | GitHub 저장소 | <https://github.com/ahbiyout-all/windows-screen-SaverCraft> |
 | 소스 복제 | `git clone https://github.com/ahbiyout-all/windows-screen-SaverCraft.git` |
-| 공식 구글 블로그 | <https://ahbiyoutvibe.blogspot.com/> |
 | 라이선스 | [MIT License](LICENSE) |
 
-편집기 툴바의 **제작자 정보** 버튼에서도 같은 내용을 확인하고 각 링크로 이동할 수 있습니다. 설치본에는 `LICENSE` 파일이 함께 포함됩니다.
+편집기 툴바의 **제작자 정보** 버튼과 편집기 창 하단 푸터에서도 같은 내용을 확인하고 각 링크로 이동할 수 있습니다. 설치본에는 `LICENSE` 파일이 함께 포함됩니다.
+
+<p align="center">
+  <sub>© 2026 AhBiYout · 개발자·저작권자 AhBiYout · <a href="https://github.com/AhBiYout">GitHub Owner AhBiYout</a> · <a href="https://github.com/AhBiYout-all">Git Author AhBiYout-all</a> · <a href="https://ahbiyoutvibe.blogspot.com/">공식 블로그</a> · <a href="https://www.cisnet.co.kr">(주)청운정보시스템</a></sub>
+</p>
+

@@ -2,6 +2,7 @@ using ScreenSaverCraft.App.MediaAi;
 using ScreenSaverCraft.App.Options;
 using ScreenSaverCraft.Core;
 using Microsoft.Win32;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Windows;
@@ -74,6 +75,21 @@ public partial class EditorWindow : Window
             border.SetResourceReference(Border.BorderBrushProperty, "LineBrush");
             border.BorderThickness = new Thickness(1);
         }
+    }
+
+    /// <summary>하단 푸터의 블로그·소속사·GitHub 링크를 기본 브라우저로 연다.</summary>
+    private void Footer_RequestNavigate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"브라우저를 열 수 없습니다: {ex.Message}", "Windows Screen SaverCraft",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        e.Handled = true;
     }
 
     /// <summary>저장하지 않은 변경을 버리는 작업 전에 공통으로 확인한다.</summary>

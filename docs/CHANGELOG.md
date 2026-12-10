@@ -2,6 +2,17 @@
 
 이 프로젝트의 모든 버전은 [Semantic Versioning 2.0.0](VERSIONING.md)을 따릅니다. 항목 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 참고했습니다. 최신 버전이 맨 위에 있습니다.
 
+## [1.29.0] - 2026-12-10
+
+### 추가됨
+
+- **편집기 하단 푸터:** 창 맨 아래에 개발자·저작권자(AhBiYout), GitHub 계정(Owner: AhBiYout), 공식 사용자 표시명(Git Author: AhBiYout-all), 공식 블로그, 소속사((주)청운정보시스템)를 항상 표시합니다. 블로그·소속사·GitHub 링크는 클릭하면 기본 브라우저로 열립니다.
+- **README 하단 푸터:** 같은 제작자·공식 채널 정보를 저장소 문서 맨 아래 표와 요약 푸터로 정리했습니다. 문서 인덱스(`docs/README.md`)에도 같은 푸터를 두었습니다.
+
+### 참고
+
+- GitHub 계정(Owner, `AhBiYout`)과 커밋 작성자 표시명(Git Author, `AhBiYout-all`)을 구분해 표기합니다.
+
 ## [1.28.1] - 2026-12-10
 
 ### 수정됨
@@ -755,6 +766,7 @@ AI 자동 제작 기능을 추가하고, API 키 없이 쓸 수 있는 무료 �
 - 애니메이션 GIF 재생 시 원본 스트림 유지
 - 새 프로젝트 푸터 `WSSCRAFT` 적용 및 기존 `ABYSFPRJ` 읽기 호환 유지
 
+[1.29.0]: releases/v1.29.0.md
 [1.28.1]: releases/v1.28.1.md
 [1.28.0]: releases/v1.28.0.md
 [1.27.0]: releases/v1.27.0.md

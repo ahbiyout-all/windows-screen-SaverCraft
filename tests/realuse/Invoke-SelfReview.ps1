@@ -442,6 +442,15 @@ function Test-StaticInvariants {
             (Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml') -match 'MainToolBar_Loaded' -and
             (Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml.cs') -match 'ThemeOverflowPopup') `
         '툴바 오버플로 단추·팝업 테마 적용'
+    $editorXaml = Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml'
+    $readme = Read-Text 'README.md'
+    Assert ($editorXaml -match 'DeveloperFooterText' -and
+            $editorXaml -match 'AhBiYout-all' -and
+            $editorXaml -match 'ahbiyoutvibe\.blogspot\.com' -and
+            $editorXaml -match '청운정보시스템' -and
+            $readme -match 'GitHub 계정 \(Owner\)' -and
+            $readme -match '공식 사용자 표시명 \(Git Author\)') `
+        '하단 푸터 제작자·공식 채널 정보'
     Assert ($appThemeCode -match 'SystemColors\.HighlightBrushKey' -and
             $appThemeCode -match 'InactiveSelectionHighlightBrushKey' -and
             $appThemeCode -match 'SystemColors\.GrayTextBrushKey') `

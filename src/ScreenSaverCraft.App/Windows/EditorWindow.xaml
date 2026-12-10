@@ -43,6 +43,37 @@
             </ToolBar>
         </ToolBarTray>
 
+        <!--
+          창 맨 아래 푸터. 개발자·저작권자와 공식 채널·소속사를 항상 같은 자리에 보여 준다.
+          DockPanel에서 StatusBar보다 먼저 선언해야 가장 아래쪽에 놓인다.
+        -->
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}"
+                BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="12,4"
+                AutomationProperties.AutomationId="DeveloperFooter">
+            <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
+                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                       AutomationProperties.AutomationId="DeveloperFooterText">
+                <Run Text="개발자·저작권자 AhBiYout" Foreground="{DynamicResource SecondaryTextBrush}" />
+                <Run Text="  ·  " />
+                <Hyperlink NavigateUri="https://github.com/AhBiYout" RequestNavigate="Footer_RequestNavigate"
+                           Foreground="{DynamicResource AccentBrush}"
+                           ToolTip="GitHub 계정 (Owner)">GitHub 계정(Owner) AhBiYout</Hyperlink>
+                <Run Text="  ·  " />
+                <Hyperlink NavigateUri="https://github.com/AhBiYout-all" RequestNavigate="Footer_RequestNavigate"
+                           Foreground="{DynamicResource AccentBrush}"
+                           ToolTip="공식 사용자 표시명 (Git Author)">공식 사용자 표시명(Git Author) AhBiYout-all</Hyperlink>
+                <Run Text="  ·  " />
+                <Hyperlink NavigateUri="https://ahbiyoutvibe.blogspot.com/" RequestNavigate="Footer_RequestNavigate"
+                           Foreground="{DynamicResource AccentBrush}"
+                           ToolTip="공식 블로그">공식 블로그 ahbiyoutvibe.blogspot.com</Hyperlink>
+                <Run Text="  ·  " />
+                <Run Text="소속사 " Foreground="{DynamicResource MutedTextBrush}" />
+                <Hyperlink NavigateUri="https://www.cisnet.co.kr" RequestNavigate="Footer_RequestNavigate"
+                           Foreground="{DynamicResource AccentBrush}"
+                           ToolTip="소속사 (Affiliation)">(주)청운정보시스템 (www.cisnet.co.kr)</Hyperlink>
+            </TextBlock>
+        </Border>
+
         <StatusBar DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}">
             <TextBlock x:Name="StatusText" Foreground="{DynamicResource SecondaryTextBrush}"
                        AutomationProperties.AutomationId="StatusText" />

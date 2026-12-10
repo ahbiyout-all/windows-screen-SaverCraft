@@ -156,6 +156,19 @@ try {
     Check ($null -ne $win) '편집기 창 표시'
     if ($null -eq $win) { throw '편집기 창이 표시되지 않았습니다.' }
 
+    # 0. 창 하단 푸터에 제작자·공식 채널·소속사 정보가 항상 보여야 한다.
+    $footerText = Find-ById $win 'DeveloperFooterText' ([System.Windows.Automation.ControlType]::Text)
+    Check ($null -ne $footerText) '하단 개발자 푸터 표시'
+    if ($footerText) {
+        $footerName = $footerText.Current.Name
+        Check ($footerName -match 'AhBiYout' -and $footerName -match 'AhBiYout-all' -and
+            $footerName -match 'ahbiyoutvibe' -and $footerName -match '청운정보시스템') `
+            '하단 푸터에 제작자·공식 채널·소속사 표시'
+    }
+    else {
+        Check $false '하단 푸터에 제작자·공식 채널·소속사 표시'
+    }
+
     # 1. 프로젝트 열기
     Submit-FileDialog $win 'OpenButton' $ProjectPath '열기'
     $nameBox = Wait-For {

@@ -5,7 +5,8 @@
 | [VERSIONING.md](VERSIONING.md) | Semantic Versioning 2.0.0 규칙과 프로젝트 버전 관리 절차 |
 | [CHANGELOG.md](CHANGELOG.md) | 버전별 패치노트 전체 (최신 버전이 맨 위) |
 | [RELEASE.md](RELEASE.md) | 릴리스 절차 및 검증 체크리스트 |
-| [releases/v1.28.1.md](releases/v1.28.1.md) | 현재 버전의 상세 패치노트 |
+| [releases/v1.29.0.md](releases/v1.29.0.md) | 현재 버전의 상세 패치노트 |
+| [releases/v1.28.1.md](releases/v1.28.1.md) | 이전 버전의 상세 패치노트 |
 | [releases/v1.28.0.md](releases/v1.28.0.md) | 이전 버전의 상세 패치노트 |
 | [releases/v1.27.0.md](releases/v1.27.0.md) | 이전 버전의 상세 패치노트 |
 | [releases/v1.26.0.md](releases/v1.26.0.md) | 이전 버전의 상세 패치노트 |
@@ -40,6 +41,12 @@
 
 버전의 유일한 원본은 저장소 루트의 [`VERSION`](../VERSION) 파일입니다. 이 파일 한 곳만 수정하면 .NET 어셈블리, 설치 프로그램, About 창, 문서에 동일한 버전이 반영됩니다.
 
-- 현재 버전: **1.28.1** (Semantic Versioning 2.0.0)
+- 현재 버전: **1.29.0** (Semantic Versioning 2.0.0)
 - 전체 변경 이력: [CHANGELOG.md](CHANGELOG.md)
 - 자아성찰 실행 기록: [self-review-log.md](self-review-log.md) (정적 불변식·스모크·실사용 검증을 기능별로 교차 반복)
+
+---
+
+<p align="center">
+  <sub>© 2026 AhBiYout · 개발자·저작권자 AhBiYout · <a href="https://github.com/AhBiYout">GitHub Owner AhBiYout</a> · <a href="https://github.com/AhBiYout-all">Git Author AhBiYout-all</a> · <a href="https://ahbiyoutvibe.blogspot.com/">공식 블로그</a> · <a href="https://www.cisnet.co.kr">(주)청운정보시스템</a></sub>
+</p>
