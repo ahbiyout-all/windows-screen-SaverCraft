@@ -2585,6 +2585,8 @@ try
             AppThemeCatalog.ContrastRatio(theme.Warning, theme.Panel) >= 4.5 &&
             AppThemeCatalog.ContrastRatio(theme.Success, theme.Panel) >= 4.5 &&
             AppThemeCatalog.ContrastRatio(theme.ButtonText, theme.Button) >= 4.5 &&
+            AppThemeCatalog.ContrastRatio(theme.DisabledText, theme.Button) >= 4.5 &&
+            AppThemeCatalog.ContrastRatio(theme.MutedText, theme.Card) >= 4.5 &&
             AppThemeCatalog.ContrastRatio(theme.SelectedText, theme.Selected) >= 4.5 &&
             AppThemeCatalog.ContrastRatio(theme.HighlightText, theme.Highlight) >= 4.5);
     Check(appThemesOk, "앱 테마 4종이 모두 가독성 있는 대비로 정의됨");
@@ -2593,6 +2595,33 @@ try
           AppThemeCatalog.Find("sepia").Name == "세피아" &&
           AppThemeCatalog.Find("없는테마").Id == "dark",
         "앱 테마 조회와 알 수 없는 테마의 다크 폴백");
+
+    // 기본 WPF 템플릿이 시스템 강조색을 읽는 곳(목록 선택·텍스트 선택)도 테마 색으로 덮는다.
+    var themeSystemBrushesOk = AppThemeCatalog.All.All(theme =>
+    {
+        var dictionary = AppThemeCatalog.BuildDictionary(theme);
+        return dictionary.Contains(System.Windows.SystemColors.HighlightBrushKey) &&
+               dictionary.Contains(System.Windows.SystemColors.HighlightTextBrushKey) &&
+               dictionary.Contains(System.Windows.SystemColors.InactiveSelectionHighlightBrushKey) &&
+               dictionary.Contains(System.Windows.SystemColors.InactiveSelectionHighlightTextBrushKey) &&
+               dictionary.Contains(System.Windows.SystemColors.GrayTextBrushKey);
+    });
+    Check(themeSystemBrushesOk, "앱 테마가 목록 선택·비활성 글자 시스템 브러시까지 덮음");
+
+    // 워터마크는 화면 위에 마지막으로 얹는 요소이므로 옵션 목록에서도 항상 맨 끝이어야 한다.
+    var watermarkKeys = OptionSchema.For(Templates.Starfield)
+        .Where(field => field.Key.StartsWith("Watermark", StringComparison.Ordinal))
+        .Select(field => field.Key)
+        .ToArray();
+    var watermarkLastOk = watermarkKeys.Length > 0 && TemplateCatalog.Items.All(template =>
+    {
+        var keys = OptionSchema.For(template.Id).Select(field => field.Key).ToArray();
+        var watermarkStart = keys.Length - watermarkKeys.Length;
+        return watermarkStart >= 0 &&
+               keys.Skip(watermarkStart).SequenceEqual(watermarkKeys, StringComparer.Ordinal) &&
+               !keys.Take(watermarkStart).Any(key => key.StartsWith("Watermark", StringComparison.Ordinal));
+    });
+    Check(watermarkLastOk, "워터마크 옵션이 모든 템플릿에서 맨 끝에 정렬됨");
 
     var fireworkNorm = ScreenSaverProject.CreateDefault(Templates.Fireworks).Options;
     fireworkNorm.FireworkShape = "dragon";

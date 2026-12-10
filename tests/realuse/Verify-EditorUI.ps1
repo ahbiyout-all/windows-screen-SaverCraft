@@ -495,6 +495,24 @@ try {
         '워터마크 그림자 체크박스 표시'
     Check ($null -ne (Find-ById $win 'OptionWatermarkFontFamily' ([System.Windows.Automation.ControlType]::ComboBox))) `
         '워터마크 글꼴 선택형 표시'
+
+    # 워터마크 옵션은 트리 순서상 옵션 목록의 맨 끝에 있어야 한다.
+    $optionIds = @($win.FindAll(
+            [System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.Condition]::TrueCondition) |
+        ForEach-Object { $_.Current.AutomationId } |
+        Where-Object { $_ -like 'Option*' })
+    $firstWatermarkIndex = -1
+    for ($i = 0; $i -lt $optionIds.Count; $i++) {
+        if ($optionIds[$i] -like 'OptionWatermark*') { $firstWatermarkIndex = $i; break }
+    }
+    $watermarkOrderOk = $optionIds.Count -gt 0 -and $firstWatermarkIndex -ge 0
+    if ($watermarkOrderOk) {
+        for ($i = $firstWatermarkIndex; $i -lt $optionIds.Count; $i++) {
+            if ($optionIds[$i] -notlike 'OptionWatermark*') { $watermarkOrderOk = $false; break }
+        }
+    }
+    Check $watermarkOrderOk '워터마크 옵션이 옵션 목록 맨 끝에 정렬'
     if ($watermarkRotation) {
         try {
             $watermarkRotation.GetCurrentPattern(

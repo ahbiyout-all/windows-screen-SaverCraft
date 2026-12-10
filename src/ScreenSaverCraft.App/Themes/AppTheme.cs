@@ -66,19 +66,19 @@ internal static class AppThemeCatalog
     public static readonly IReadOnlyList<AppTheme> All =
     [
         new("dark", "다크", "기존의 어두운 남색 테마",
-            "#12151E", "#1B1F2A", "#171D28", "#0E1118", "#3D485E", "#2C3444", "#FFFFFF", "#6B7686",
+            "#12151E", "#1B1F2A", "#171D28", "#0E1118", "#3D485E", "#2C3444", "#FFFFFF", "#8FA0B8",
             "#FFFFFF", "#CFD8E3", "#8FA0B8", "#4FC3F7", "#2C4A66", "#FFFFFF", "#CCE8FF", "#0E1118",
             "#FFB74D", "#81C784"),
         new("light", "라이트", "흰 배경에 짙은 글자의 밝은 테마",
-            "#F3F4F6", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#D1D5DB", "#E5E7EB", "#111827", "#9CA3AF",
+            "#F3F4F6", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#D1D5DB", "#E5E7EB", "#111827", "#5B6472",
             "#111827", "#374151", "#5B6472", "#0369A1", "#DBEAFE", "#111827", "#BFDBFE", "#111827",
             "#9A3412", "#2E7D32"),
         new("ocean", "오션 딥", "깊은 바다색 배경에 밝은 하늘빛 글자",
-            "#0F2A43", "#16324F", "#1B3A5C", "#0C2438", "#3E6391", "#1F4A73", "#FFFFFF", "#7E9CB8",
+            "#0F2A43", "#16324F", "#1B3A5C", "#0C2438", "#3E6391", "#1F4A73", "#FFFFFF", "#A9C6E2",
             "#FFFFFF", "#D6E6F5", "#A9C6E2", "#38BDF8", "#2B5F9E", "#FFFFFF", "#BAE6FD", "#0C2438",
             "#FBBF24", "#7BD88F"),
         new("sepia", "세피아", "따뜻한 종이색 배경에 짙은 갈색 글자",
-            "#F5EFE6", "#FFF9F0", "#FFFDF8", "#FFFFFF", "#D8C3A5", "#EFE3D0", "#3F2E1E", "#A68B6B",
+            "#F5EFE6", "#FFF9F0", "#FFFDF8", "#FFFFFF", "#D8C3A5", "#EFE3D0", "#3F2E1E", "#6F5A48",
             "#2E2118", "#5C4632", "#7A6350", "#92400E", "#F3D9B0", "#2E2118", "#FCD9A8", "#2E2118",
             "#9A3412", "#2E7D32")
     ];
@@ -109,14 +109,33 @@ internal static class AppThemeCatalog
         var dictionary = new ResourceDictionary { ["__AppThemeId"] = theme.Id };
         foreach (var (key, hex) in theme.Brushes)
         {
-            var color = (Color)ColorConverter.ConvertFromString(hex);
+            var color = ToColor(hex);
             // 부유 창(작업 중 오버레이) 배경은 앱 배경을 반투명하게 쓴다.
             if (key == "OverlayBrush") color.A = 217;
-            var brush = new SolidColorBrush(color);
-            brush.Freeze();
-            dictionary[key] = brush;
+            dictionary[key] = FrozenBrush(color);
         }
+
+        // WPF 기본 템플릿이 시스템 강조색을 직접 읽는 곳(목록 선택, 텍스트 선택 등)도
+        // 테마 색으로 맞춘다. 그러지 않으면 밝은 시스템 강조 배경 위에 테마 글자색이
+        // 겹쳐 선택 행의 글자가 묻힐 수 있다.
+        var selected = ToColor(theme.Selected);
+        var selectedText = ToColor(theme.SelectedText);
+        dictionary[SystemColors.HighlightBrushKey] = FrozenBrush(selected);
+        dictionary[SystemColors.HighlightTextBrushKey] = FrozenBrush(selectedText);
+        dictionary[SystemColors.InactiveSelectionHighlightBrushKey] = FrozenBrush(selected);
+        dictionary[SystemColors.InactiveSelectionHighlightTextBrushKey] = FrozenBrush(selectedText);
+        // 비활성 컨트롤의 기본 글자색도 테마의 보조 글자색과 맞춘다.
+        dictionary[SystemColors.GrayTextBrushKey] = FrozenBrush(ToColor(theme.MutedText));
         return dictionary;
+    }
+
+    private static Color ToColor(string hex) => (Color)ColorConverter.ConvertFromString(hex);
+
+    private static SolidColorBrush FrozenBrush(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
     }
 
     /// <summary>두 색상의 대비비(WCAG 상대 휘도 기준).</summary>

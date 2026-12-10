@@ -382,6 +382,9 @@ function Test-StaticInvariants {
             $watermarkSchema -match 'WatermarkItalic' -and $watermarkSchema -match 'WatermarkRotation' -and
             $watermarkSchema -match 'WatermarkMargin' -and $watermarkSchema -match 'WatermarkShadow') `
         '워터마크 옵션 스키마 정의'
+    Assert ($watermarkSchema -match 'private static readonly OptionField\[\] Watermark' -and
+            $watermarkSchema -match 'fields\.AddRange\(Watermark\)') `
+        '워터마크 옵션이 모든 템플릿에서 맨 끝에 정렬'
     Assert ((Read-Text 'src\ScreenSaverCraft.App\Rendering\RenderEngine.cs') -match 'RotateDegrees' -and
             (Read-Text 'src\ScreenSaverCraft.App\Rendering\RenderEngine.cs') -match 'WatermarkShadow' -and
             (Read-Text 'src\ScreenSaverCraft.App\Rendering\RenderEngine.cs') -match 'WatermarkFontFamily') `
@@ -423,13 +426,29 @@ function Test-StaticInvariants {
             $appThemeCode -match 'ContrastRatio' -and
             $appThemeCode -match 'DynamicResource|MergedDictionaries') `
         '앱 테마 4종 정의와 적용'
-    Assert ((Read-Text 'src\ScreenSaverCraft.App\App.xaml') -match 'ButtonTextBrush' -and
-            (Read-Text 'src\ScreenSaverCraft.App\App.xaml') -match 'HighlightTextBrush' -and
+    $appXaml = Read-Text 'src\ScreenSaverCraft.App\App.xaml'
+    Assert ($appXaml -match 'ButtonTextBrush' -and
+            $appXaml -match 'HighlightTextBrush' -and
             (Read-Text 'src\ScreenSaverCraft.App\Controls\OptionsPanel.xaml') -match 'AppThemeCombo' -and
             (Read-Text 'tests\realuse\Verify-EditorUI.ps1') -match 'AppThemeCombo') `
         '앱 테마 선택 UI와 동적 리소스 연결'
-    Assert ((Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs') -match '앱 테마 4종이 모두 가독성 있는 대비로 정의됨') `
-        '앱 테마 대비 스모크 테스트 포함'
+    Assert ($appXaml -match 'ToolBar\.ButtonStyleKey' -and
+            $appXaml -match 'StateOverlay' -and
+            $appXaml -match 'TargetName="Chrome" Property="Opacity"' -and
+            $appXaml -match 'DisabledTextBrush') `
+        '툴바 버튼 글자색·호버·비활성 상태 테마 적용'
+    Assert ($appXaml -match 'ThemedToolBarOverflowButtonStyle' -and
+            $appXaml -match 'ToolBar\.SeparatorStyleKey' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml') -match 'MainToolBar_Loaded' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml.cs') -match 'ThemeOverflowPopup') `
+        '툴바 오버플로 단추·팝업 테마 적용'
+    Assert ($appThemeCode -match 'SystemColors\.HighlightBrushKey' -and
+            $appThemeCode -match 'InactiveSelectionHighlightBrushKey' -and
+            $appThemeCode -match 'SystemColors\.GrayTextBrushKey') `
+        '목록 선택·비활성 글자 시스템 브러시 테마 적용'
+    Assert ((Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs') -match '앱 테마 4종이 모두 가독성 있는 대비로 정의됨' -and
+            (Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs') -match '앱 테마가 목록 선택·비활성 글자 시스템 브러시까지 덮음') `
+        '앱 테마 대비·시스템 브러시 스모크 테스트 포함'
     $randomizerCode = Read-Text 'src\ScreenSaverCraft.App\Options\OptionRandomizer.cs'
     Assert ($randomizerCode -match 'RandomizableFields' -and
             $randomizerCode -match 'ParseExcludedKeys' -and
@@ -575,7 +594,7 @@ function Test-StaticInvariants {
     Assert ($moodCombo -ne '' -and $moodCombo -notmatch 'Foreground="White"') `
         '분위기 콤보의 밝은 배경에 흰 글자 금지'
     $statusXaml = Read-Text 'src\ScreenSaverCraft.App\Windows\AiStatusWindow.xaml'
-    Assert ($statusXaml -match 'GridViewColumnHeader[\s\S]{0,300}Foreground" Value="White"') `
+    Assert ($statusXaml -match 'GridViewColumnHeader[\s\S]{0,400}Foreground" Value="(\{DynamicResource [A-Za-z]+Brush\}|White)"') `
         'AI 상태 열 머리글의 대비색 지정'
     Assert ($statusXaml -match 'VirtualizingStackPanel\.IsVirtualizing="False"') `
         'AI 상태 목록의 전체 행 UI 자동화 노출'

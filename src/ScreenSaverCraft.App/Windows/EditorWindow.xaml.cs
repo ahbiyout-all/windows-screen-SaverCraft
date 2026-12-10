@@ -6,6 +6,7 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 
 namespace ScreenSaverCraft.App.Windows;
 
@@ -44,6 +45,35 @@ public partial class EditorWindow : Window
     {
         if (!ConfirmDiscard("종료하시겠습니까?")) e.Cancel = true;
         else Application.Current.Shutdown();
+    }
+
+    /// <summary>
+    /// WPF 기본 툴바 오버플로 단추와 팝업 배경은 밝은 회색이라 다크 테마에서 혼자 도드라진다.
+    /// 툴바 템플릿이 만들어진 뒤 단추 스타일과 팝업 배경을 테마 색으로 바꾼다.
+    /// </summary>
+    private void MainToolBar_Loaded(object sender, RoutedEventArgs e)
+    {
+        MainToolBar.ApplyTemplate();
+        if (MainToolBar.Template.FindName("OverflowButton", MainToolBar) is ToggleButton overflow)
+        {
+            overflow.Style = (Style)FindResource("ThemedToolBarOverflowButtonStyle");
+        }
+        if (MainToolBar.Template.FindName("OverflowPopup", MainToolBar) is Popup popup)
+        {
+            ThemeOverflowPopup(popup);
+            // 팝업 내용은 처음 열 때 실제 비주얼 트리가 만들어진다. 열릴 때 한 번 더 맞춘다.
+            popup.Opened += (_, _) => ThemeOverflowPopup(popup);
+        }
+    }
+
+    private void ThemeOverflowPopup(Popup popup)
+    {
+        if (popup.Child is Decorator { Child: Border border })
+        {
+            border.SetResourceReference(Border.BackgroundProperty, "PanelBrush");
+            border.SetResourceReference(Border.BorderBrushProperty, "LineBrush");
+            border.BorderThickness = new Thickness(1);
+        }
     }
 
     /// <summary>저장하지 않은 변경을 버리는 작업 전에 공통으로 확인한다.</summary>

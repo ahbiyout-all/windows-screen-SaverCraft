@@ -4,6 +4,11 @@
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
         <!-- 테마 브러시는 AppThemeCatalog가 시작 시 병합 사전으로 넣는다(AppBackgroundBrush 등). -->
+        <!--
+          버튼은 테마 브러시로 직접 그린다. 기본 WPF 버튼 템플릿은 호버·비활성 상태에서
+          밝은 회색 배경을 강제로 써서, 다크 테마의 흰 글자나 비활성 글자가 묻힌다.
+          호버·눌림은 배경색을 바꾸지 않고 반투명 오버레이만 덧대 채색 버튼도 유지한다.
+        -->
         <Style TargetType="Button">
             <Setter Property="Padding" Value="12,6" />
             <Setter Property="Margin" Value="4,0" />
@@ -11,8 +16,47 @@
             <Setter Property="Foreground" Value="{DynamicResource ButtonTextBrush}" />
             <Setter Property="Background" Value="{DynamicResource ButtonBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border x:Name="Chrome"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="3" />
+                            <Border x:Name="StateOverlay" Background="#FFFFFFFF" Opacity="0" CornerRadius="3" />
+                            <ContentPresenter Margin="{TemplateBinding Padding}"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              RecognizesAccessKey="True"
+                                              SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="StateOverlay" Property="Opacity" Value="0.12" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="StateOverlay" Property="Background" Value="#FF000000" />
+                                <Setter TargetName="StateOverlay" Property="Opacity" Value="0.16" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <!-- 배경만 흐리게 하고 글자는 테마의 비활성 글자색으로 또렷하게 남긴다. -->
+                                <Setter TargetName="Chrome" Property="Opacity" Value="0.45" />
+                                <Setter Property="Foreground" Value="{DynamicResource DisabledTextBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
             <Style.Triggers>
-                <!-- 기본 테마는 비활성 버튼의 배경을 밝게 바꾸므로 흰 글자를 그대로 두면 보이지 않는다. -->
                 <Trigger Property="IsEnabled" Value="False">
                     <Setter Property="Foreground" Value="{DynamicResource DisabledTextBrush}" />
                 </Trigger>
@@ -29,6 +73,76 @@
             </Style.Triggers>
         </Style>
 
+        <!--
+          ToolBar는 자체 버튼 스타일을 적용해 앱의 버튼 스타일을 덮는다. 그대로 두면
+          다크 테마에서 툴바 버튼 글자가 검게 나와 읽을 수 없다. 앱 버튼 스타일을
+          기반으로 하되 툴바에 맞게 여백만 줄인다.
+        -->
+        <Style x:Key="{x:Static ToolBar.ButtonStyleKey}" TargetType="Button"
+               BasedOn="{StaticResource {x:Type Button}}">
+            <!-- 기본 툴바 버튼보다 좌우 여백을 1px 줄여 1280 폭에서도 마지막 대기(초) 입력란이
+                 오버플로 영역으로 밀리지 않게 한다. -->
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Padding" Value="1,2" />
+            <Setter Property="Margin" Value="0" />
+        </Style>
+
+        <!-- 툴바 구분선의 좌우 여백을 줄여 1280 폭 기본 창에서 마지막 대기(초) 입력란이
+             오버플로 영역으로 밀리지 않게 한다. -->
+        <Style x:Key="{x:Static ToolBar.SeparatorStyleKey}" TargetType="Separator"
+               BasedOn="{StaticResource {x:Type Separator}}">
+            <Setter Property="Margin" Value="0,2" />
+        </Style>
+
+        <!--
+          WPF 기본 툴바 오버플로 단추는 밝은 회색 배경과 회색 화살표를 쓴다. 다크 테마에서
+          밝은 띠로 도드라지므로 테마 배경에 맞춘 화살표로 바꾼다. 넘칠 항목이 없을 때는
+          (IsEnabled=False) 아예 숨겨 툴바 끝에 빈 띠가 남지 않게 한다.
+        -->
+        <Style x:Key="ThemedToolBarOverflowButtonStyle" TargetType="ToggleButton">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="OverflowChrome" Background="{TemplateBinding Background}"
+                                CornerRadius="0,3,3,0" SnapsToDevicePixels="True">
+                            <Canvas Width="6" Height="7" Margin="7,2,2,2"
+                                    HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                                <Path Stroke="{TemplateBinding Foreground}" Data="M 0 0.5 L 5 0.5" />
+                                <Path Fill="{TemplateBinding Foreground}" Data="M 0 3 L 6 3 L 3 6.5 Z" />
+                            </Canvas>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="OverflowChrome" Property="Background"
+                                        Value="{DynamicResource SelectedBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="OverflowChrome" Property="Background"
+                                        Value="{DynamicResource SelectedBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="OverflowChrome" Property="Background"
+                                        Value="{DynamicResource SelectedBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!--
+          닫힌 콤보는 기본 템플릿이 밝은 회색 배경을 강제하므로 글자색을 테마 색으로
+          덮지 않는다(덮으면 흰 글자가 밝은 배경에 묻힌다). 대신 항목 템플릿이 글자색을
+          직접 지정하지 않게 해 닫힌 상태에서는 기본(어두운) 글자색을 상속시킨다.
+          드롭다운 항목은 아래 ComboBoxItem 스타일이 테마 배경·글자색을 칠한다.
+        -->
         <!--
           드롭다운 항목은 기본 선택/강조 배경이 밝은 파랑·흰색으로 바뀌므로
           일반 항목의 흰 글자를 그대로 두면 선택 항목이 사라진다.
@@ -54,32 +168,53 @@
         </Style>
 
         <!--
-          선택 행 배경은 회색 계열이라 기본(검정) 글자가 묻힐 수 있다.
-          마우스 오버·선택 상태에서는 흰 글자로 바꾸고, 항목 내부에 명시 색이 있는 경우도
-          어두운 배경 위에서 읽히도록 배경을 어두운 파랑 회색으로 유지한다.
+          기본 ListBoxItem 템플릿은 선택 상태에서 시스템 강조색을 반투명으로 덧대
+          테마와 무관한 회색·파랑 행이 만들어진다. 행 배경을 테마 색으로 직접 그려
+          선택 행의 글자가 묻히지 않게 한다. ListViewItem도 같은 템플릿을 쓴다.
         -->
-        <Style TargetType="ListBoxItem">
-            <Style.Triggers>
+        <ControlTemplate x:Key="ThemedListItemTemplate" TargetType="ListBoxItem">
+            <Border x:Name="Bd"
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    Padding="{TemplateBinding Padding}"
+                    SnapsToDevicePixels="True">
+                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                  SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+            </Border>
+            <ControlTemplate.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource SelectedBrush}" />
+                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedBrush}" />
                     <Setter Property="Foreground" Value="{DynamicResource SelectedTextBrush}" />
                 </Trigger>
                 <Trigger Property="IsSelected" Value="True">
+                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedBrush}" />
                     <Setter Property="Foreground" Value="{DynamicResource SelectedTextBrush}" />
                 </Trigger>
-            </Style.Triggers>
+                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+
+        <Style TargetType="ListBoxItem">
+            <Setter Property="Template" Value="{StaticResource ThemedListItemTemplate}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
         </Style>
 
         <Style TargetType="ListViewItem">
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource SelectedBrush}" />
-                    <Setter Property="Foreground" Value="{DynamicResource SelectedTextBrush}" />
-                </Trigger>
-                <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Foreground" Value="{DynamicResource SelectedTextBrush}" />
-                </Trigger>
-            </Style.Triggers>
+            <Setter Property="Template" Value="{StaticResource ThemedListItemTemplate}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
 
         <Style TargetType="ContextMenu">

@@ -50,7 +50,12 @@ internal static class OptionSchema
         new("LockOnExit", "종료 시 컴퓨터 잠금", FieldType.Boolean),
         new("Bloom", "블룸", FieldType.Number, 0, 1, 0.05, Hint: "밝은 영역을 부드럽게 번지게 합니다."),
         new("Vignette", "비네트", FieldType.Number, 0, 1, 0.05, Hint: "가장자리를 어둡게 만듭니다."),
-        new("Grain", "그레인", FieldType.Number, 0, 1, 0.05, Hint: "필름 같은 미세 노이즈를 더합니다."),
+        new("Grain", "그레인", FieldType.Number, 0, 1, 0.05, Hint: "필름 같은 미세 노이즈를 더합니다.")
+    ];
+
+    // 워터마크는 화면 위에 겹쳐 그리는 마지막 단계이므로 옵션 목록에서도 항상 맨 끝에 둔다.
+    private static readonly OptionField[] Watermark =
+    [
         new("WatermarkText", "워터마크 문구", FieldType.Text, Hint: "예: © AhBiYout (비우면 표시하지 않음)"),
         new("WatermarkImage", "워터마크 이미지", FieldType.ImageAsset, Hint: "투명 PNG 로고를 권장합니다"),
         new("WatermarkPosition", "워터마크 위치", FieldType.Select, Items:
@@ -375,6 +380,9 @@ internal static class OptionSchema
                 ]);
                 break;
         }
+
+        // 템플릿별 옵션을 모두 붙인 뒤 워터마크를 맨 끝에 추가한다.
+        fields.AddRange(Watermark);
         return fields;
     }
 }

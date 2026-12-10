@@ -253,7 +253,8 @@ public partial class OptionsPanel : UserControl
 
         var text = new FrameworkElementFactory(typeof(TextBlock));
         text.SetBinding(TextBlock.TextProperty, new Binding(nameof(ColorThemeItem.Name)));
-        text.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+        // 글자색은 콤보 항목(ComboBoxItem)에서 상속한다. 여기서 테마 글자색을 직접
+        // 고정하면 강조(선택) 배경 위에서 글자가 묻힌다.
         text.SetValue(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center);
         text.SetValue(TextBlock.MarginProperty, new Thickness(2, 0, 0, 0));
         stack.AppendChild(text);

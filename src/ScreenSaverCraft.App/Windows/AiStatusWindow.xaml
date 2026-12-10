@@ -108,7 +108,7 @@
                          다크 창에서 상속된 밝은 글자가 밝은 헤더에 묻히지 않도록 색을 명시한다. -->
                     <Style TargetType="GridViewColumnHeader">
                         <Setter Property="Background" Value="{DynamicResource ButtonBrush}" />
-                        <Setter Property="Foreground" Value="White" />
+                        <Setter Property="Foreground" Value="{DynamicResource ButtonTextBrush}" />
                         <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
                         <Setter Property="BorderThickness" Value="0,0,1,0" />
                         <Setter Property="Padding" Value="8,6" />

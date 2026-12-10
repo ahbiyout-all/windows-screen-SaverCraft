@@ -6,7 +6,7 @@
         MinWidth="1024" MinHeight="620" Background="{DynamicResource AppBackgroundBrush}">
     <DockPanel>
         <ToolBarTray DockPanel.Dock="Top" Background="{DynamicResource PanelBrush}">
-            <ToolBar Background="{DynamicResource PanelBrush}">
+            <ToolBar x:Name="MainToolBar" Background="{DynamicResource PanelBrush}" Loaded="MainToolBar_Loaded">
                 <Button x:Name="NewButton" Content="새로 만들기" Click="New_Click" Background="{DynamicResource ButtonBrush}" />
                 <Button x:Name="OpenButton" Content="열기" Click="Open_Click" Background="{DynamicResource ButtonBrush}" />
                 <Button x:Name="SaveButton" Content="저장" Click="Save_Click" Background="{DynamicResource ButtonBrush}" />
@@ -31,10 +31,10 @@
                 <Separator />
                 <Button x:Name="AboutButton" Content="제작자 정보" Click="About_Click" Background="{DynamicResource ButtonBrush}" />
                 <Separator />
-                <TextBlock Text="이름" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="4,0" />
-                <TextBox x:Name="NameBox" Width="110" TextChanged="Name_Changed" />
-                <TextBlock Text="대기(초)" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="8,0,4,0" />
-                <ComboBox x:Name="IdleBox" Width="64" IsEditable="True"
+                <TextBlock Text="이름" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="3,0,3,0" />
+                <TextBox x:Name="NameBox" Width="96" TextChanged="Name_Changed" />
+                <TextBlock Text="대기(초)" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="6,0,3,0" />
+                <ComboBox x:Name="IdleBox" Width="62" IsEditable="True"
                           SelectionChanged="Idle_SelectionChanged" LostFocus="Idle_LostFocus"
                           AutomationProperties.AutomationId="IdleBox"
                           AutomationProperties.Name="대기(초)"
