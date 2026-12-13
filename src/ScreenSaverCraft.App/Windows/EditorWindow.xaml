@@ -75,8 +75,26 @@
         </Border>
 
         <StatusBar DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}">
-            <TextBlock x:Name="StatusText" Foreground="{DynamicResource SecondaryTextBrush}"
-                       AutomationProperties.AutomationId="StatusText" />
+            <StatusBarItem DockPanel.Dock="Right">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="RegistrationText" Margin="0,0,8,0" VerticalAlignment="Center"
+                               Foreground="{DynamicResource MutedTextBrush}"
+                               AutomationProperties.AutomationId="RegistrationText"
+                               ToolTip="Windows 화면 보호기 목록(System32)에 이 앱이 등록되어 있는지 표시합니다" />
+                    <Button x:Name="RegisterButton" Content="화면 보호기에 등록" Click="Register_Click"
+                            Background="{DynamicResource ButtonBrush}" Padding="9,2" Margin="0,0,4,0"
+                            AutomationProperties.AutomationId="RegisterButton"
+                            ToolTip="현재 디자인을 Windows 화면 보호기 목록에 등록하고 바로 적용합니다. 관리자 권한이 필요합니다." />
+                    <Button x:Name="UnregisterButton" Content="등록 제거" Click="Unregister_Click"
+                            Background="{DynamicResource ButtonBrush}" Padding="9,2"
+                            AutomationProperties.AutomationId="UnregisterButton"
+                            ToolTip="Windows 화면 보호기 목록에서 이 앱을 제거합니다. 관리자 권한이 필요합니다." />
+                </StackPanel>
+            </StatusBarItem>
+            <StatusBarItem>
+                <TextBlock x:Name="StatusText" Foreground="{DynamicResource SecondaryTextBrush}"
+                           AutomationProperties.AutomationId="StatusText" />
+            </StatusBarItem>
         </StatusBar>
 
         <Grid>

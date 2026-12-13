@@ -25,13 +25,25 @@ public partial class App : Application
         // 설치 제거 직전에 호출된다. 이 앱의 .scr이 지정된 경우에만 해제한다.
         if (first.Equals("/u", StringComparison.OrdinalIgnoreCase))
         {
-            try { ScreensaverInstaller.RemoveIfOwned(AppContext.BaseDirectory); }
+            try
+            {
+                RemoveSystemRegistrationOnUninstall();
+                ScreensaverInstaller.RemoveIfOwned(AppContext.BaseDirectory);
+            }
             catch (Exception ex)
             {
                 // 제거 흐름은 막지 않지만 실패 근거는 error.log에 남긴다.
                 LogError(new InvalidOperationException("화면보호기 설정 정리 실패", ex));
             }
             Shutdown();
+            return;
+        }
+
+        // Windows 화면 보호기 목록 등록·제거는 관리자 권한이 필요해 runas로 다시 실행한 자기 자신이 처리한다.
+        if (first.Equals(ScreensaverElevation.RegisterArgument, StringComparison.OrdinalIgnoreCase) ||
+            first.Equals(ScreensaverElevation.UnregisterArgument, StringComparison.OrdinalIgnoreCase))
+        {
+            Shutdown(RunScreensaverRegistration(args));
             return;
         }
 
@@ -69,6 +81,44 @@ public partial class App : Application
 
         StartAiDirectoryMonitor();
         new EditorWindow().Show();
+    }
+
+    /// <summary>
+    /// 제거 프로그램이 실행될 때 이 앱이 System32에 등록한 화면보호기까지 정리한다.
+    /// 등록본을 실제로 가리키고 있을 때만 관리자 권한을 요청한다.
+    /// </summary>
+    private static void RemoveSystemRegistrationOnUninstall()
+    {
+        if (!ScreensaverRegistration.IsRegistered()) return;
+        var pointsToRegistered = ScreensaverRegistration.IsRegisteredPath(
+            ScreensaverInstaller.GetStatus().ScreenSaverPath);
+        ScreensaverElevation.TryUnregister(out _);
+        // 파일이 실제로 사라졌으면 레지스트리에서도 해제한다.
+        if (pointsToRegistered && !ScreensaverRegistration.IsRegistered()) ScreensaverInstaller.Remove();
+    }
+
+    /// <summary>관리자 권한으로 다시 실행된 자기 자신이 화면보호기 목록 등록/제거만 수행한다.</summary>
+    private static int RunScreensaverRegistration(string[] args)
+    {
+        try
+        {
+            if (args[0].Equals(ScreensaverElevation.RegisterArgument, StringComparison.OrdinalIgnoreCase))
+            {
+                if (args.Length < 2 || string.IsNullOrWhiteSpace(args[1]))
+                    throw new ArgumentException("등록할 화면보호기 경로가 없습니다.");
+                ScreensaverRegistration.Register(args[1]);
+            }
+            else
+            {
+                ScreensaverRegistration.Unregister();
+            }
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            LogError(new InvalidOperationException("화면보호기 목록 등록/제거 실패", ex));
+            return ScreensaverElevation.FailureExitCode;
+        }
     }
 
     private void StartAiDirectoryMonitor()

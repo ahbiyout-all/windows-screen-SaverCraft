@@ -474,12 +474,106 @@ public partial class EditorWindow : Window
         new AboutWindow { Owner = this }.ShowDialog();
     }
 
+    /// <summary>현재 디자인을 Windows 화면 보호기 목록(System32)에 등록하고 바로 적용한다.</summary>
+    private void Register_Click(object sender, RoutedEventArgs e)
+    {
+        if (!EnsureIdleValid()) return;
+
+        var runtime = ResolveRuntimeForPackaging();
+        if (runtime is null) return;
+
+        // 현재 프로젝트 설정을 담은 .scr을 임시로 만든 뒤 관리자 권한으로 시스템 폴더에 복사한다.
+        var staging = Path.Combine(Path.GetTempPath(), $"wssc-register-{Guid.NewGuid():N}.scr");
+        try
+        {
+            ScrPacker.Pack(runtime, ProjectStore.CreatePackage(_project), staging);
+            if (!ScreensaverElevation.TryRegister(staging, out var error))
+            {
+                MessageBox.Show($"화면 보호기 목록에 등록하지 못했습니다.\n\n{error}",
+                    "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            ScreensaverInstaller.Apply(ScreensaverRegistration.SystemTargetPath, _project.IdleSeconds);
+            UpdateStatus("Windows 화면 보호기 목록에 등록했습니다.");
+            MessageBox.Show(
+                "Windows 화면 보호기 목록에 등록하고 바로 적용했습니다.\n\n" +
+                "Windows 설정 > 개인 설정 > 잠금 화면 > 화면 보호기에서 확인할 수 있습니다.",
+                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"등록 실패: {ex.Message}", "오류", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            try { if (File.Exists(staging)) File.Delete(staging); } catch { /* 임시 파일 정리 실패는 무시 */ }
+        }
+    }
+
+    /// <summary>Windows 화면 보호기 목록에 등록한 이 앱을 제거한다.</summary>
+    private void Unregister_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ScreensaverRegistration.IsRegistered())
+        {
+            MessageBox.Show("Windows 화면 보호기 목록에 이 앱이 등록되어 있지 않습니다.",
+                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Information);
+            UpdateStatus();
+            return;
+        }
+
+        if (MessageBox.Show(
+                "Windows 화면 보호기 목록에서 이 앱을 제거할까요?\n등록된 화면보호기 파일도 함께 삭제됩니다.",
+                "Windows Screen SaverCraft", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
+
+        var wasApplied = ScreensaverRegistration.IsRegisteredPath(
+            ScreensaverInstaller.GetStatus().ScreenSaverPath);
+        try
+        {
+            if (!ScreensaverElevation.TryUnregister(out var error))
+            {
+                MessageBox.Show($"등록을 제거하지 못했습니다.\n\n{error}",
+                    "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            // 등록본이 현재 화면보호기로 지정되어 있었다면 설정도 함께 해제한다.
+            if (wasApplied) ScreensaverInstaller.Remove();
+            UpdateStatus("Windows 화면 보호기 목록에서 제거했습니다.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"등록 제거 실패: {ex.Message}", "오류", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    /// <summary>등록·내보내기에 쓸, 설정이 아직 들어가지 않은 기본 런타임 .scr을 찾는다.</summary>
+    private static string? ResolveRuntimeForPackaging()
+    {
+        var runtime = FindRuntimeBinary();
+        if (runtime is null)
+        {
+            MessageBox.Show("기본 런타임 .scr 파일을 찾을 수 없습니다.\n먼저 solution을 게시(publish)하거나 설치본으로 실행해 주세요.",
+                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Information);
+            var picker = new OpenFileDialog { Filter = "기본 런타임 .scr|*.scr" };
+            if (picker.ShowDialog() != true) return null;
+            runtime = picker.FileName;
+        }
+        if (ScrPacker.HasEmbeddedPackage(runtime))
+        {
+            MessageBox.Show("이미 설정이 포함된 .scr입니다. 원본 런타임 .scr을 선택해 주세요.",
+                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return null;
+        }
+        return runtime;
+    }
+
     private void UpdateStatus(string? message = null)
     {
         var status = ScreensaverInstaller.GetStatus();
         var appliedPath = status.ScreenSaverPath?.Trim().Trim('"').Trim();
         var isOurs = appliedPath is not null && (
             string.Equals(appliedPath, _exportedPath, StringComparison.OrdinalIgnoreCase) ||
+            ScreensaverRegistration.IsRegisteredPath(appliedPath) ||
             appliedPath.StartsWith(AppContext.BaseDirectory.TrimEnd(
                 Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar,
                 StringComparison.OrdinalIgnoreCase));
@@ -492,6 +586,9 @@ public partial class EditorWindow : Window
                 : $"다른 화면보호기가 적용됨: {Path.GetFileName(appliedPath)} ({idleText})"
             : "Windows 화면보호기: 미적용";
         StatusText.Text = string.IsNullOrEmpty(message) ? installed : $"{message}  |  {installed}";
+        RegistrationText.Text = ScreensaverRegistration.IsRegistered()
+            ? "화면 보호기 목록: 등록됨"
+            : "화면 보호기 목록: 미등록";
     }
 
     private static string SafeFileName(string name)

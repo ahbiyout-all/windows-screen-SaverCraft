@@ -1322,6 +1322,31 @@ try
         desktop.Close();
     }
 
+    // 8-1. Windows 화면 보호기 목록 등록/제거 (시스템 폴더 대신 임시 폴더로 검증)
+    var registrationSource = Path.Combine(work, "registration-source.scr");
+    File.WriteAllBytes(registrationSource, [7, 8, 9, 10]);
+    var registrationDir = Path.Combine(work, "system32");
+    ScreensaverRegistration.Register(registrationSource, registrationDir);
+    var registeredPath = ScreensaverRegistration.GetTargetPath(registrationDir);
+    Check(ScreensaverRegistration.IsRegistered(registrationDir) &&
+          File.ReadAllBytes(registeredPath).SequenceEqual(new byte[] { 7, 8, 9, 10 }) &&
+          string.Equals(Path.GetFileName(registeredPath), ScreensaverRegistration.FileName, StringComparison.Ordinal),
+        "화면 보호기 목록 등록(시스템 폴더 복사)");
+    File.WriteAllBytes(registrationSource, [11, 12]);
+    ScreensaverRegistration.Register(registrationSource, registrationDir);
+    Check(File.ReadAllBytes(registeredPath).SequenceEqual(new byte[] { 11, 12 }) &&
+          !File.Exists(registeredPath + ".new"),
+        "화면 보호기 재등록 시 기존 등록본 교체");
+    ScreensaverRegistration.Unregister(registrationDir);
+    Check(!ScreensaverRegistration.IsRegistered(registrationDir) && !File.Exists(registeredPath),
+        "화면 보호기 목록 제거");
+    Check(ScreensaverRegistration.IsRegisteredPath(ScreensaverRegistration.SystemTargetPath) &&
+          ScreensaverRegistration.IsRegisteredPath($"\"{ScreensaverRegistration.SystemTargetPath}\"") &&
+          !ScreensaverRegistration.IsRegisteredPath(Path.Combine(work, "다른 화면보호기.scr")) &&
+          !ScreensaverRegistration.IsRegisteredPath(null) &&
+          !ScreensaverRegistration.IsRegisteredPath(string.Empty),
+        "레지스트리 경로가 이 앱의 등록본인지 판별");
+
     // 9. 신뢰할 수 없는 숫자·중복 자산·빈 AI 응답
     var extremePath = Path.Combine(work, "extreme.ssproj");
     WriteZip(extremePath,

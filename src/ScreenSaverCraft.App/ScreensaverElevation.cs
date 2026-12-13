@@ -1,0 +1,91 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+
+namespace ScreenSaverCraft.App;
+
+/// <summary>
+/// Windows 화면 보호기 목록(System32)에 등록·제거할 때 관리자 권한이 필요하므로
+/// 같은 실행 파일을 <c>runas</c>로 다시 띄워 작업만 수행하고 종료 코드로 결과를 받는다.
+/// </summary>
+internal static class ScreensaverElevation
+{
+    internal const string RegisterArgument = "--register-screensaver";
+    internal const string UnregisterArgument = "--unregister-screensaver";
+
+    /// <summary>보조 프로세스가 실패했을 때 돌려주는 종료 코드.</summary>
+    internal const int FailureExitCode = 1;
+
+    /// <summary>ERROR_CANCELLED: 사용자가 UAC 확인 창에서 취소했다.</summary>
+    private const int ErrorCancelled = 1223;
+
+    public static bool TryRegister(string sourceScrPath, out string error)
+    {
+        // 경로에는 따옴표가 들어갈 수 없으므로 간단히 감싸 전달한다.
+        return TryRun(RegisterArgument, $"\"{sourceScrPath}\"", out error);
+    }
+
+    public static bool TryUnregister(out string error) => TryRun(UnregisterArgument, string.Empty, out error);
+
+    /// <summary>
+    /// 관리자 권한으로 다시 띄울 실행 파일을 고른다. 화면보호기(.scr)를 더블클릭해 편집기를 연 경우
+    /// 셸 실행이 인자를 그대로 넘긴다고 보장할 수 없으므로 같은 폴더의 .exe를 우선 사용한다.
+    /// </summary>
+    private static string? ResolveHostExecutable()
+    {
+        var processPath = Environment.ProcessPath;
+        if (string.IsNullOrEmpty(processPath) || !File.Exists(processPath)) return null;
+        if (string.Equals(Path.GetExtension(processPath), ".scr", StringComparison.OrdinalIgnoreCase))
+        {
+            var directory = Path.GetDirectoryName(processPath);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                var exe = Path.Combine(directory, "Windows Screen SaverCraft.exe");
+                if (File.Exists(exe)) return exe;
+            }
+        }
+        return processPath;
+    }
+
+    private static bool TryRun(string argument, string extraArguments, out string error)
+    {
+        error = string.Empty;
+        var exe = ResolveHostExecutable();
+        if (exe is null)
+        {
+            error = "실행 파일 경로를 찾을 수 없습니다.";
+            return false;
+        }
+
+        var arguments = string.IsNullOrEmpty(extraArguments) ? argument : $"{argument} {extraArguments}";
+        try
+        {
+            var info = new ProcessStartInfo(exe, arguments)
+            {
+                UseShellExecute = true,
+                Verb = "runas",
+                WorkingDirectory = AppContext.BaseDirectory
+            };
+            using var process = Process.Start(info);
+            if (process is null)
+            {
+                error = "관리자 권한 프로세스를 시작하지 못했습니다.";
+                return false;
+            }
+            process.WaitForExit();
+            if (process.ExitCode == 0) return true;
+            error = "관리자 권한 작업이 실패했습니다. 오류 로그를 확인해 주세요.";
+            return false;
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == ErrorCancelled)
+        {
+            error = "관리자 권한 요청이 취소되었습니다.";
+            return false;
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            return false;
+        }
+    }
+}

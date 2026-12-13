@@ -455,6 +455,20 @@ function Test-StaticInvariants {
             (Test-Path 'src\ScreenSaverCraft.App\app.ico') -and
             (Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs') -match 'sizes = \[16, 20, 24, 32, 40, 48, 64, 96, 128, 256\]') `
         '앱 아이콘(실행 파일·.scr 공용) 정의'
+    $registration = Read-Text 'src\ScreenSaverCraft.Core\ScreensaverRegistration.cs'
+    $editorCode = Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml.cs'
+    Assert ($registration -match 'SystemTargetPath' -and
+            $registration -match 'public static void Register' -and
+            $registration -match 'public static void Unregister' -and
+            $registration -match 'IsRegisteredPath' -and
+            $editorXaml -match 'RegisterButton' -and
+            $editorXaml -match 'UnregisterButton' -and
+            $editorXaml -match 'RegistrationText' -and
+            $editorCode -match 'ScreensaverElevation\.TryRegister' -and
+            $editorCode -match 'ScreensaverElevation\.TryUnregister' -and
+            (Read-Text 'src\ScreenSaverCraft.App\ScreensaverElevation.cs') -match 'Verb = "runas"' -and
+            (Read-Text 'src\ScreenSaverCraft.App\ScreensaverElevation.cs') -match 'ResolveHostExecutable') `
+        '화면 보호기 목록 등록·제거 기능'
     Assert ($appThemeCode -match 'SystemColors\.HighlightBrushKey' -and
             $appThemeCode -match 'InactiveSelectionHighlightBrushKey' -and
             $appThemeCode -match 'SystemColors\.GrayTextBrushKey') `

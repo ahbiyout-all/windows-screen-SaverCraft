@@ -169,6 +169,17 @@ try {
         Check $false '하단 푸터에 제작자·공식 채널·소속사 표시'
     }
 
+    # 0-1. Windows 화면 보호기 목록 등록·제거 컨트롤이 상태 표시줄에 있어야 한다.
+    #      실제 등록은 관리자 권한(UAC) 확인이 필요하므로 자동 검증에서는 표시만 확인한다.
+    $registrationText = Find-ById $win 'RegistrationText' ([System.Windows.Automation.ControlType]::Text)
+    Check ($null -ne $registrationText -and $registrationText.Current.Name -match '화면 보호기 목록') `
+        '상태 표시줄에 화면 보호기 목록 등록 상태 표시'
+    $registerButton = Find-ById $win 'RegisterButton' ([System.Windows.Automation.ControlType]::Button)
+    $unregisterButton = Find-ById $win 'UnregisterButton' ([System.Windows.Automation.ControlType]::Button)
+    Check ($null -ne $registerButton -and $null -ne $unregisterButton -and
+        $registerButton.Current.Name -match '등록' -and $unregisterButton.Current.Name -match '제거') `
+        '화면 보호기 목록 등록·제거 버튼 표시'
+
     # 1. 프로젝트 열기
     Submit-FileDialog $win 'OpenButton' $ProjectPath '열기'
     $nameBox = Wait-For {
