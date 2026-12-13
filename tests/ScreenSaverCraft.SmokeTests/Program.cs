@@ -2623,6 +2623,36 @@ try
     });
     Check(watermarkLastOk, "워터마크 옵션이 모든 템플릿에서 맨 끝에 정렬됨");
 
+    // 앱 아이콘: 실행 파일·.scr·설치 프로그램이 같은 아이콘을 쓰도록 여러 크기를 담은 ICO를 만든다.
+    var iconPath = Path.Combine(Path.GetTempPath(), $"wssc-icon-check-{Guid.NewGuid():N}.ico");
+    var iconSizes = new List<int>();
+    var iconPngOk = true;
+    try
+    {
+        var iconExit = CreateIcon(iconPath);
+        var iconBytes = File.ReadAllBytes(iconPath);
+        var iconCount = iconBytes.Length >= 6 ? BitConverter.ToUInt16(iconBytes, 4) : 0;
+        for (var i = 0; i < iconCount; i++)
+        {
+            var entry = 6 + i * 16;
+            iconSizes.Add(iconBytes[entry] == 0 ? 256 : iconBytes[entry]);
+            var length = (int)BitConverter.ToUInt32(iconBytes, entry + 8);
+            var start = (int)BitConverter.ToUInt32(iconBytes, entry + 12);
+            if (start + length > iconBytes.Length || length < 8 ||
+                iconBytes[start] != 0x89 || iconBytes[start + 1] != 0x50 ||
+                iconBytes[start + 2] != 0x4E || iconBytes[start + 3] != 0x47)
+                iconPngOk = false;
+        }
+        Check(iconExit == 0 && iconCount >= 8 && iconPngOk &&
+              iconSizes.Contains(16) && iconSizes.Contains(32) &&
+              iconSizes.Contains(48) && iconSizes.Contains(256),
+            "앱 아이콘이 16~256px 여러 크기로 생성됨");
+    }
+    finally
+    {
+        try { File.Delete(iconPath); } catch { /* ignore */ }
+    }
+
     var fireworkNorm = ScreenSaverProject.CreateDefault(Templates.Fireworks).Options;
     fireworkNorm.FireworkShape = "dragon";
     fireworkNorm.FireworkSecondary = true;
@@ -2752,46 +2782,177 @@ finally
     try { Directory.Delete(work, recursive: true); } catch { /* ignore */ }
 }
 
+// 앱 아이콘: 밤하늘 화면(모니터) 위에 반짝이는 별. 16px부터 256px까지
+// 각 크기를 따로 그려 작은 크기에서도 형태가 뭉개지지 않게 한다.
 static int CreateIcon(string path)
 {
-    using var bitmap = new SKBitmap(256, 256, SKColorType.Rgba8888, SKAlphaType.Premul);
-    using var canvas = new SKCanvas(bitmap);
-    canvas.Clear(new SKColor(0x12, 0x15, 0x1E, 0xFF));
-    using (var circle = new SKPaint { Color = new SKColor(0x4F, 0xC3, 0xF7, 0xFF), IsAntialias = true })
-        canvas.DrawCircle(128, 116, 88, circle);
-    using var font = new SKFont
-    {
-        Size = 130,
-        Typeface = SKTypeface.FromFamilyName("Segoe UI", SKFontStyleWeight.Bold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright)
-    };
-    using var textPaint = new SKPaint { Color = SKColors.White, IsAntialias = true };
-    canvas.DrawText("A", 128, 163, SKTextAlign.Center, font, textPaint);
-    using (var underline = new SKPaint { Color = SKColors.White, StrokeWidth = 9, IsAntialias = true })
-        canvas.DrawLine(82, 205, 174, 205, underline);
-
-    using var pngStream = new MemoryStream();
-    if (!bitmap.Encode(pngStream, SKEncodedImageFormat.Png, 100)) return 1;
-    var png = pngStream.ToArray();
-
+    int[] sizes = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256];
+    var images = sizes.Select(RenderIconPng).ToArray();
     var directory = Path.GetDirectoryName(Path.GetFullPath(path));
     if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
     using var icon = File.Create(path);
     using var writer = new BinaryWriter(icon);
-    writer.Write((ushort)0);      // reserved
-    writer.Write((ushort)1);      // type: icon
-    writer.Write((ushort)1);      // image count
-    writer.Write((byte)0);        // width 0 = 256
-    writer.Write((byte)0);        // height 0 = 256
-    writer.Write((byte)0);        // color count
-    writer.Write((byte)0);        // reserved
-    writer.Write((ushort)1);      // planes
-    writer.Write((ushort)32);     // bits per pixel
-    writer.Write((uint)png.Length);
-    writer.Write((uint)22);       // image offset
-    writer.Write(png);
-    Console.WriteLine($"아이콘 생성: {path}");
+    writer.Write((ushort)0);              // reserved
+    writer.Write((ushort)1);              // type: icon
+    writer.Write((ushort)images.Length);  // image count
+    var offset = 6 + 16 * images.Length;
+    for (var i = 0; i < images.Length; i++)
+    {
+        var size = sizes[i];
+        writer.Write((byte)(size >= 256 ? 0 : size));  // width (0 = 256)
+        writer.Write((byte)(size >= 256 ? 0 : size));  // height (0 = 256)
+        writer.Write((byte)0);                         // color count
+        writer.Write((byte)0);                         // reserved
+        writer.Write((ushort)1);                       // planes
+        writer.Write((ushort)32);                      // bits per pixel
+        writer.Write((uint)images[i].Length);
+        writer.Write((uint)offset);
+        offset += images[i].Length;
+    }
+    foreach (var image in images) writer.Write(image);
+    Console.WriteLine($"아이콘 생성: {path} ({images.Length}개 크기)");
     return 0;
 }
+
+static byte[] RenderIconPng(int size)
+{
+    using var bitmap = new SKBitmap(size, size, SKColorType.Rgba8888, SKAlphaType.Premul);
+    using var canvas = new SKCanvas(bitmap);
+    canvas.Clear(SKColors.Transparent);
+    DrawIcon(canvas, size);
+    using var image = SKImage.FromBitmap(bitmap);
+    using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+    return data.ToArray();
+}
+
+static void DrawIcon(SKCanvas canvas, int s)
+{
+    var detail = s >= 48;
+    var pad = s * 0.03f;
+    var tile = new SKRoundRect(new SKRect(pad, pad, s - pad, s - pad), s * 0.23f, s * 0.23f);
+
+    using (var background = new SKPaint
+    {
+        IsAntialias = true,
+        Shader = IconLinear(new SKPoint(0, 0), new SKPoint(s, s),
+            SKColor.Parse("#33456F"), SKColor.Parse("#161D2E"), SKColor.Parse("#070A12"))
+    })
+        canvas.DrawRoundRect(tile, background);
+
+    canvas.Save();
+    canvas.ClipRoundRect(tile, antialias: true);
+    using (var glow = new SKPaint
+    {
+        IsAntialias = true,
+        Shader = IconRadial(new SKPoint(s * 0.5f, s * 0.42f), s * 0.62f,
+            SKColor.Parse("#2FA8FF").WithAlpha(90), SKColor.Parse("#2FA8FF").WithAlpha(0))
+    })
+        canvas.DrawCircle(s * 0.5f, s * 0.42f, s * 0.62f, glow);
+
+    var bezelWidth = s * (detail ? 0.042f : 0.055f);
+    var screen = detail
+        ? new SKRect(s * 0.145f, s * 0.185f, s * 0.855f, s * 0.635f)
+        : new SKRect(s * 0.12f, s * 0.17f, s * 0.88f, s * 0.63f);
+    var radius = s * 0.055f;
+    using (var bezel = new SKPaint
+    {
+        IsAntialias = true,
+        Shader = IconLinear(new SKPoint(screen.Left, screen.Top), new SKPoint(screen.Right, screen.Bottom),
+            SKColor.Parse("#F2F8FF"), SKColor.Parse("#A8BDD9"))
+    })
+        canvas.DrawRoundRect(new SKRoundRect(screen, radius, radius), bezel);
+
+    var inner = new SKRect(screen.Left + bezelWidth, screen.Top + bezelWidth, screen.Right - bezelWidth, screen.Bottom - bezelWidth);
+    var innerRound = new SKRoundRect(inner, radius * 0.55f, radius * 0.55f);
+    using (var glass = new SKPaint
+    {
+        IsAntialias = true,
+        Shader = IconLinear(new SKPoint(inner.Left, inner.Top), new SKPoint(inner.Right, inner.Bottom),
+            SKColor.Parse("#173357"), SKColor.Parse("#0A1526"))
+    })
+        canvas.DrawRoundRect(innerRound, glass);
+
+    canvas.Save();
+    canvas.ClipRoundRect(innerRound, antialias: true);
+    using (var horizon = new SKPaint
+    {
+        IsAntialias = true,
+        Shader = IconRadial(new SKPoint(s * 0.5f, inner.Bottom + inner.Height * 0.15f), inner.Width * 0.55f,
+            SKColor.Parse("#1E88E5").WithAlpha(170), SKColor.Parse("#1E88E5").WithAlpha(0))
+    })
+        canvas.DrawCircle(s * 0.5f, inner.Bottom + inner.Height * 0.15f, inner.Width * 0.55f, horizon);
+
+    var starCenter = new SKPoint(inner.MidX, inner.MidY - inner.Height * 0.02f);
+    var starRadius = inner.Height * (detail ? 0.36f : 0.42f);
+    using (var starPaint = new SKPaint
+    {
+        IsAntialias = true,
+        Shader = IconLinear(
+            new SKPoint(starCenter.X - starRadius, starCenter.Y - starRadius),
+            new SKPoint(starCenter.X + starRadius, starCenter.Y + starRadius),
+            SKColor.Parse("#E8FBFF"), SKColor.Parse("#5FC8FF"), SKColor.Parse("#B9A0FF"))
+    })
+    using (var star = IconStar(starCenter, starRadius, starRadius * 0.18f))
+        canvas.DrawPath(star, starPaint);
+
+    if (detail)
+    {
+        using var dot = new SKPaint { IsAntialias = true, Color = new SKColor(255, 255, 255, 220) };
+        canvas.DrawCircle(inner.Left + inner.Width * 0.16f, inner.Top + inner.Height * 0.24f, s * 0.010f, dot);
+        canvas.DrawCircle(inner.Left + inner.Width * 0.84f, inner.Top + inner.Height * 0.20f, s * 0.008f, dot);
+        canvas.DrawCircle(inner.Left + inner.Width * 0.78f, inner.Top + inner.Height * 0.76f, s * 0.007f, dot);
+        using var mini = new SKPaint { IsAntialias = true, Color = new SKColor(255, 255, 255, 200) };
+        using var miniStar = IconStar(new SKPoint(inner.Left + inner.Width * 0.18f, inner.Top + inner.Height * 0.72f), s * 0.028f, s * 0.006f);
+        canvas.DrawPath(miniStar, mini);
+    }
+    canvas.Restore();
+
+    using (var stand = new SKPaint
+    {
+        IsAntialias = true,
+        Shader = IconLinear(new SKPoint(0, s * 0.64f), new SKPoint(0, s * 0.80f),
+            SKColor.Parse("#DCE8F7"), SKColor.Parse("#A8BDD9"))
+    })
+    {
+        canvas.DrawRoundRect(new SKRoundRect(new SKRect(s * 0.455f, screen.Bottom - s * 0.005f, s * 0.545f, s * 0.745f), s * 0.012f, s * 0.012f), stand);
+        canvas.DrawRoundRect(new SKRoundRect(new SKRect(s * 0.325f, s * 0.745f, s * 0.675f, s * 0.795f), s * 0.025f, s * 0.025f), stand);
+    }
+    canvas.Restore();
+
+    using var rim = new SKPaint
+    {
+        IsAntialias = true,
+        Style = SKPaintStyle.Stroke,
+        StrokeWidth = Math.Max(1f, s * 0.011f),
+        Shader = IconLinear(new SKPoint(0, tile.Rect.Top), new SKPoint(0, tile.Rect.Bottom),
+            new SKColor(255, 255, 255, 100), new SKColor(255, 255, 255, 10))
+    };
+    canvas.DrawRoundRect(tile, rim);
+}
+
+static SKShader IconLinear(SKPoint start, SKPoint end, params SKColor[] colors)
+{
+    var positions = new float[colors.Length];
+    for (var i = 0; i < colors.Length; i++) positions[i] = i / (float)(colors.Length - 1);
+    return SKShader.CreateLinearGradient(start, end, colors, positions, SKShaderTileMode.Clamp);
+}
+
+static SKShader IconRadial(SKPoint center, float radius, SKColor inner, SKColor outer) =>
+    SKShader.CreateRadialGradient(center, radius, [inner, outer], [0f, 1f], SKShaderTileMode.Clamp);
+
+#pragma warning disable CS0618 // 아이콘 모양은 곡선 경로가 필요하다. SkiaSharp 4 경로 API 경고는 여기서만 억제한다.
+static SKPath IconStar(SKPoint center, float radius, float pinch)
+{
+    var path = new SKPath();
+    path.MoveTo(center.X, center.Y - radius);
+    path.CubicTo(center.X, center.Y - pinch, center.X + pinch, center.Y, center.X + radius, center.Y);
+    path.CubicTo(center.X + pinch, center.Y, center.X, center.Y + pinch, center.X, center.Y + radius);
+    path.CubicTo(center.X, center.Y + pinch, center.X - pinch, center.Y, center.X - radius, center.Y);
+    path.CubicTo(center.X - pinch, center.Y, center.X, center.Y - pinch, center.X, center.Y - radius);
+    path.Close();
+    return path;
+}
+#pragma warning restore CS0618
 
 static int CreateSamples(string directory)
 {

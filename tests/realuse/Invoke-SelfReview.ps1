@@ -451,6 +451,10 @@ function Test-StaticInvariants {
             $readme -match 'GitHub 계정 \(Owner\)' -and
             $readme -match '공식 사용자 표시명 \(Git Author\)') `
         '하단 푸터 제작자·공식 채널 정보'
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\ScreenSaverCraft.App.csproj') -match '<ApplicationIcon>app\.ico</ApplicationIcon>' -and
+            (Test-Path 'src\ScreenSaverCraft.App\app.ico') -and
+            (Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs') -match 'sizes = \[16, 20, 24, 32, 40, 48, 64, 96, 128, 256\]') `
+        '앱 아이콘(실행 파일·.scr 공용) 정의'
     Assert ($appThemeCode -match 'SystemColors\.HighlightBrushKey' -and
             $appThemeCode -match 'InactiveSelectionHighlightBrushKey' -and
             $appThemeCode -match 'SystemColors\.GrayTextBrushKey') `

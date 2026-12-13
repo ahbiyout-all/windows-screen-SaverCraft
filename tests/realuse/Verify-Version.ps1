@@ -125,6 +125,21 @@ try {
         $info = (Get-Item $installedExe).VersionInfo
         Check ($info.ProductVersion -eq $version) "EXE 제품 버전 일치 ($($info.ProductVersion))"
         Check ($info.FileVersion -eq "$core.0") "EXE 파일 버전 일치 ($($info.FileVersion))"
+
+        # 설치본 실행 파일(.scr 포함)과 설치된 아이콘 파일이 앱 아이콘을 갖는지 확인한다.
+        Add-Type -AssemblyName System.Drawing
+        $icon = $null
+        try {
+            $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($installedExe)
+            Check ($null -ne $icon -and $icon.Width -ge 16 -and $icon.Height -ge 16) `
+                "EXE에 앱 아이콘 포함 ($($icon.Width)x$($icon.Height))"
+        }
+        finally {
+            if ($icon) { $icon.Dispose() }
+        }
+        $installedIco = Join-Path (Split-Path -Parent $installedExe) 'Windows Screen SaverCraft.ico'
+        Check ((Test-Path $installedIco) -and (Get-Item $installedIco).Length -gt 1024) `
+            '설치 폴더에 앱 아이콘 파일 포함'
     }
 
     # About 창에 표시되는 버전 확인

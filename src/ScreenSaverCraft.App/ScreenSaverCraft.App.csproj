@@ -12,6 +12,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <Authors>AhBiYout</Authors>
     <Company>(주)청운정보시스템</Company>
     <Product>Windows Screen SaverCraft</Product>
