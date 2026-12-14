@@ -15,6 +15,9 @@ internal static class ScreensaverElevation
     internal const string RegisterArgument = "--register-screensaver";
     internal const string UnregisterArgument = "--unregister-screensaver";
 
+    /// <summary>등록 직후 같은 프로젝트의 이전 등록본을 지울 때 쓰는 인자 표식.</summary>
+    internal const string RemoveArgument = "--remove";
+
     /// <summary>보조 프로세스가 실패했을 때 돌려주는 종료 코드.</summary>
     internal const int FailureExitCode = 1;
 
@@ -22,7 +25,23 @@ internal static class ScreensaverElevation
     private const int ErrorCancelled = 1223;
 
     public static bool TryRegister(string sourceScrPath, string fileName, out string error) =>
-        TryRun(RegisterArgument, $"{Quote(sourceScrPath)} {Quote(fileName)}", out error);
+        TryRegister(sourceScrPath, fileName, Array.Empty<string>(), out error);
+
+    /// <summary>
+    /// 등록과 이전 등록본 정리를 한 번의 관리자 권한 요청으로 처리한다.
+    /// 등록이 성공한 뒤에만 정리하므로 복사 실패로 기존 등록본을 잃지 않는다.
+    /// </summary>
+    public static bool TryRegister(
+        string sourceScrPath, string fileName, IReadOnlyList<string> removeFileNames, out string error)
+    {
+        var arguments = $"{Quote(sourceScrPath)} {Quote(fileName)}";
+        var candidates = removeFileNames
+            .Where(name => !string.Equals(name, fileName, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (candidates.Count > 0)
+            arguments += " " + RemoveArgument + " " + string.Join(' ', candidates.Select(Quote));
+        return TryRun(RegisterArgument, arguments, out error);
+    }
 
     public static bool TryUnregister(IReadOnlyList<string> fileNames, out string error)
     {

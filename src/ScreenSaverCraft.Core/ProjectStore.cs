@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text;
+using System.Text.Json;
 
 namespace ScreenSaverCraft.Core;
 
@@ -67,6 +68,10 @@ public static class ProjectStore
     {
         project.Name ??= "새 화면보호기";
         project.Version ??= "1.0";
+        // 1.32.0 이하에서 만든 프로젝트 파일·패키지는 식별자가 없다. 같은 프로젝트로 다시 저장하면 유지된다.
+        if (string.IsNullOrWhiteSpace(project.ProjectId) ||
+            project.ProjectId.Length > 64)
+            project.ProjectId = Guid.NewGuid().ToString("N");
         if (project.IdleSeconds < 60 || project.IdleSeconds > 86400) project.IdleSeconds = 600;
         project.Options ??= new SaverOptions();
         project.Options.MediaFiles ??= [];
@@ -240,6 +245,160 @@ public static class ProjectStore
 
         ExtractAssets(zip);
         return project;
+    }
+
+    /// <summary>
+    /// 등록된 .scr에 들어 있는 설정 요약. 목록 표시·적용에 필요한 값만 읽고 미디어 자산은 풀지 않는다.
+    /// HasProjectId가 false면 1.32.0 이하에서 만든 패키지이므로 이름으로만 같은 프로젝트를 추정한다.
+    /// </summary>
+    public sealed record ScreensaverPackageSummary(
+        string Name, string Version, int IdleSeconds, string ProjectId, bool HasProjectId);
+
+    /// <summary>
+    /// .scr 파일에서 임베드된 패키지의 설정 요약을 읽는다. 파일 전체를 메모리에 올리지 않도록
+    /// 패키지 구간만 잘라 ZIP으로 연다.
+    /// </summary>
+    public static ScreensaverPackageSummary? TryReadPackageSummary(string scrPath)
+    {
+        try
+        {
+            if (!File.Exists(scrPath)) return null;
+            using var file = File.OpenRead(scrPath);
+            if (!ScrPacker.TryGetEmbeddedPackageRange(file, out var start, out var length)) return null;
+            using var segment = new PackageSegmentStream(file, start, length);
+            return ReadPackageSummary(segment);
+        }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+        catch (ArgumentException) { return null; }
+        catch (NotSupportedException) { return null; }
+    }
+
+    public static ScreensaverPackageSummary? ReadPackageSummary(byte[] packageBytes)
+    {
+        using var stream = new MemoryStream(packageBytes, writable: false);
+        return ReadPackageSummary(stream);
+    }
+
+    public static ScreensaverPackageSummary? ReadPackageSummary(Stream packageStream)
+    {
+        try
+        {
+            using var zip = new ZipArchive(packageStream, ZipArchiveMode.Read, leaveOpen: true);
+            var configEntry = zip.GetEntry(ConfigEntry);
+            if (configEntry is null || configEntry.Length > MaxConfigBytes) return null;
+            string json;
+            using (var configStream = configEntry.Open())
+                json = ReadBoundedText(configStream, MaxConfigBytes);
+
+            using var document = JsonDocument.Parse(json, new JsonDocumentOptions
+            {
+                AllowTrailingCommas = true,
+                CommentHandling = JsonCommentHandling.Skip
+            });
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return null;
+
+            var projectId = ReadStringProperty(root, "ProjectId")?.Trim() ?? string.Empty;
+            var name = ReadStringProperty(root, "Name")?.Trim() ?? string.Empty;
+            var version = ReadStringProperty(root, "Version")?.Trim() ?? string.Empty;
+            var idle = 600;
+            if (TryGetProperty(root, "IdleSeconds", out var idleElement) &&
+                idleElement.ValueKind == JsonValueKind.Number &&
+                idleElement.TryGetInt32(out var parsed))
+                idle = Math.Clamp(parsed, 60, 86400);
+
+            return new ScreensaverPackageSummary(
+                name, version, idle, projectId, projectId.Length > 0);
+        }
+        catch (InvalidDataException) { return null; }
+        catch (JsonException) { return null; }
+        catch (IOException) { return null; }
+        catch (NotSupportedException) { return null; }
+    }
+
+    private static string? ReadStringProperty(JsonElement root, string name) =>
+        TryGetProperty(root, name, out var element) && element.ValueKind == JsonValueKind.String
+            ? element.GetString()
+            : null;
+
+    // 프로젝트 JSON은 기본적으로 PascalCase지만, 직접 만든 파일은 camelCase일 수 있어 대소문자를 무시한다.
+    private static bool TryGetProperty(JsonElement root, string name, out JsonElement value)
+    {
+        foreach (var property in root.EnumerateObject())
+        {
+            if (!string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase)) continue;
+            value = property.Value;
+            return true;
+        }
+        value = default;
+        return false;
+    }
+
+    /// <summary>ZIP으로 열 수 있도록 .scr 안의 패키지 구간만 파일처럼 보이게 하는 읽기 전용 스트림.</summary>
+    private sealed class PackageSegmentStream : Stream
+    {
+        private readonly Stream _source;
+        private readonly long _start;
+        private readonly long _length;
+        private long _position;
+
+        public PackageSegmentStream(Stream source, long start, long length)
+        {
+            if (!source.CanRead || !source.CanSeek)
+                throw new ArgumentException("읽기·탐색 가능한 스트림이 필요합니다.", nameof(source));
+            if (start < 0 || length < 0 || start + length > source.Length)
+                throw new ArgumentOutOfRangeException(nameof(length));
+            _source = source;
+            _start = start;
+            _length = length;
+        }
+
+        public override bool CanRead => true;
+        public override bool CanSeek => true;
+        public override bool CanWrite => false;
+        public override long Length => _length;
+
+        public override long Position
+        {
+            get => _position;
+            set
+            {
+                if (value < 0 || value > _length)
+                    throw new ArgumentOutOfRangeException(nameof(value));
+                _position = value;
+            }
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            var remaining = _length - _position;
+            if (remaining <= 0) return 0;
+            if (count > remaining) count = (int)remaining;
+            _source.Position = _start + _position;
+            var read = _source.Read(buffer, offset, count);
+            _position += read;
+            return read;
+        }
+
+        public override long Seek(long offset, SeekOrigin origin)
+        {
+            var target = origin switch
+            {
+                SeekOrigin.Begin => offset,
+                SeekOrigin.Current => _position + offset,
+                SeekOrigin.End => _length + offset,
+                _ => throw new ArgumentOutOfRangeException(nameof(origin))
+            };
+            if (target < 0 || target > _length)
+                throw new IOException("스트림 범위를 벗어난 위치입니다.");
+            _position = target;
+            return _position;
+        }
+
+        public override void Flush() { }
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     private static void ExtractAssets(ZipArchive zip)

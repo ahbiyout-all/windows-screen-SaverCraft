@@ -8,6 +8,13 @@ public sealed class ScreenSaverProject
     public string Name { get; set; } = "새 화면보호기";
     public string Version { get; set; } = "1.0";
     public int IdleSeconds { get; set; } = 600;
+
+    /// <summary>
+    /// 프로젝트를 식별하는 값. 등록된 .scr이 어느 프로젝트에서 만들어졌는지 구분해
+    /// 같은 프로젝트의 이전 등록본만 정리할 때 사용한다. 1.32.0 이하 파일에는 없으며 로드 시 새로 만든다.
+    /// </summary>
+    public string ProjectId { get; set; } = Guid.NewGuid().ToString("N");
+
     public SaverOptions Options { get; set; } = new();
 
     /// <summary>템플릿별로 마지막으로 사용한 옵션 스냅샷. 키는 템플릿 ID다.</summary>

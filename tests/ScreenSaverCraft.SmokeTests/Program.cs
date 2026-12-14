@@ -231,6 +231,19 @@ try
         "legacy .scr package loaded");
     var embeddedProject = ProjectStore.LoadFromPackage(extracted!);
     Check(embeddedProject.Name == project.Name, "임베드 프로젝트 로드");
+    Check(!string.IsNullOrWhiteSpace(project.ProjectId) &&
+          string.Equals(loaded.ProjectId, project.ProjectId, StringComparison.Ordinal) &&
+          string.Equals(embeddedProject.ProjectId, project.ProjectId, StringComparison.Ordinal),
+        "프로젝트 식별자 저장·패키지 왕복");
+
+    // 등록 목록·적용에 필요한 설정 요약은 미디어를 풀지 않고 읽는다.
+    var scrSummary = ProjectStore.TryReadPackageSummary(scrPath);
+    Check(scrSummary is { HasProjectId: true } &&
+          scrSummary.Name == project.Name &&
+          scrSummary.Version == project.Version &&
+          scrSummary.IdleSeconds == project.IdleSeconds &&
+          string.Equals(scrSummary.ProjectId, project.ProjectId, StringComparison.Ordinal),
+        "등록된 .scr 설정 요약 읽기");
 
     // 3. 신규 옵션 왕복
     var advanced = ScreenSaverProject.CreateDefault(Templates.Fireworks);
@@ -1229,6 +1242,25 @@ try
     ProjectStore.Save(broken, brokenPath);
     Check(ProjectStore.CreatePackage(broken).Length > 0, "보정된 프로젝트 저장·패키징");
 
+    // 1.32.0 이하 프로젝트에는 식별자가 없다. 로드할 때 새로 만들고 저장 후에는 유지한다.
+    var legacyIdPath = Path.Combine(work, "legacy-project-id.ssproj");
+    WriteConfigZip(legacyIdPath, "{\"Name\":\"식별자 없는 프로젝트\",\"Options\":{\"Template\":\"starfield\"}}");
+    var legacyIdProject = ProjectStore.Load(legacyIdPath);
+    Check(!string.IsNullOrWhiteSpace(legacyIdProject.ProjectId), "식별자 없는 구 프로젝트에 새 식별자 부여");
+    ProjectStore.Save(legacyIdProject, legacyIdPath);
+    var legacyIdReloaded = ProjectStore.Load(legacyIdPath);
+    Check(string.Equals(legacyIdReloaded.ProjectId, legacyIdProject.ProjectId, StringComparison.Ordinal),
+        "부여한 프로젝트 식별자를 저장 후 유지");
+
+    var legacySummaryPath = Path.Combine(work, "legacy-summary.ssproj");
+    WriteConfigZip(legacySummaryPath,
+        "{\"Name\":\"구 요약\",\"Version\":\"2.5\",\"IdleSeconds\":900,\"Options\":{\"Template\":\"starfield\"}}");
+    var legacySummary = ProjectStore.ReadPackageSummary(File.ReadAllBytes(legacySummaryPath));
+    Check(legacySummary is { HasProjectId: false } &&
+          legacySummary.Name == "구 요약" && legacySummary.Version == "2.5" &&
+          legacySummary.IdleSeconds == 900 && legacySummary.ProjectId.Length == 0,
+        "식별자 없는 패키지 요약은 이름·버전·대기만 읽음");
+
     var nullMediaPath = Path.Combine(work, "null-media.ssproj");
     WriteConfigZip(nullMediaPath, "{\"Name\":\"미디어 없음\",\"Options\":{\"Template\":\"snow\",\"MediaFiles\":null}}");
     var nullMediaProject = ProjectStore.Load(nullMediaPath);
@@ -1339,6 +1371,7 @@ try
 
     Check(ScreensaverRegistration.CreateUniqueFileName(registrationDir, "별빛") == "별빛.scr" &&
           ScreensaverRegistration.CreateUniqueFileName(registrationDir, "별빛/밤:하늘") == "별빛_밤_하늘.scr" &&
+          ScreensaverRegistration.CreateUniqueFileName(registrationDir, "별빛.scr") == "별빛.scr" &&
           ScreensaverRegistration.CreateUniqueFileName(registrationDir, "  ") == "Screen SaverCraft.scr",
         "등록할 새 화면 보호기 이름 생성·정리");
 
@@ -1407,6 +1440,58 @@ try
     Check(ScreensaverRegistration.GetRegisteredFiles(registrationDir)
             .Any(file => string.Equals(file.FileName, ScreensaverRegistration.FileName, StringComparison.Ordinal)),
         "이전 버전의 고정 이름 등록본도 목록에 표시");
+
+    // 같은 프로젝트의 이전 등록본만 찾아 정리할 수 있도록 프로젝트 식별자로 구분한다.
+    var projectA = ScreenSaverProject.CreateDefault();
+    projectA.Name = "별빛 프로젝트";
+    projectA.ProjectId = "project-a-" + Guid.NewGuid().ToString("N");
+    projectA.IdleSeconds = 300;
+    var projectB = ScreenSaverProject.CreateDefault();
+    projectB.Name = "다른 프로젝트";
+    projectB.ProjectId = "project-b-" + Guid.NewGuid().ToString("N");
+    var sourceA = Path.Combine(work, "project-a.scr");
+    var sourceB = Path.Combine(work, "project-b.scr");
+    ScrPacker.Pack(dummyExe, ProjectStore.CreatePackage(projectA), sourceA);
+    ScrPacker.Pack(dummyExe, ProjectStore.CreatePackage(projectB), sourceB);
+
+    var aFirstName = ScreensaverRegistration.CreateUniqueFileName(registrationDir, projectA.Name);
+    ScreensaverRegistration.Register(sourceA, registrationDir, aFirstName);
+    var aSecondName = ScreensaverRegistration.CreateUniqueFileName(registrationDir, projectA.Name);
+    ScreensaverRegistration.Register(sourceA, registrationDir, aSecondName);
+    var bName = ScreensaverRegistration.CreateUniqueFileName(registrationDir, projectB.Name);
+    ScreensaverRegistration.Register(sourceB, registrationDir, bName);
+
+    var projectAFiles = ScreensaverRegistration.GetRegisteredFilesForProject(
+        registrationDir, projectA.ProjectId, projectA.Name);
+    var projectBFiles = ScreensaverRegistration.GetRegisteredFilesForProject(
+        registrationDir, projectB.ProjectId, projectB.Name);
+    Check(projectAFiles.Count == 2 &&
+          projectAFiles.Select(file => file.FileName).OrderBy(name => name, StringComparer.Ordinal)
+              .SequenceEqual(new[] { aFirstName, aSecondName }.OrderBy(name => name, StringComparer.Ordinal)) &&
+          projectBFiles.Count == 1 && projectBFiles[0].FileName == bName,
+        "프로젝트 식별자로 같은 프로젝트의 등록본만 구분");
+    var cleanupNames = ScreensaverRegistration.GetCleanupFileNames(
+        registrationDir, projectA.ProjectId, projectA.Name, aSecondName);
+    Check(cleanupNames.Count == 1 && cleanupNames[0] == aFirstName,
+        "방금 등록할 이름은 정리 대상에서 제외");
+    Check(ScreensaverRegistration.GetCleanupFileNames(
+              registrationDir, projectA.ProjectId, projectA.Name, null).Count == 2,
+        "같은 프로젝트의 이전 등록본 정리 목록");
+
+    // 1.32.0 이하 패키지는 식별자가 없어 같은 이름을 같은 프로젝트로 추정한다.
+    var legacyPackagePath = Path.Combine(work, "legacy-project-package.zip");
+    WriteConfigZip(legacyPackagePath,
+        "{\"Name\":\"별빛 프로젝트\",\"Version\":\"1.0\",\"IdleSeconds\":600,\"Options\":{\"Template\":\"starfield\"}}");
+    var legacyProjectSource = Path.Combine(work, "legacy-project.scr");
+    ScrPacker.Pack(dummyExe, File.ReadAllBytes(legacyPackagePath), legacyProjectSource);
+    var legacyProjectName = ScreensaverRegistration.CreateUniqueFileName(registrationDir, "레거시 별빛");
+    ScreensaverRegistration.Register(legacyProjectSource, registrationDir, legacyProjectName);
+    var legacyScrSummary = ProjectStore.TryReadPackageSummary(
+        ScreensaverRegistration.GetTargetPath(registrationDir, legacyProjectName));
+    Check(legacyScrSummary is { HasProjectId: false } &&
+          ScreensaverRegistration.GetRegisteredFilesForProject(
+              registrationDir, projectA.ProjectId, projectA.Name).Count == 3,
+        "식별자 없는 이전 등록본은 같은 프로젝트 이름으로 정리 대상에 포함");
 
     // 9. 신뢰할 수 없는 숫자·중복 자산·빈 AI 응답
     var extremePath = Path.Combine(work, "extreme.ssproj");

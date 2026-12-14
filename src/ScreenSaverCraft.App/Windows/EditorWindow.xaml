@@ -78,9 +78,10 @@
             <StatusBarItem DockPanel.Dock="Right">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock x:Name="RegistrationText" Margin="0,0,8,0" VerticalAlignment="Center"
-                               Foreground="{DynamicResource MutedTextBrush}"
+                               Foreground="{DynamicResource MutedTextBrush}" Cursor="Hand"
+                               MouseLeftButtonUp="RegistrationText_Click"
                                AutomationProperties.AutomationId="RegistrationText"
-                               ToolTip="Windows 화면 보호기 목록(System32)에 이 앱이 등록되어 있는지 표시합니다" />
+                               ToolTip="Windows 화면 보호기 목록(System32)에 이 앱이 등록되어 있는지 표시합니다. 클릭하면 등록 목록 관리 창이 열립니다." />
                     <Button x:Name="RegisterButton" Content="화면 보호기에 등록" Click="Register_Click"
                             Background="{DynamicResource ButtonBrush}" Padding="9,2" Margin="0,0,4,0"
                             AutomationProperties.AutomationId="RegisterButton"

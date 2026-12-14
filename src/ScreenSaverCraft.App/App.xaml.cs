@@ -108,7 +108,35 @@ public partial class App : Application
             {
                 if (args.Length < 3 || string.IsNullOrWhiteSpace(args[1]) || string.IsNullOrWhiteSpace(args[2]))
                     throw new ArgumentException("등록할 화면보호기 경로와 이름이 없습니다.");
+
+                // 등록이 성공한 뒤에만 이전 등록본을 지운다. 목록 창에서 고른 항목은 UI가 전달한다.
+                var removeNames = new List<string>();
+                for (var index = 3; index < args.Length; index++)
+                {
+                    if (args[index].Equals(ScreensaverElevation.RemoveArgument, StringComparison.OrdinalIgnoreCase))
+                    {
+                        for (index++; index < args.Length; index++) removeNames.Add(args[index]);
+                        break;
+                    }
+                }
+
                 ScreensaverRegistration.Register(args[1], ScreensaverRegistration.SystemDirectory, args[2]);
+                foreach (var name in removeNames)
+                {
+                    if (string.Equals(name, args[2], StringComparison.OrdinalIgnoreCase)) continue;
+                    try
+                    {
+                        var path = Path.Combine(ScreensaverRegistration.SystemDirectory, name);
+                        // 정리 실패는 등록 자체를 실패로 만들지 않는다. 원인만 로그에 남긴다.
+                        if (File.Exists(path) &&
+                            !ScreensaverRegistration.TryDelete(ScreensaverRegistration.SystemDirectory, name))
+                            LogError(new IOException($"이전 화면보호기 등록본을 정리하지 못했습니다: {name}"));
+                    }
+                    catch (Exception ex)
+                    {
+                        LogError(new InvalidOperationException($"이전 화면보호기 등록본 정리 실패: {name}", ex));
+                    }
+                }
             }
             else
             {

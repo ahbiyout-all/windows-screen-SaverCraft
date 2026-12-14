@@ -477,6 +477,31 @@ function Test-StaticInvariants {
             (Read-Text 'src\ScreenSaverCraft.App\ScreensaverElevation.cs') -match 'Verb = "runas"' -and
             (Read-Text 'src\ScreenSaverCraft.App\ScreensaverElevation.cs') -match 'ResolveHostExecutable') `
         '화면 보호기 목록 새 이름 등록·선택 제거 기능'
+    Assert ((Read-Text 'src\ScreenSaverCraft.Core\ScreenSaverProject.cs') -match 'ProjectId' -and
+            (Read-Text 'src\ScreenSaverCraft.Core\ProjectStore.cs') -match 'ScreensaverPackageSummary' -and
+            (Read-Text 'src\ScreenSaverCraft.Core\ProjectStore.cs') -match 'TryReadPackageSummary' -and
+            (Read-Text 'src\ScreenSaverCraft.Core\ProjectStore.cs') -match 'PackageSegmentStream' -and
+            $registration -match 'GetRegisteredFilesForProject' -and
+            $registration -match 'GetCleanupFileNames' -and
+            (Test-Path 'src\ScreenSaverCraft.App\Windows\RegisterScreensaverWindow.xaml') -and
+            (Read-Text 'src\ScreenSaverCraft.App\Windows\RegisterScreensaverWindow.xaml') -match 'RegisterNameInput' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Windows\RegisterScreensaverWindow.xaml') -match 'RegisterPreviewText' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Windows\RegisterScreensaverWindow.xaml') -match 'RegisterCleanupCheck' -and
+            $editorCode -match 'new RegisterScreensaverWindow' -and
+            $editorCode -match 'GetCleanupFileNames' -and
+            (Read-Text 'src\ScreenSaverCraft.App\ScreensaverElevation.cs') -match 'RemoveArgument' -and
+            $registeredWindowXaml -match 'RegisteredSearchBox' -and
+            $registeredWindowXaml -match 'RegisteredSortBox' -and
+            $registeredWindowXaml -match 'ApplySelectedButton' -and
+            $registeredWindowXaml -match 'RefreshButton' -and
+            $registeredWindowCode -match 'ScreensaverInstaller\.Apply' -and
+            $registeredWindowCode -match 'OpenSettings_Click') `
+        '등록 이름 입력·이전 등록본 정리·목록 검색/정렬/적용 기능'
+    Assert ((Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs') -match '프로젝트 식별자 저장·패키지 왕복' -and
+            (Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs') -match '프로젝트 식별자로 같은 프로젝트의 등록본만 구분' -and
+            (Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs') -match '방금 등록할 이름은 정리 대상에서 제외' -and
+            (Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs') -match '식별자 없는 이전 등록본은 같은 프로젝트 이름으로 정리 대상에 포함') `
+        '프로젝트 식별자·이전 등록본 정리 스모크 테스트 포함'
     Assert ((Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs') -match '등록할 새 화면 보호기 이름 생성·정리' -and
             (Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs') -match '같은 이름 등록 시 기존 등록본을 덮어쓰지 않고 새 이름 사용' -and
             (Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs') -match 'Windows 기본 화면보호기는 삭제 차단' -and

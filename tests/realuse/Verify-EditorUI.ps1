@@ -195,11 +195,19 @@ try {
             $list = Find-ById $dialog 'RegisteredList' ([System.Windows.Automation.ControlType]::List)
             $removeSelected = Find-ById $dialog 'RemoveSelectedButton' ([System.Windows.Automation.ControlType]::Button)
             $selectAll = Find-ById $dialog 'SelectAllButton' ([System.Windows.Automation.ControlType]::Button)
+            $applySelected = Find-ById $dialog 'ApplySelectedButton' ([System.Windows.Automation.ControlType]::Button)
+            $refreshList = Find-ById $dialog 'RefreshButton' ([System.Windows.Automation.ControlType]::Button)
+            $searchBox = Find-ById $dialog 'RegisteredSearchBox' ([System.Windows.Automation.ControlType]::Edit)
+            $sortBox = Find-ById $dialog 'RegisteredSortBox' ([System.Windows.Automation.ControlType]::ComboBox)
+            $openSettings = Find-ById $dialog 'OpenSettingsButton' ([System.Windows.Automation.ControlType]::Button)
             $closeDialog = Find-ById $dialog 'CloseButton' ([System.Windows.Automation.ControlType]::Button)
             Check ($null -ne $summary -and $summary.Current.Name -match '등록된 항목') `
                 '등록 제거 목록 요약 표시'
             Check ($null -ne $list -and $null -ne $removeSelected -and $null -ne $selectAll) `
                 '등록 제거 목록·선택 제거·모두 선택 표시'
+            Check ($null -ne $applySelected -and $null -ne $refreshList -and $null -ne $searchBox -and
+                $null -ne $sortBox -and $null -ne $openSettings) `
+                '등록 목록 검색·정렬·적용·새로 고침·Windows 설정 표시'
             $listItems = @()
             if ($list) {
                 $listItems = @($list.FindAll([System.Windows.Automation.TreeScope]::Descendants,
@@ -225,6 +233,7 @@ try {
         else {
             Check $false '등록 제거 목록 요약 표시'
             Check $false '등록 제거 목록·선택 제거·모두 선택 표시'
+            Check $false '등록 목록 검색·정렬·적용·새로 고침·Windows 설정 표시'
             Check $false 'Windows 기본 화면보호기는 제거 목록에서 제외'
             Check $false '등록 제거 목록 창 닫힘'
         }

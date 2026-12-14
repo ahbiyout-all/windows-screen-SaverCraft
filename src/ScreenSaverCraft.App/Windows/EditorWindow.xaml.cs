@@ -482,16 +482,26 @@ public partial class EditorWindow : Window
         var runtime = ResolveRuntimeForPackaging();
         if (runtime is null) return;
 
-        // 기존 등록본을 덮어쓰지 않도록 등록할 때마다 새 파일 이름을 만든다.
+        // 이 프로젝트로 만든 기존 등록본을 찾아, 등록 후 한 번의 UAC 요청으로 함께 정리할 수 있게 한다.
+        var previous = ScreensaverRegistration.GetRegisteredFilesForProject(
+            ScreensaverRegistration.SystemDirectory, _project.ProjectId, _project.Name);
+        var dialog = new RegisterScreensaverWindow(_project.Name, previous.Count) { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+
+        // 대화상자를 연 뒤에도 다른 등록본이 생겼을 수 있으므로 실제 파일 이름은 이 시점에 다시 만든다.
         var fileName = ScreensaverRegistration.CreateUniqueFileName(
-            ScreensaverRegistration.SystemDirectory, _project.Name);
+            ScreensaverRegistration.SystemDirectory, dialog.DesiredName);
+        var cleanup = dialog.CleanupPrevious
+            ? ScreensaverRegistration.GetCleanupFileNames(
+                ScreensaverRegistration.SystemDirectory, _project.ProjectId, _project.Name, fileName)
+            : new List<string>();
 
         // 현재 프로젝트 설정을 담은 .scr을 임시로 만든 뒤 관리자 권한으로 시스템 폴더에 복사한다.
         var staging = Path.Combine(Path.GetTempPath(), $"wssc-register-{Guid.NewGuid():N}.scr");
         try
         {
             ScrPacker.Pack(runtime, ProjectStore.CreatePackage(_project), staging);
-            if (!ScreensaverElevation.TryRegister(staging, fileName, out var error))
+            if (!ScreensaverElevation.TryRegister(staging, fileName, cleanup, out var error))
             {
                 MessageBox.Show($"화면 보호기 목록에 등록하지 못했습니다.\n\n{error}",
                     "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -500,9 +510,12 @@ public partial class EditorWindow : Window
             var target = ScreensaverRegistration.GetTargetPath(
                 ScreensaverRegistration.SystemDirectory, fileName);
             ScreensaverInstaller.Apply(target, _project.IdleSeconds);
+            var cleanupText = cleanup.Count > 0
+                ? $"\n이전 등록본 {cleanup.Count}개도 목록에서 정리했습니다."
+                : string.Empty;
             UpdateStatus($"화면 보호기 목록에 '{fileName}'(으)로 등록했습니다.");
             MessageBox.Show(
-                $"Windows 화면 보호기 목록에 '{fileName}'(으)로 등록하고 바로 적용했습니다.\n\n" +
+                $"Windows 화면 보호기 목록에 '{fileName}'(으)로 등록하고 바로 적용했습니다.{cleanupText}\n\n" +
                 "Windows 설정 > 개인 설정 > 잠금 화면 > 화면 보호기에서 확인할 수 있습니다.",
                 "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Information);
         }
@@ -521,6 +534,12 @@ public partial class EditorWindow : Window
     {
         new RegisteredScreensaversWindow { Owner = this }.ShowDialog();
         UpdateStatus();
+    }
+
+    private void RegistrationText_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        Unregister_Click(sender, e);
     }
 
     /// <summary>등록·내보내기에 쓸, 설정이 아직 들어가지 않은 기본 런타임 .scr을 찾는다.</summary>

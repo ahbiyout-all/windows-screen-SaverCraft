@@ -49,15 +49,42 @@ public static class ScrPacker
         try
         {
             using var stream = File.OpenRead(filePath);
-            if (stream.Length < FooterSize) return false;
-            stream.Seek(-FooterSize, SeekOrigin.End);
-            var footer = new byte[FooterSize];
-            stream.ReadExactly(footer, 0, FooterSize);
-            return IsKnownMagic(footer);
+            return TryGetEmbeddedPackageRange(stream, out _, out _);
         }
         catch
         {
             return false;
+        }
+    }
+
+    /// <summary>
+    /// .scr 파일에서 임베드된 패키지의 시작 위치와 길이를 구한다.
+    /// 전체 패키지를 메모리에 올리지 않고 설정만 읽을 때 사용한다.
+    /// </summary>
+    public static bool TryGetEmbeddedPackageRange(Stream stream, out long start, out long length)
+    {
+        start = 0;
+        length = 0;
+        if (!stream.CanRead || !stream.CanSeek || stream.Length < FooterSize) return false;
+
+        var original = stream.Position;
+        try
+        {
+            stream.Seek(-FooterSize, SeekOrigin.End);
+            Span<byte> footer = stackalloc byte[FooterSize];
+            stream.ReadExactly(footer);
+            if (!IsKnownMagic(footer)) return false;
+            var packageLength = BitConverter.ToInt64(footer[Magic.Length..]);
+            if (packageLength <= 0 || packageLength > stream.Length - FooterSize) return false;
+            start = stream.Length - FooterSize - packageLength;
+            length = packageLength;
+            return true;
+        }
+        catch (IOException) { return false; }
+        catch (NotSupportedException) { return false; }
+        finally
+        {
+            try { stream.Position = original; } catch { /* 원래 위치 복원 실패는 무시 */ }
         }
     }
 

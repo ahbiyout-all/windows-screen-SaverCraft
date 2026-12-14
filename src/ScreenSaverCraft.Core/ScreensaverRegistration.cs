@@ -99,6 +99,49 @@ public static class ScreensaverRegistration
         return files;
     }
 
+    /// <summary>이 앱이 등록한 화면보호기 중 지정한 프로젝트에서 만든 항목만 돌려준다.</summary>
+    public static IReadOnlyList<RegisteredScreensaver> GetRegisteredFilesForProject(
+        string directory, string? projectId, string? projectName)
+    {
+        var files = GetRegisteredFiles(directory);
+        if (files.Count == 0) return files;
+
+        var id = projectId?.Trim() ?? string.Empty;
+        var name = projectName?.Trim() ?? string.Empty;
+        if (id.Length == 0 && name.Length == 0) return Array.Empty<RegisteredScreensaver>();
+
+        var matched = new List<RegisteredScreensaver>();
+        foreach (var file in files)
+        {
+            var summary = ProjectStore.TryReadPackageSummary(file.FullPath);
+            if (summary is null) continue;
+            if (summary.HasProjectId)
+            {
+                if (id.Length > 0 && string.Equals(summary.ProjectId, id, StringComparison.OrdinalIgnoreCase))
+                    matched.Add(file);
+            }
+            else if (name.Length > 0 && string.Equals(summary.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                // 1.32.0 이하 패키지는 프로젝트 식별자가 없어 이름이 같은 항목을 같은 프로젝트로 본다.
+                matched.Add(file);
+            }
+        }
+        return matched;
+    }
+
+    /// <summary>
+    /// 등록 직후 정리할 같은 프로젝트의 이전 등록본 이름을 돌려준다. 방금 등록할 이름은 제외한다.
+    /// </summary>
+    public static IReadOnlyList<string> GetCleanupFileNames(
+        string directory, string? projectId, string? projectName, string? keepFileName)
+    {
+        var keep = keepFileName?.Trim() ?? string.Empty;
+        return GetRegisteredFilesForProject(directory, projectId, projectName)
+            .Select(file => file.FileName)
+            .Where(name => keep.Length == 0 || !string.Equals(name, keep, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+    }
+
     /// <summary>현재 사용자의 시스템 폴더에 화면보호기를 새 이름으로 등록한다(관리자 권한 필요).</summary>
     public static string Register(string sourceScrPath) =>
         Register(sourceScrPath, SystemDirectory, CreateUniqueFileName(SystemDirectory, Path.GetFileNameWithoutExtension(sourceScrPath)));
@@ -195,9 +238,13 @@ public static class ScreensaverRegistration
 
     private static string SanitizeBaseName(string? desiredName)
     {
+        var trimmed = (desiredName ?? string.Empty).Trim();
+        // 대화상자에서 확장자까지 입력해도 "이름.scr.scr"이 되지 않게 한다.
+        if (trimmed.EndsWith(Extension, StringComparison.OrdinalIgnoreCase))
+            trimmed = trimmed[..^Extension.Length];
         var invalid = Path.GetInvalidFileNameChars();
         var builder = new StringBuilder();
-        foreach (var ch in (desiredName ?? string.Empty).Trim())
+        foreach (var ch in trimmed)
             builder.Append(Array.IndexOf(invalid, ch) >= 0 ? '_' : ch);
 
         var result = builder.ToString().Trim().TrimEnd('.', ' ').TrimStart('.', ' ');
