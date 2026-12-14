@@ -1323,29 +1323,90 @@ try
     }
 
     // 8-1. Windows 화면 보호기 목록 등록/제거 (시스템 폴더 대신 임시 폴더로 검증)
+    //     실제 .scr처럼 끝에 이 앱의 패키지 표식(WSSCRAFT)을 붙인 파일을 만든다.
+    byte[] BuildRegisteredScr(byte marker)
+    {
+        var bytes = new byte[1 + ScrPacker.FooterSize];
+        bytes[0] = marker;
+        ScrPacker.Magic.CopyTo(bytes, 1);
+        BitConverter.GetBytes(1L).CopyTo(bytes, 1 + ScrPacker.Magic.Length);
+        return bytes;
+    }
+
     var registrationSource = Path.Combine(work, "registration-source.scr");
-    File.WriteAllBytes(registrationSource, [7, 8, 9, 10]);
     var registrationDir = Path.Combine(work, "system32");
-    ScreensaverRegistration.Register(registrationSource, registrationDir);
-    var registeredPath = ScreensaverRegistration.GetTargetPath(registrationDir);
-    Check(ScreensaverRegistration.IsRegistered(registrationDir) &&
-          File.ReadAllBytes(registeredPath).SequenceEqual(new byte[] { 7, 8, 9, 10 }) &&
-          string.Equals(Path.GetFileName(registeredPath), ScreensaverRegistration.FileName, StringComparison.Ordinal),
-        "화면 보호기 목록 등록(시스템 폴더 복사)");
-    File.WriteAllBytes(registrationSource, [11, 12]);
-    ScreensaverRegistration.Register(registrationSource, registrationDir);
-    Check(File.ReadAllBytes(registeredPath).SequenceEqual(new byte[] { 11, 12 }) &&
-          !File.Exists(registeredPath + ".new"),
-        "화면 보호기 재등록 시 기존 등록본 교체");
-    ScreensaverRegistration.Unregister(registrationDir);
-    Check(!ScreensaverRegistration.IsRegistered(registrationDir) && !File.Exists(registeredPath),
-        "화면 보호기 목록 제거");
-    Check(ScreensaverRegistration.IsRegisteredPath(ScreensaverRegistration.SystemTargetPath) &&
-          ScreensaverRegistration.IsRegisteredPath($"\"{ScreensaverRegistration.SystemTargetPath}\"") &&
-          !ScreensaverRegistration.IsRegisteredPath(Path.Combine(work, "다른 화면보호기.scr")) &&
-          !ScreensaverRegistration.IsRegisteredPath(null) &&
-          !ScreensaverRegistration.IsRegisteredPath(string.Empty),
+    Directory.CreateDirectory(registrationDir);
+
+    Check(ScreensaverRegistration.CreateUniqueFileName(registrationDir, "별빛") == "별빛.scr" &&
+          ScreensaverRegistration.CreateUniqueFileName(registrationDir, "별빛/밤:하늘") == "별빛_밤_하늘.scr" &&
+          ScreensaverRegistration.CreateUniqueFileName(registrationDir, "  ") == "Screen SaverCraft.scr",
+        "등록할 새 화면 보호기 이름 생성·정리");
+
+    File.WriteAllBytes(registrationSource, BuildRegisteredScr(7));
+    var firstName = ScreensaverRegistration.CreateUniqueFileName(registrationDir, "별빛");
+    var firstPath = ScreensaverRegistration.Register(registrationSource, registrationDir, firstName);
+    Check(File.Exists(firstPath) &&
+          ScreensaverRegistration.IsRegistered(registrationDir) &&
+          ScreensaverRegistration.GetRegisteredFiles(registrationDir).Count == 1 &&
+          string.Equals(Path.GetFileName(firstPath), "별빛.scr", StringComparison.Ordinal),
+        "화면 보호기 목록에 새 이름으로 등록");
+
+    var secondName = ScreensaverRegistration.CreateUniqueFileName(registrationDir, "별빛");
+    var secondPath = ScreensaverRegistration.Register(registrationSource, registrationDir, secondName);
+    Check(secondName == "별빛 (2).scr" && File.Exists(firstPath) && File.Exists(secondPath) &&
+          ScreensaverRegistration.GetRegisteredFiles(registrationDir).Count == 2,
+        "같은 이름 등록 시 기존 등록본을 덮어쓰지 않고 새 이름 사용");
+
+    // 이 앱의 표식이 없는 파일과 Windows 기본 화면보호기는 목록에서 제외한다.
+    var thirdPartyPath = Path.Combine(registrationDir, "third-party.scr");
+    File.WriteAllBytes(thirdPartyPath, [1, 2, 3]);
+    var builtInPath = Path.Combine(registrationDir, "Mystify.scr");
+    File.WriteAllBytes(builtInPath, BuildRegisteredScr(9));
+    var listed = ScreensaverRegistration.GetRegisteredFiles(registrationDir);
+    Check(listed.Count == 2 &&
+          listed.All(file => !ScreensaverRegistration.IsBuiltIn(file.FileName)) &&
+          !listed.Any(file => file.FileName is "third-party.scr" or "Mystify.scr"),
+        "등록 목록에는 이 앱 항목만 표시(기본 화면보호기 제외)");
+
+    Check(ScreensaverRegistration.IsRegisteredPath(firstPath, registrationDir) &&
+          ScreensaverRegistration.IsRegisteredPath($"\"{firstPath}\"", registrationDir) &&
+          !ScreensaverRegistration.IsRegisteredPath(thirdPartyPath, registrationDir) &&
+          !ScreensaverRegistration.IsRegisteredPath(builtInPath, registrationDir) &&
+          !ScreensaverRegistration.IsRegisteredPath(null, registrationDir) &&
+          !ScreensaverRegistration.IsRegisteredPath(string.Empty, registrationDir),
         "레지스트리 경로가 이 앱의 등록본인지 판별");
+
+    Check(ScreensaverRegistration.CreateUniqueFileName(registrationDir, "Mystify") == "Mystify (2).scr",
+        "Windows 기본 화면보호기와 같은 이름은 새 이름 사용");
+    var builtInBlocked = false;
+    try { ScreensaverRegistration.TryDelete(registrationDir, "Mystify.scr"); }
+    catch (InvalidOperationException) { builtInBlocked = true; }
+    Check(builtInBlocked && File.Exists(builtInPath), "Windows 기본 화면보호기는 삭제 차단");
+    Check(ScreensaverRegistration.IsBuiltIn("scrnsave.scr") &&
+          ScreensaverRegistration.IsBuiltIn("MYSTIFY.SCR") &&
+          ScreensaverRegistration.IsBuiltIn(@"C:\Windows\System32\Bubbles.scr") &&
+          !ScreensaverRegistration.IsBuiltIn("별빛.scr"),
+        "Windows 기본 화면보호기 이름 판별(대소문자·경로 무관)");
+    Check(ScreensaverRegistration.IsRegisteredPath(@"\\?\" + secondPath, registrationDir),
+        "확장 경로 표기의 등록본도 판별");
+
+    Check(!ScreensaverRegistration.TryDelete(registrationDir, "third-party.scr") &&
+          File.Exists(thirdPartyPath),
+        "다른 앱의 화면보호기 파일은 삭제하지 않음");
+    Check(ScreensaverRegistration.TryDelete(registrationDir, firstName) && !File.Exists(firstPath),
+        "선택한 등록본 삭제");
+    Check(!ScreensaverRegistration.TryDelete(registrationDir, firstName),
+        "이미 삭제된 등록본 재삭제는 무시");
+    Check(ScreensaverRegistration.GetRegisteredFiles(registrationDir).Count == 1 &&
+          File.Exists(secondPath),
+        "삭제 후 남은 등록본 유지");
+
+    // 1.31.0까지 쓰던 고정 이름 등록본도 계속 인식한다.
+    var legacyPath = Path.Combine(registrationDir, ScreensaverRegistration.FileName);
+    File.WriteAllBytes(legacyPath, BuildRegisteredScr(11));
+    Check(ScreensaverRegistration.GetRegisteredFiles(registrationDir)
+            .Any(file => string.Equals(file.FileName, ScreensaverRegistration.FileName, StringComparison.Ordinal)),
+        "이전 버전의 고정 이름 등록본도 목록에 표시");
 
     // 9. 신뢰할 수 없는 숫자·중복 자산·빈 AI 응답
     var extremePath = Path.Combine(work, "extreme.ssproj");

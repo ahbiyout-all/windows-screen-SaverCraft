@@ -56,8 +56,9 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File tests\realuse\Verify-Uninstall.ps1
 - [ ] 설치본 파일 버전이 `X.Y.Z.0`, 제품 버전이 `X.Y.Z`로 표시됨
 - [ ] About 창에 `버전 X.Y.Z` 표시됨
 - [ ] AI 생성 → 편집기 적용 → 저장 → 내보내기 → Windows 적용 흐름 정상
-- [ ] 화면 보호기 목록 등록 시 UAC 확인 후 `System32\Windows Screen SaverCraft.scr`가 생기고 Windows 설정 목록에 표시됨
-- [ ] 등록 제거 시 `System32`의 등록본과(등록본이 적용돼 있었다면) 레지스트리 설정이 함께 정리됨
+- [ ] 화면 보호기 목록 등록 시 UAC 확인 후 `System32`에 프로젝트 이름 기반의 새 `.scr`가 생기고 Windows 설정 목록에 표시됨 (같은 이름이 있으면 `이름 (2).scr`)
+- [ ] **등록 제거** 창에 이 앱이 등록한 항목만 나오고, Windows 기본 화면보호기는 목록에 없으며, 체크한 항목만 삭제됨
+- [ ] 등록 제거 시 `System32`의 선택한 등록본과(등록본이 적용돼 있었다면) 레지스트리 설정이 함께 정리됨
 - [ ] 화면보호기 레지스트리가 검증 전 백업한 값으로 복원됨 (경로·대기시간·활성 여부; `Mystify.scr`는 테스트 픽스처 예시)
 - [ ] 설치 제거 시 이 앱의 `.scr`(설치 폴더·화면 보호기 목록 등록본)만 해제되고 다른 화면보호기는 유지됨
 - [ ] `%LOCALAPPDATA%\Windows Screen SaverCraft\error.log`에 새 기록 없음

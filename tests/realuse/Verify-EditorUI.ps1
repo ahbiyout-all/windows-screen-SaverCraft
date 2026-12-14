@@ -180,6 +180,56 @@ try {
         $registerButton.Current.Name -match '등록' -and $unregisterButton.Current.Name -match '제거') `
         '화면 보호기 목록 등록·제거 버튼 표시'
 
+    # 0-2. 등록 제거는 목록 창에서 항목을 골라 지운다. 실제 등록은 관리자 권한이 필요하므로
+    #      목록 창이 열리는지, 이 앱 항목만 보여 주는지, Windows 기본 화면보호기가 빠지는지 확인하고 닫는다.
+    if ($unregisterButton) {
+        $unregisterButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        $dialogHandle = Wait-For {
+            $h = [WsscNative]::Find([uint32]$proc.Id, '등록된 화면 보호기 관리')
+            if ($h -ne [IntPtr]::Zero) { $h }
+        }
+        Check ($null -ne $dialogHandle) '등록 제거 목록 창 열림'
+        if ($dialogHandle) {
+            $dialog = [System.Windows.Automation.AutomationElement]::FromHandle($dialogHandle)
+            $summary = Find-ById $dialog 'RegisteredSummaryText' ([System.Windows.Automation.ControlType]::Text)
+            $list = Find-ById $dialog 'RegisteredList' ([System.Windows.Automation.ControlType]::List)
+            $removeSelected = Find-ById $dialog 'RemoveSelectedButton' ([System.Windows.Automation.ControlType]::Button)
+            $selectAll = Find-ById $dialog 'SelectAllButton' ([System.Windows.Automation.ControlType]::Button)
+            $closeDialog = Find-ById $dialog 'CloseButton' ([System.Windows.Automation.ControlType]::Button)
+            Check ($null -ne $summary -and $summary.Current.Name -match '등록된 항목') `
+                '등록 제거 목록 요약 표시'
+            Check ($null -ne $list -and $null -ne $removeSelected -and $null -ne $selectAll) `
+                '등록 제거 목록·선택 제거·모두 선택 표시'
+            $listItems = @()
+            if ($list) {
+                $listItems = @($list.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                    [System.Windows.Automation.PropertyCondition]::new(
+                        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                        [System.Windows.Automation.ControlType]::ListItem)))
+            }
+            $builtInVisible = $false
+            foreach ($item in $listItems) {
+                foreach ($builtIn in 'Mystify', 'Bubbles', 'PhotoScreensaver', 'Ribbons', 'scrnsave', 'ssText3d') {
+                    if ($item.Current.Name -match [regex]::Escape($builtIn)) { $builtInVisible = $true }
+                }
+            }
+            Check (-not $builtInVisible) 'Windows 기본 화면보호기는 제거 목록에서 제외'
+            if ($closeDialog) {
+                $closeDialog.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            }
+            $closed = Wait-For {
+                ([WsscNative]::Find([uint32]$proc.Id, '등록된 화면 보호기 관리')) -eq [IntPtr]::Zero
+            }
+            Check $closed '등록 제거 목록 창 닫힘'
+        }
+        else {
+            Check $false '등록 제거 목록 요약 표시'
+            Check $false '등록 제거 목록·선택 제거·모두 선택 표시'
+            Check $false 'Windows 기본 화면보호기는 제거 목록에서 제외'
+            Check $false '등록 제거 목록 창 닫힘'
+        }
+    }
+
     # 1. 프로젝트 열기
     Submit-FileDialog $win 'OpenButton' $ProjectPath '열기'
     $nameBox = Wait-For {

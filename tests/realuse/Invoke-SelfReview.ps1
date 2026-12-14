@@ -457,18 +457,33 @@ function Test-StaticInvariants {
         '앱 아이콘(실행 파일·.scr 공용) 정의'
     $registration = Read-Text 'src\ScreenSaverCraft.Core\ScreensaverRegistration.cs'
     $editorCode = Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml.cs'
-    Assert ($registration -match 'SystemTargetPath' -and
-            $registration -match 'public static void Register' -and
-            $registration -match 'public static void Unregister' -and
-            $registration -match 'IsRegisteredPath' -and
+    $registeredWindowXaml = Read-Text 'src\ScreenSaverCraft.App\Windows\RegisteredScreensaversWindow.xaml'
+    $registeredWindowCode = Read-Text 'src\ScreenSaverCraft.App\Windows\RegisteredScreensaversWindow.xaml.cs'
+    Assert ($registration -match 'CreateUniqueFileName' -and
+            $registration -match 'GetRegisteredFiles' -and
+            $registration -match 'TryDelete' -and
+            $registration -match 'IsBuiltIn' -and
+            $registration -match '"scrnsave\.scr"' -and
+            $registration -match '"Mystify\.scr"' -and
             $editorXaml -match 'RegisterButton' -and
             $editorXaml -match 'UnregisterButton' -and
             $editorXaml -match 'RegistrationText' -and
-            $editorCode -match 'ScreensaverElevation\.TryRegister' -and
-            $editorCode -match 'ScreensaverElevation\.TryUnregister' -and
+            $editorCode -match 'ScreensaverRegistration\.CreateUniqueFileName' -and
+            $editorCode -match 'new RegisteredScreensaversWindow' -and
+            $registeredWindowXaml -match 'RegisteredList' -and
+            $registeredWindowXaml -match 'RemoveSelectedButton' -and
+            $registeredWindowXaml -match 'SelectAllButton' -and
+            $registeredWindowCode -match 'ScreensaverElevation\.TryUnregister' -and
             (Read-Text 'src\ScreenSaverCraft.App\ScreensaverElevation.cs') -match 'Verb = "runas"' -and
             (Read-Text 'src\ScreenSaverCraft.App\ScreensaverElevation.cs') -match 'ResolveHostExecutable') `
-        '화면 보호기 목록 등록·제거 기능'
+        '화면 보호기 목록 새 이름 등록·선택 제거 기능'
+    Assert ((Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs') -match '등록할 새 화면 보호기 이름 생성·정리' -and
+            (Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs') -match '같은 이름 등록 시 기존 등록본을 덮어쓰지 않고 새 이름 사용' -and
+            (Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs') -match 'Windows 기본 화면보호기는 삭제 차단' -and
+            (Read-Text 'tests\ScreenSaverCraft.SmokeTests\Program.cs') -match '등록 목록에는 이 앱 항목만 표시' -and
+            (Read-Text 'tests\realuse\Verify-EditorUI.ps1') -match '등록 제거 목록 창 열림' -and
+            (Read-Text 'tests\realuse\Verify-EditorUI.ps1') -match 'Windows 기본 화면보호기는 제거 목록에서 제외') `
+        '새 이름 등록·선택 제거 스모크/실사용 검증 포함'
     Assert ($appThemeCode -match 'SystemColors\.HighlightBrushKey' -and
             $appThemeCode -match 'InactiveSelectionHighlightBrushKey' -and
             $appThemeCode -match 'SystemColors\.GrayTextBrushKey') `

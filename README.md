@@ -2,7 +2,7 @@
 
 Windows 화면보호기(`.scr`)를 만들고 등록하는 데스크톱 앱입니다. 템플릿을 선택하고 옵션을 조정한 뒤, 설정이 내장된 독립 실행형 `.scr` 파일로 내보낼 수 있습니다.
 
-- **현재 버전:** 1.31.0 ([Semantic Versioning 2.0.0](docs/VERSIONING.md) 준수)
+- **현재 버전:** 1.32.0 ([Semantic Versioning 2.0.0](docs/VERSIONING.md) 준수)
 - **문서:** [문서 목차](docs/README.md) · [변경 로그 / 패치노트](docs/CHANGELOG.md) · [릴리스 절차](docs/RELEASE.md)
 - 버전의 유일한 원본은 저장소 루트의 `VERSION` 파일입니다.
 
@@ -18,7 +18,7 @@ Windows 화면보호기(`.scr`)를 만들고 등록하는 데스크톱 앱입니
 - **원형 색상 팔레트**: 색상 선택 창에서 색조 고리·채도 원·밝기 슬라이더로 색을 고르고, 원형으로 배치된 빠른 색상도 한 번에 선택
 - **미디어 관리**: 이미지/영상/GIF 가져오기, 순서 변경, 프로젝트 파일에 자산 포함
 - **독립형 `.scr` 내보내기**: 런타임 실행 파일 끝에 프로젝트 ZIP을 붙여 단일 파일로 배포
-- **Windows 연동**: `/s`(실행), `/c`(설정), `/p <hwnd>`(설정 창 미리보기) 처리, 레지스트리 적용/해제, **Windows 화면 보호기 목록 등록/제거**(관리자 권한으로 시스템 폴더에 복사·삭제)
+- **Windows 연동**: `/s`(실행), `/c`(설정), `/p <hwnd>`(설정 창 미리보기) 처리, 레지스트리 적용/해제, **Windows 화면 보호기 목록 등록/제거**(관리자 권한으로 시스템 폴더에 새 이름으로 복사, 등록한 항목을 목록에서 골라 삭제)
 - **AI 자동 제작**: 한국어 요구 사항만 입력하면 키 없는 무료 AI 모델이 템플릿·색상·속도·문구를 제안 (모델별 맞춤 요청, 자동 전환, 일시 오류 재시도, 실패 시 프리셋 대체). 요구 사항에서 빠른 응답·간결·정확한 스키마·창의적 디자인·복잡한 추론·다국어·3D·템플릿 유형을 분석해 모델별 강점·건강도·JSON 품질·응답 속도·현재 가용성·즐겨찾기를 반영한 **자동 배정 1순위와 선정 이유**를 표시하고 실패 시 다음 모델로 자동 전환. 분위기·형용사로 편집기 프리셋도 함께 추천하고 근거에 표시합니다. 원하면 키·가입 없이 실제 이미지나 애니메이션 GIF도 함께 만들어 사진 슬라이드·영상/GIF 템플릿에 바로 반영합니다(기본 해제, opt-in).
 - **무료 AI 상태 메뉴**: 모델별 역할·현재 상태·응답 시간 확인, 전체 연결 확인, 키 없는 무료 AI 사이트·접근 방법·machine-readable 소스 모음
 - **키 기반 AI 미디어 생성**: 사용자가 등록한 API 키로 실제 이미지·영상을 만들어 프로젝트와 `.scr`에 포함 (opt-in). 키는 DPAPI로 암호화 저장하고 화면에는 마스킹해 표시하며, 생성 결과와 프롬프트에 맞춰 템플릿·전환·재생 옵션을 자동 구성합니다.
@@ -56,7 +56,7 @@ build-installer.bat
 설치본을 대상으로 UI 자동화 + 프레임 캡처(정적 화면은 `PrintWindow`, 영상 재생은 실제 화면 캡처)로 실제 사용 흐름을 검증합니다. PowerShell 7 이상이 필요합니다.
 
 ```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File tests\realuse\Verify-EditorUI.ps1   # 열기/저장/내보내기/Windows 적용·해제 + 화면 보호기 목록 등록 UI + 레지스트리 원복
+pwsh -NoProfile -ExecutionPolicy Bypass -File tests\realuse\Verify-EditorUI.ps1   # 열기/저장/내보내기/Windows 적용·해제 + 화면 보호기 등록 UI·등록 제거 목록 창 + 레지스트리 원복
 pwsh -NoProfile -ExecutionPolicy Bypass -File tests\realuse\Verify-Preview.ps1    # /p <hwnd> 부모 창 임베드 및 미리보기 프레임 변화
 pwsh -NoProfile -ExecutionPolicy Bypass -File tests\realuse\Verify-Media.ps1      # 실제 MP4/GIF 가져오기·재생·패키징·기동
 pwsh -NoProfile -ExecutionPolicy Bypass -File tests\realuse\Verify-About.ps1      # 제작자 정보 창 및 공식 채널 링크 표시
@@ -157,7 +157,7 @@ dotnet run --project tests/ScreenSaverCraft.SmokeTests -c Release -- --check-gif
 3. 가운데 미리보기에서 결과를 확인하고 **전체화면 테스트**로 실제 환경을 점검합니다.
 4. **저장**으로 `*.ssproj` 프로젝트를 보관합니다.
 5. **.scr 내보내기**로 배포용 화면보호기를 만듭니다.
-6. 하단 상태 표시줄의 **화면 보호기에 등록**을 누르면 현재 디자인이 Windows 화면 보호기 목록에 등록되고 바로 적용됩니다. 관리자 권한(UAC) 확인이 한 번 필요하며, 등록본은 `C:\Windows\System32\Windows Screen SaverCraft.scr`로 복사됩니다. **등록 제거**로 목록에서 지울 수 있습니다.
+6. 하단 상태 표시줄의 **화면 보호기에 등록**을 누르면 현재 디자인이 Windows 화면 보호기 목록에 **새 이름**으로 등록되고 바로 적용됩니다. 프로젝트 이름을 기본으로 하며 이미 같은 이름이 있으면 `이름 (2).scr`처럼 번호를 붙여 기존 등록본을 덮어쓰지 않습니다. 관리자 권한(UAC) 확인이 한 번 필요합니다. **등록 제거**를 누르면 이 앱이 등록한 화면보호기만 목록으로 보여 주고, 체크한 항목을 골라 제거할 수 있습니다. Windows 기본 화면보호기는 목록에 표시되지 않으며 삭제되지 않습니다.
 7. **Windows에 적용**을 누르면 이미 만든 `.scr` 파일을 현재 사용자의 화면보호기로 지정합니다. **적용 해제**로 비활성화할 수 있습니다(이전 화면보호기 설정은 자동 복원되지 않습니다).
 
 샘플 프로젝트는 `samples/` 폴더에 있습니다. 편집기의 **열기**로 바로 불러올 수 있습니다.

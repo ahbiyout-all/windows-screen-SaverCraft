@@ -88,7 +88,7 @@
                     <Button x:Name="UnregisterButton" Content="등록 제거" Click="Unregister_Click"
                             Background="{DynamicResource ButtonBrush}" Padding="9,2"
                             AutomationProperties.AutomationId="UnregisterButton"
-                            ToolTip="Windows 화면 보호기 목록에서 이 앱을 제거합니다. 관리자 권한이 필요합니다." />
+                            ToolTip="Windows 화면 보호기 목록에 등록한 항목을 골라 제거합니다. 관리자 권한이 필요합니다." />
                 </StackPanel>
             </StatusBarItem>
             <StatusBarItem>

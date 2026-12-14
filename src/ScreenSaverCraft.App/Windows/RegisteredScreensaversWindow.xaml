@@ -1,0 +1,69 @@
+<Window x:Class="ScreenSaverCraft.App.Windows.RegisteredScreensaversWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="등록된 화면 보호기 관리" Height="470" Width="700" MinHeight="380" MinWidth="580"
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource AppBackgroundBrush}"
+        AutomationProperties.AutomationId="RegisteredScreensaversWindow">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}" Padding="18,12">
+            <DockPanel>
+                <Button x:Name="SelectAllButton" Content="모두 선택" Click="SelectAll_Click"
+                        DockPanel.Dock="Left" Padding="12,4"
+                        AutomationProperties.AutomationId="SelectAllButton" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="RemoveSelectedButton" Content="선택 제거" Click="RemoveSelected_Click"
+                            Padding="14,4" Margin="0,0,8,0"
+                            AutomationProperties.AutomationId="RemoveSelectedButton"
+                            ToolTip="체크한 화면보호기를 Windows 화면 보호기 목록에서 제거합니다. 관리자 권한이 필요합니다." />
+                    <Button x:Name="CloseButton" Content="닫기" Click="Close_Click" Width="88"
+                            AutomationProperties.AutomationId="CloseButton" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <StackPanel DockPanel.Dock="Top" Margin="20,18,20,10">
+            <TextBlock Text="등록된 화면 보호기 관리" FontSize="20" FontWeight="SemiBold"
+                       Foreground="{DynamicResource AccentBrush}" />
+            <TextBlock x:Name="SummaryText" Margin="0,6,0,0" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextBrush}"
+                       AutomationProperties.AutomationId="RegisteredSummaryText" />
+            <TextBlock Margin="0,5,0,0" TextWrapping="Wrap" FontSize="12"
+                       Foreground="{DynamicResource MutedTextBrush}"
+                       Text="이 앱으로 등록한 항목만 표시됩니다. Windows 기본 화면 보호기는 목록에 나오지 않으며 삭제되지 않습니다." />
+        </StackPanel>
+
+        <Grid Margin="20,0,20,12">
+            <ListView x:Name="RegisteredList" Background="{DynamicResource PanelBrush}"
+                      BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1"
+                      Foreground="{DynamicResource TextBrush}"
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                      AutomationProperties.AutomationId="RegisteredList">
+                <ListView.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Margin="2,5" HorizontalAlignment="Stretch">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="30" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center"
+                                      AutomationProperties.Name="{Binding FileName}" />
+                            <StackPanel Grid.Column="1" Margin="4,0,12,0">
+                                <TextBlock Text="{Binding FileName}" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Details}" FontSize="11"
+                                           Foreground="{DynamicResource MutedTextBrush}" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Text="{Binding AppliedText}" FontSize="11"
+                                       Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+            <TextBlock x:Name="EmptyText" Text="등록된 화면 보호기가 없습니다."
+                       Foreground="{DynamicResource MutedTextBrush}" FontSize="13"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"
+                       AutomationProperties.AutomationId="RegisteredEmptyText" />
+        </Grid>
+    </DockPanel>
+</Window>

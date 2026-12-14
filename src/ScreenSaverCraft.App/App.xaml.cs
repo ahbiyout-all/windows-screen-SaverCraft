@@ -84,17 +84,19 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// 제거 프로그램이 실행될 때 이 앱이 System32에 등록한 화면보호기까지 정리한다.
-    /// 등록본을 실제로 가리키고 있을 때만 관리자 권한을 요청한다.
+    /// 제거 프로그램이 실행될 때 이 앱이 System32에 등록한 화면보호기를 모두 정리한다.
+    /// 등록본이 있을 때만 관리자 권한을 요청하고, 다른 앱이나 Windows 기본 화면보호기는 건드리지 않는다.
     /// </summary>
     private static void RemoveSystemRegistrationOnUninstall()
     {
-        if (!ScreensaverRegistration.IsRegistered()) return;
-        var pointsToRegistered = ScreensaverRegistration.IsRegisteredPath(
-            ScreensaverInstaller.GetStatus().ScreenSaverPath);
-        ScreensaverElevation.TryUnregister(out _);
-        // 파일이 실제로 사라졌으면 레지스트리에서도 해제한다.
-        if (pointsToRegistered && !ScreensaverRegistration.IsRegistered()) ScreensaverInstaller.Remove();
+        var registered = ScreensaverRegistration.GetRegisteredFiles(ScreensaverRegistration.SystemDirectory);
+        if (registered.Count == 0) return;
+
+        var applied = ScreensaverInstaller.GetStatus().ScreenSaverPath;
+        var appliedWasOurs = ScreensaverRegistration.IsRegisteredPath(applied);
+        ScreensaverElevation.TryUnregister(registered.Select(file => file.FileName).ToList(), out _);
+        // 등록본이 실제로 사라졌으면 레지스트리에서도 해제한다.
+        if (appliedWasOurs && !ScreensaverRegistration.IsRegisteredPath(applied)) ScreensaverInstaller.Remove();
     }
 
     /// <summary>관리자 권한으로 다시 실행된 자기 자신이 화면보호기 목록 등록/제거만 수행한다.</summary>
@@ -104,13 +106,23 @@ public partial class App : Application
         {
             if (args[0].Equals(ScreensaverElevation.RegisterArgument, StringComparison.OrdinalIgnoreCase))
             {
-                if (args.Length < 2 || string.IsNullOrWhiteSpace(args[1]))
-                    throw new ArgumentException("등록할 화면보호기 경로가 없습니다.");
-                ScreensaverRegistration.Register(args[1]);
+                if (args.Length < 3 || string.IsNullOrWhiteSpace(args[1]) || string.IsNullOrWhiteSpace(args[2]))
+                    throw new ArgumentException("등록할 화면보호기 경로와 이름이 없습니다.");
+                ScreensaverRegistration.Register(args[1], ScreensaverRegistration.SystemDirectory, args[2]);
             }
             else
             {
-                ScreensaverRegistration.Unregister();
+                if (args.Length < 2)
+                    throw new ArgumentException("제거할 화면보호기 이름이 없습니다.");
+                for (var index = 1; index < args.Length; index++)
+                {
+                    var name = args[index];
+                    var path = Path.Combine(ScreensaverRegistration.SystemDirectory, name);
+                    // 파일이 남아 있는데 삭제되지 않았다면(다른 앱 파일·잠김) 실패로 알린다.
+                    if (File.Exists(path) &&
+                        !ScreensaverRegistration.TryDelete(ScreensaverRegistration.SystemDirectory, name))
+                        throw new IOException($"화면보호기 파일을 삭제할 수 없습니다: {name}");
+                }
             }
             return 0;
         }

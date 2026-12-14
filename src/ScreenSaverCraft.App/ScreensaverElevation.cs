@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 
 namespace ScreenSaverCraft.App;
 
@@ -19,13 +21,20 @@ internal static class ScreensaverElevation
     /// <summary>ERROR_CANCELLED: 사용자가 UAC 확인 창에서 취소했다.</summary>
     private const int ErrorCancelled = 1223;
 
-    public static bool TryRegister(string sourceScrPath, out string error)
+    public static bool TryRegister(string sourceScrPath, string fileName, out string error) =>
+        TryRun(RegisterArgument, $"{Quote(sourceScrPath)} {Quote(fileName)}", out error);
+
+    public static bool TryUnregister(IReadOnlyList<string> fileNames, out string error)
     {
-        // 경로에는 따옴표가 들어갈 수 없으므로 간단히 감싸 전달한다.
-        return TryRun(RegisterArgument, $"\"{sourceScrPath}\"", out error);
+        if (fileNames.Count == 0)
+        {
+            error = "제거할 화면보호기가 없습니다.";
+            return false;
+        }
+        return TryRun(UnregisterArgument, string.Join(' ', fileNames.Select(Quote)), out error);
     }
 
-    public static bool TryUnregister(out string error) => TryRun(UnregisterArgument, string.Empty, out error);
+    private static string Quote(string value) => $"\"{value.Replace("\"", string.Empty)}\"";
 
     /// <summary>
     /// 관리자 권한으로 다시 띄울 실행 파일을 고른다. 화면보호기(.scr)를 더블클릭해 편집기를 연 경우
