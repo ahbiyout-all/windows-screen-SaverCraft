@@ -234,7 +234,11 @@ internal sealed class RenderEngine : IDisposable
         o.ThreeDTilt, o.ThreeDGlow, o.ThreeDOrbit, o.ThreeDArms, o.ThreeDParticleMode,
         o.ThreeDDust, o.PrimaryColor, o.SecondaryColor,
         o.PlanetSize, o.PlanetRings, o.PlanetRingCount, o.PlanetRingTilt, o.PlanetMoons,
-        o.PlanetGlow, o.PlanetClouds, o.PlanetBands, o.PlanetRotation);
+        o.PlanetGlow, o.PlanetClouds, o.PlanetBands, o.PlanetRotation,
+        o.DigitalBlink, o.DigitalShadow, o.AnalogNumerals, o.AnalogTicks, o.AnalogSecondHand,
+        o.FlipCorner, o.FlipSplitLine, o.FlipShadow, o.MinimalLineWeight, o.MinimalDots,
+        o.RingThickness, o.RingTicks, o.RingGlow, o.BinaryDotScale, o.BinaryLabels, o.BinaryDigits,
+        o.WordUnderline, o.WordSecondsDot, o.NeonGlow, o.NeonFlicker, o.NeonFrame);
 
     private void ResetState(int width, int height, SaverOptions o, string signature, long nowMs)
     {
@@ -1202,10 +1206,39 @@ internal sealed class RenderEngine : IDisposable
         if (!string.IsNullOrEmpty(clock))
         {
             font.Size = Math.Max(12, o.FontSize * (float)_scale);
-            paint.Color = WithAlpha(primary, 60);
-            DrawTextWithFallback(canvas, clock, anchorX + 3 * (float)_scale, anchorY + 3 * (float)_scale, align, font, paint);
-            paint.Color = primary;
-            DrawStyled(clock, anchorX, anchorY, align, paint);
+            if (o.DigitalShadow)
+            {
+                paint.Color = WithAlpha(primary, 60);
+                DrawTextWithFallback(canvas, clock, anchorX + 3 * (float)_scale, anchorY + 3 * (float)_scale, align, font, paint);
+            }
+            // 콜론 깜빡임: 초의 뒤 절반 동안 콜론만 흐리게 그려 자리 이동 없이 깜빡인다.
+            var dimColon = o.DigitalBlink && (now / 500) % 2 == 1;
+            if (!dimColon)
+            {
+                paint.Color = primary;
+                DrawStyled(clock, anchorX, anchorY, align, paint);
+            }
+            else
+            {
+                var total = font.MeasureText(clock);
+                var cursor = align switch
+                {
+                    SKTextAlign.Left => anchorX,
+                    SKTextAlign.Right => anchorX - total,
+                    _ => anchorX - total / 2f
+                };
+                var parts = clock.Split(':');
+                for (var i = 0; i < parts.Length; i++)
+                {
+                    paint.Color = primary;
+                    DrawStyled(parts[i], cursor, anchorY, SKTextAlign.Left, paint);
+                    cursor += font.MeasureText(parts[i]);
+                    if (i >= parts.Length - 1) continue;
+                    paint.Color = WithAlpha(primary, 70);
+                    DrawStyled(":", cursor, anchorY, SKTextAlign.Left, paint);
+                    cursor += font.MeasureText(":");
+                }
+            }
         }
         if (!string.IsNullOrEmpty(date))
         {
@@ -1244,7 +1277,7 @@ internal sealed class RenderEngine : IDisposable
         total -= gap;
         var x = cx - total / 2f;
         var top = cy - cardHeight / 2f;
-        var radius = Math.Max(4, cardHeight * 0.08f);
+        var radius = Math.Max(2, cardHeight * (float)Math.Clamp(o.FlipCorner, 0, 0.3));
 
         using var card = new SKPaint
         {
@@ -1275,9 +1308,20 @@ internal sealed class RenderEngine : IDisposable
             }
 
             var rect = new SKRect(x, top, x + cardWidth, top + cardHeight);
+            if (o.FlipShadow > 0.01)
+            {
+                var offset = cardHeight * 0.035f * (float)o.FlipShadow;
+                using var shadowPaint = new SKPaint
+                {
+                    IsAntialias = true,
+                    Color = WithAlpha(SKColors.Black, (byte)(80 * o.FlipShadow))
+                };
+                canvas.DrawRoundRect(new SKRect(rect.Left + offset, rect.Top + offset,
+                    rect.Right + offset, rect.Bottom + offset), radius, radius, shadowPaint);
+            }
             canvas.DrawRoundRect(rect, radius, radius, card);
             canvas.DrawRoundRect(rect, radius, radius, border);
-            canvas.DrawLine(x, cy, x + cardWidth, cy, split);
+            if (o.FlipSplitLine) canvas.DrawLine(x, cy, x + cardWidth, cy, split);
             paint.Color = primary;
             DrawStyledText(canvas, ch.ToString(), x + cardWidth / 2f,
                 top + cardHeight * 0.5f + font.Size * 0.36f, SKTextAlign.Center, font, paint, outline, glow);
@@ -1305,12 +1349,22 @@ internal sealed class RenderEngine : IDisposable
         using var line = new SKPaint
         {
             IsAntialias = true, Style = SKPaintStyle.Stroke,
-            StrokeWidth = Math.Max(1, 1.4f * (float)_scale), Color = WithAlpha(secondary, 125)
+            StrokeWidth = Math.Max(1, (float)o.MinimalLineWeight * (float)_scale),
+            Color = WithAlpha(secondary, 125)
         };
         canvas.DrawLine(cx - width / 2f, cy - font.Size * 0.72f,
             cx + width / 2f, cy - font.Size * 0.72f, line);
         canvas.DrawLine(cx - width / 2f, cy + font.Size * 0.52f,
             cx + width / 2f, cy + font.Size * 0.52f, line);
+        if (o.MinimalDots)
+        {
+            using var dotPaint = new SKPaint { IsAntialias = true, Color = WithAlpha(secondary, 190) };
+            var dotRadius = Math.Max(1.5f, 2.6f * (float)_scale);
+            canvas.DrawCircle(cx - width / 2f, cy - font.Size * 0.72f, dotRadius, dotPaint);
+            canvas.DrawCircle(cx + width / 2f, cy - font.Size * 0.72f, dotRadius, dotPaint);
+            canvas.DrawCircle(cx - width / 2f, cy + font.Size * 0.52f, dotRadius, dotPaint);
+            canvas.DrawCircle(cx + width / 2f, cy + font.Size * 0.52f, dotRadius, dotPaint);
+        }
         paint.Color = primary;
         DrawStyledText(canvas, text, cx, cy + font.Size * 0.22f,
             SKTextAlign.Center, font, paint, outline, glow);
@@ -1335,20 +1389,41 @@ internal sealed class RenderEngine : IDisposable
             IsAntialias = true, Style = SKPaintStyle.Stroke,
             StrokeCap = SKStrokeCap.Round, Color = WithAlpha(secondary, 38)
         };
+        using var ringBlur = o.RingGlow > 0.01
+            ? SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 2 + 8 * (float)o.RingGlow)
+            : null;
         using var arc = new SKPaint
         {
-            IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round
+            IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round,
+            MaskFilter = ringBlur
         };
         for (var i = 0; i < count; i++)
         {
             var radius = maxRadius * (1 - i * 0.22f);
-            track.StrokeWidth = Math.Max(4, maxRadius * 0.075f);
+            track.StrokeWidth = Math.Max(2, maxRadius * (float)Math.Clamp(o.RingThickness, 0.02, 0.2));
             arc.StrokeWidth = track.StrokeWidth;
             arc.Color = i == 2 ? secondary : primary;
             var rect = new SKRect(cx - radius, cy - radius, cx + radius, cy + radius);
             canvas.DrawCircle(cx, cy, radius, track);
             if (fractions[i] > 0.001)
                 canvas.DrawArc(rect, -90, (float)(fractions[i] * 360), false, arc);
+        }
+        var ringTickCount = Math.Clamp(o.RingTicks, 0, 60);
+        if (ringTickCount > 0)
+        {
+            using var tickPaint = new SKPaint
+            {
+                IsAntialias = true, StrokeCap = SKStrokeCap.Round,
+                StrokeWidth = Math.Max(1, maxRadius * 0.012f), Color = WithAlpha(secondary, 90)
+            };
+            for (var i = 0; i < ringTickCount; i++)
+            {
+                var angle = i * Math.PI * 2 / ringTickCount - Math.PI / 2;
+                var inner = maxRadius * 1.08f;
+                var outer = maxRadius * 1.14f;
+                canvas.DrawLine(cx + (float)Math.Cos(angle) * inner, cy + (float)Math.Sin(angle) * inner,
+                    cx + (float)Math.Cos(angle) * outer, cy + (float)Math.Sin(angle) * outer, tickPaint);
+            }
         }
 
         var time = now.ToString(o.Use24Hour ? "HH:mm" : "hh:mm", CultureInfo.InvariantCulture);
@@ -1375,7 +1450,7 @@ internal sealed class RenderEngine : IDisposable
             : new[] { now.Hour, now.Minute };
         var labels = new[] { "H", "M", "S" };
         var dotRadius = Math.Clamp(Math.Min(w, h) * 0.0095f,
-            2f * (float)_scale, 7f * (float)_scale);
+            2f * (float)_scale, 7f * (float)_scale) * (float)Math.Clamp(o.BinaryDotScale, 0.5, 2);
         var gapX = dotRadius * 2.9f;
         var gapY = dotRadius * 3.1f;
         var left = cx - gapX * 2.5f;
@@ -1393,9 +1468,18 @@ internal sealed class RenderEngine : IDisposable
                 var x = left + bit * gapX;
                 canvas.DrawCircle(x, y, dotRadius, (values[row] & mask) != 0 ? on : off);
             }
-            paint.Color = secondary;
-            DrawTextWithFallback(canvas, labels[row], left - gapX * 0.75f,
-                y + font.Size * 0.35f, SKTextAlign.Right, font, paint);
+            if (o.BinaryLabels)
+            {
+                paint.Color = secondary;
+                DrawTextWithFallback(canvas, labels[row], left - gapX * 0.75f,
+                    y + font.Size * 0.35f, SKTextAlign.Right, font, paint);
+            }
+            if (o.BinaryDigits)
+            {
+                paint.Color = WithAlpha(primary, 170);
+                DrawTextWithFallback(canvas, values[row].ToString(CultureInfo.InvariantCulture),
+                    left + gapX * 6.1f, y + font.Size * 0.35f, SKTextAlign.Left, font, paint);
+            }
         }
 
         font.Size = Math.Clamp(o.FontSize * 0.38f * (float)_scale,
@@ -1419,13 +1503,27 @@ internal sealed class RenderEngine : IDisposable
         DrawStyledText(canvas, phrase, cx, cy + font.Size * 0.3f,
             SKTextAlign.Center, font, paint, outline, glow);
         var width = font.MeasureText(phrase);
-        using var line = new SKPaint
+        if (o.WordUnderline)
         {
-            IsAntialias = true, StrokeWidth = Math.Max(1, 1.3f * (float)_scale),
-            Color = WithAlpha(secondary, 110)
-        };
-        canvas.DrawLine(cx - width / 2f, cy + font.Size * 0.68f,
-            cx + width / 2f, cy + font.Size * 0.68f, line);
+            using var line = new SKPaint
+            {
+                IsAntialias = true, StrokeWidth = Math.Max(1, 1.3f * (float)_scale),
+                Color = WithAlpha(secondary, 110)
+            };
+            canvas.DrawLine(cx - width / 2f, cy + font.Size * 0.68f,
+                cx + width / 2f, cy + font.Size * 0.68f, line);
+        }
+        if (o.WordSecondsDot)
+        {
+            var phase = (now.Second + now.Millisecond / 1000.0) / 60.0;
+            var pulse = 0.55 + 0.45 * Math.Sin(phase * Math.PI * 2);
+            using var dotPaint = new SKPaint
+            {
+                IsAntialias = true, Color = WithAlpha(secondary, (byte)(110 + 130 * pulse))
+            };
+            canvas.DrawCircle(cx + width / 2f + font.Size * 0.28f, cy + font.Size * 0.25f,
+                Math.Max(2f, font.Size * 0.08f * (float)pulse), dotPaint);
+        }
         return cy + font.Size * 0.95f;
     }
 
@@ -1435,29 +1533,45 @@ internal sealed class RenderEngine : IDisposable
         var text = FormatClockTime(now, o);
         font.Size = Math.Clamp(o.FontSize * 1.15f * (float)_scale,
             26f * (float)_scale, Math.Min(w, h) * 0.26f);
-        var width = font.MeasureText(text);
         var baseline = cy + font.Size * 0.35f;
-        using var blur = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, Math.Max(4, 8 * (float)_scale));
+        // 네온 깜빡임: 초 단위로 천천히 흔들리는 결정적 노이즈를 밝기에 반영한다.
+        var flicker = 0.0;
+        if (o.NeonFlicker > 0.001)
+        {
+            var seconds = now.Second + now.Minute * 60 + now.Millisecond / 1000.0;
+            var noise = Math.Sin(seconds * 13.7) * Math.Sin(seconds * 7.3 + 1.1) * Math.Sin(seconds * 29.1 + 2.3);
+            flicker = Math.Clamp(noise, 0, 1) * o.NeonFlicker;
+        }
+        var intensity = 1 - flicker * 0.6;
+        using var blur = SKMaskFilter.CreateBlur(SKBlurStyle.Normal,
+            Math.Max(2, 8 * (float)o.NeonGlow * (float)_scale));
         using var glow = new SKPaint
         {
-            IsAntialias = true, Color = WithAlpha(primary, 175), MaskFilter = blur
+            IsAntialias = true, Color = WithAlpha(primary, (byte)(175 * intensity)), MaskFilter = blur
         };
         using var rim = new SKPaint
         {
             IsAntialias = true, Style = SKPaintStyle.Stroke,
-            StrokeWidth = Math.Max(1, 1.3f * (float)_scale), Color = WithAlpha(secondary, 210)
+            StrokeWidth = Math.Max(1, 1.3f * (float)_scale), Color = WithAlpha(secondary, (byte)(210 * intensity))
         };
-        using var core = new SKPaint { IsAntialias = true, Color = primary };
+        using var core = new SKPaint
+        {
+            IsAntialias = true, Color = WithAlpha(primary, (byte)Math.Clamp(255 * intensity, 70, 255))
+        };
         DrawTextWithFallback(canvas, text, cx, baseline, SKTextAlign.Center, font, glow);
         DrawTextWithFallback(canvas, text, cx, baseline, SKTextAlign.Center, font, rim);
         DrawTextWithFallback(canvas, text, cx, baseline, SKTextAlign.Center, font, core);
 
-        var padX = font.Size * 0.28f;
-        var padY = font.Size * 0.22f;
-        var box = new SKRect(cx - width / 2f - padX, cy - font.Size * 0.72f + padY,
-            cx + width / 2f + padX, cy + font.Size * 0.58f - padY);
-        rim.Color = WithAlpha(primary, 115);
-        canvas.DrawRoundRect(box, font.Size * 0.2f, font.Size * 0.2f, rim);
+        if (o.NeonFrame)
+        {
+            var width = font.MeasureText(text);
+            var padX = font.Size * 0.28f;
+            var padY = font.Size * 0.22f;
+            var box = new SKRect(cx - width / 2f - padX, cy - font.Size * 0.72f + padY,
+                cx + width / 2f + padX, cy + font.Size * 0.58f - padY);
+            rim.Color = WithAlpha(primary, (byte)(115 * intensity));
+            canvas.DrawRoundRect(box, font.Size * 0.2f, font.Size * 0.2f, rim);
+        }
         return cy + font.Size * 0.78f;
     }
 
@@ -2233,7 +2347,7 @@ internal sealed class RenderEngine : IDisposable
         using var stroke = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1f, Color = WithAlpha(color, (byte)(alpha * 0.5)) };
         canvas.DrawOval(new SKRect(cx - outer, cy - outer * tilt, cx + outer, cy + outer * tilt), stroke);
     }
-    private static void DrawAnalogClock(SKCanvas canvas, float cx, float cy, float radius,
+    private void DrawAnalogClock(SKCanvas canvas, float cx, float cy, float radius,
         DateTime now, SaverOptions o, SKColor primary, SKColor secondary)
     {
         using var face = new SKPaint
@@ -2250,15 +2364,37 @@ internal sealed class RenderEngine : IDisposable
 
         canvas.DrawCircle(cx, cy, radius, face);
         canvas.DrawCircle(cx, cy, radius, rim);
-        for (var i = 0; i < 60; i++)
+        var tickCount = Math.Clamp(o.AnalogTicks, 0, 60);
+        if (tickCount > 0)
         {
-            var angle = i * Math.PI / 30 - Math.PI / 2;
-            var major = i % 5 == 0;
-            var inner = radius * (major ? 0.84f : 0.91f);
-            tick.StrokeWidth = major ? Math.Max(2, radius * 0.02f) : Math.Max(1, radius * 0.008f);
-            canvas.DrawLine(
-                cx + (float)Math.Cos(angle) * inner, cy + (float)Math.Sin(angle) * inner,
-                cx + (float)Math.Cos(angle) * radius * 0.96f, cy + (float)Math.Sin(angle) * radius * 0.96f, tick);
+            var majorEvery = tickCount >= 60 ? 5 : Math.Max(1, tickCount / 12);
+            for (var i = 0; i < tickCount; i++)
+            {
+                var angle = i * Math.PI * 2 / tickCount - Math.PI / 2;
+                var major = i % majorEvery == 0;
+                var inner = radius * (major ? 0.84f : 0.91f);
+                tick.StrokeWidth = major ? Math.Max(2, radius * 0.02f) : Math.Max(1, radius * 0.008f);
+                canvas.DrawLine(
+                    cx + (float)Math.Cos(angle) * inner, cy + (float)Math.Sin(angle) * inner,
+                    cx + (float)Math.Cos(angle) * radius * 0.96f, cy + (float)Math.Sin(angle) * radius * 0.96f, tick);
+            }
+        }
+        if (o.AnalogNumerals)
+        {
+            using var numeralFont = new SKFont
+            {
+                Size = Math.Max(8, radius * 0.15f),
+                Typeface = TypefaceFor(o.FontFamilyName, "123456789012")
+            };
+            using var numeralPaint = new SKPaint { IsAntialias = true, Color = WithAlpha(primary, 210) };
+            for (var i = 1; i <= 12; i++)
+            {
+                var angle = i * Math.PI / 6 - Math.PI / 2;
+                var nx = cx + (float)Math.Cos(angle) * radius * 0.7f;
+                var ny = cy + (float)Math.Sin(angle) * radius * 0.7f;
+                DrawTextWithFallback(canvas, i.ToString(CultureInfo.InvariantCulture), nx,
+                    ny + numeralFont.Size * 0.35f, SKTextAlign.Center, numeralFont, numeralPaint);
+            }
         }
 
         void Hand(double value, int units, float length, float width, SKColor color)
@@ -2274,7 +2410,8 @@ internal sealed class RenderEngine : IDisposable
         Hand(now.Hour % 12 + now.Minute / 60.0, 12, radius * 0.5f, Math.Max(3, radius * 0.035f), primary);
         var seconds = now.Second + (o.AnalogSweep ? now.Millisecond / 1000.0 : 0);
         Hand(now.Minute + seconds / 60.0, 60, radius * 0.72f, Math.Max(2, radius * 0.022f), primary);
-        Hand(seconds, 60, radius * 0.84f, Math.Max(1, radius * 0.01f), secondary);
+        if (o.AnalogSecondHand)
+            Hand(seconds, 60, radius * 0.84f, Math.Max(1, radius * 0.01f), secondary);
         using var dot = new SKPaint { IsAntialias = true, Color = primary };
         canvas.DrawCircle(cx, cy, Math.Max(2, radius * 0.04f), dot);
     }

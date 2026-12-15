@@ -2330,11 +2330,17 @@ try
     clockNorm.TextAlignment = "justify";
     clockNorm.LineSpacing = 99;
     clockNorm.TextOutline = -3;
+    clockNorm.AnalogTicks = 999;
+    clockNorm.FlipCorner = 9;
+    clockNorm.RingThickness = -1;
+    clockNorm.NeonGlow = 99;
     AiProjectValidator.NormalizeOptions(clockNorm, Templates.ClockText);
     Check(clockNorm.ClockPosition == "topleft" && clockNorm.ClockDesign == "auto" &&
           clockNorm.DateFormat == "ko" &&
           clockNorm.TextAlignment == "left" &&
-          Math.Abs(clockNorm.LineSpacing - 2.0) < 0.001 && clockNorm.TextOutline == 0,
+          Math.Abs(clockNorm.LineSpacing - 2.0) < 0.001 && clockNorm.TextOutline == 0 &&
+          clockNorm.AnalogTicks == 60 && Math.Abs(clockNorm.FlipCorner - 0.3) < 0.001 &&
+          Math.Abs(clockNorm.RingThickness - 0.02) < 0.001 && Math.Abs(clockNorm.NeonGlow - 2) < 0.001,
         "새 선택형·수치 옵션을 편집기 범위로 정규화");
 
     // 새 시계 디자인은 모두 배경만 남기지 않고 실제 시계 픽셀을 그려야 한다.
@@ -2354,6 +2360,42 @@ try
         clockRenderOk &= lit > 20;
     }
     Check(clockRenderOk, "시계 디자인 8종이 모두 실제 픽셀 출력");
+
+    // 시계 디자인별 개별 옵션이 실제 렌더에 반영되는지 확인한다.
+    SKBitmap ClockBitmap(Action<SaverOptions> configure, string design, long now = 10_000)
+    {
+        var options = ScreenSaverProject.CreateDefault(Templates.ClockText).Options;
+        options.ClockDesign = design;
+        options.Text = string.Empty;
+        options.ShowDate = false;
+        options.Trail = 1.0;
+        configure(options);
+        return RenderBitmap(options, now);
+    }
+    using (var ringNormal = ClockBitmap(o => { }, "rings"))
+    using (var ringThick = ClockBitmap(o => o.RingThickness = 0.2, "rings"))
+        Check(CountDiff(ringNormal, ringThick) > 10, "링 두께 옵션이 렌더에 반영됨");
+    using (var binaryNormal = ClockBitmap(o => { }, "binary"))
+    using (var binaryBig = ClockBitmap(o => { o.BinaryDotScale = 2; o.BinaryLabels = false; o.BinaryDigits = false; }, "binary"))
+        Check(CountDiff(binaryNormal, binaryBig) > 10, "2진 점 크기·레이블·숫자 옵션이 렌더에 반영됨");
+    using (var flipNormal = ClockBitmap(o => { }, "flip"))
+    using (var flipPlain = ClockBitmap(o => { o.FlipSplitLine = false; o.FlipShadow = 0; o.FlipCorner = 0; }, "flip"))
+        Check(CountDiff(flipNormal, flipPlain) > 10, "플립 분할선·그림자·모서리 옵션이 렌더에 반영됨");
+    using (var neonNormal = ClockBitmap(o => { }, "neon"))
+    using (var neonPlain = ClockBitmap(o => { o.NeonFrame = false; o.NeonGlow = 0; o.NeonFlicker = 0; }, "neon"))
+        Check(CountDiff(neonNormal, neonPlain) > 10, "네온 프레임·글로우·깜빡임 옵션이 렌더에 반영됨");
+    using (var analogNormal = ClockBitmap(o => { }, "analog"))
+    using (var analogPlain = ClockBitmap(o => { o.AnalogNumerals = false; o.AnalogTicks = 0; o.AnalogSecondHand = false; }, "analog"))
+        Check(CountDiff(analogNormal, analogPlain) > 10, "아날로그 숫자·눈금·초침 옵션이 렌더에 반영됨");
+    using (var blinkOn = ClockBitmap(o => o.DigitalBlink = true, "digital", 10_500))
+    using (var blinkOff = ClockBitmap(o => o.DigitalBlink = false, "digital", 10_500))
+        Check(CountDiff(blinkOn, blinkOff) > 3, "디지털 콜론 깜빡임 옵션이 렌더에 반영됨");
+    using (var minimalNormal = ClockBitmap(o => { }, "minimal"))
+    using (var minimalPlain = ClockBitmap(o => { o.MinimalLineWeight = 4; o.MinimalDots = true; }, "minimal"))
+        Check(CountDiff(minimalNormal, minimalPlain) > 5, "미니멀 선 굵기·점 장식 옵션이 렌더에 반영됨");
+    using (var wordNormal = ClockBitmap(o => { }, "word"))
+    using (var wordPlain = ClockBitmap(o => { o.WordUnderline = false; o.WordSecondsDot = false; }, "word"))
+        Check(CountDiff(wordNormal, wordPlain) > 3, "워드 밑줄·초 점 옵션이 렌더에 반영됨");
 
     var autoAnalog = ScreenSaverProject.CreateDefault(Templates.ClockText).Options;
     autoAnalog.ClockDesign = "auto";

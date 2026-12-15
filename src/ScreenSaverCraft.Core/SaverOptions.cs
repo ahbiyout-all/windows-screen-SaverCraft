@@ -97,6 +97,29 @@ public sealed class SaverOptions
     public bool AnalogSweep { get; set; } = false;
     public double TextOutline { get; set; } = 0;
 
+    // 시계 디자인별 세부 옵션
+    public bool DigitalBlink { get; set; } = true;
+    public bool DigitalShadow { get; set; } = true;
+    public bool AnalogNumerals { get; set; } = true;
+    public int AnalogTicks { get; set; } = 60;
+    public bool AnalogSecondHand { get; set; } = true;
+    public double FlipCorner { get; set; } = 0.12; // 카드 높이 대비 모서리 둥글기
+    public bool FlipSplitLine { get; set; } = true;
+    public double FlipShadow { get; set; } = 0.5;
+    public double MinimalLineWeight { get; set; } = 1.4;
+    public bool MinimalDots { get; set; } = false;
+    public double RingThickness { get; set; } = 0.075; // 반지름 대비 링 두께
+    public int RingTicks { get; set; } = 24;
+    public double RingGlow { get; set; } = 0.5;
+    public double BinaryDotScale { get; set; } = 1.0;
+    public bool BinaryLabels { get; set; } = true;
+    public bool BinaryDigits { get; set; } = true;
+    public bool WordUnderline { get; set; } = true;
+    public bool WordSecondsDot { get; set; } = true;
+    public double NeonGlow { get; set; } = 1.0;
+    public double NeonFlicker { get; set; } = 0.25;
+    public bool NeonFrame { get; set; } = true;
+
     // 이미지 / 영상
     public string Transition { get; set; } = "fade";
     public double SlideDuration { get; set; } = 5.0;

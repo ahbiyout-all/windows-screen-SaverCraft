@@ -1,9 +1,9 @@
 # 기능별 자아성찰 1회 반복 로그
 
-- 실행 날짜: 2026-12-15 14:19:42
+- 실행 날짜: 2026-12-15 20:09:21
 - 반복 횟수: 1
 - 실패 건수: 0
-- 총 소요 시간: 14초
+- 총 소요 시간: 37초
 - 실사용 검증 생략: True
 - 실사용 검증 간격: 10라운드(초기 기능 수 13개에 대해서는 반복 시작부터 포함)
 - 실행한 실사용 스크립트: 없음
@@ -12,7 +12,7 @@
 
 | 라운드 | 기능 초점 | 정적 PASS/FAIL | 스모크 PASS/FAIL | 실사용 PASS/FAIL |
 | ---: | --- | ---: | ---: | ---: |
-| 1 | AI 자동 제작 | 299 / 0 | 317 / 0 | - |
+| 1 | AI 자동 제작 | 299 / 0 | 325 / 0 | - |
 
 모든 라운드에서 실패가 없었습니다.
 
@@ -509,21 +509,22 @@
 - 무인 설치: `/VERYSILENT /CLOSEAPPLICATIONS /NORESTART /SUPPRESSMSGBOXES` 성공(로그 기준). 설치 경로 `%LOCALAPPDATA%\Programs\Windows Screen SaverCraft\Windows Screen SaverCraft.exe` 버전 1.34.0.0/1.34.0 확인.
 - 버전/실사용 검증: `tests/realuse/Verify-Version.ps1` 전체 통과(PASS 23 / FAIL 0).
 - 레지스트리 확인: `SCRNSAVE.EXE=Mystify.scr`, `ScreenSaveActive=1`, `ScreenSaveTimeOut=600`. 비관리자 세션이라 System32 .scr 직접 등록 UI는 미실행(기존 Core/UI 스모크 방식 유지).
-## v1.34.0 행성 템플릿 추가 (2026-12-15)
+## v1.35.0 시계 디자인별 개별 옵션 (2026-12-15)
 
 ### 변경 요약
 
-- 15번째 템플릿 planet(행성) 추가: 고리 행성 + 위성 + 성운/별 배경 렌더(RenderEngine.DrawPlanet).
-- 옵션: 행성 크기, 고리 표시/수/기울기, 위성 수, 대기 글로우, 성운 밀도, 표면 띠, 자전 속도, 성운 팔레트 등.
-- 프리셋 3종(기본/잔잔한/화려한) 추가로 총 45개(15종×3).
-- AI 추론 규칙/기본 생성값/라우터에 행성 키워드(행성/토성/목성/고리행성/위성/planet/saturn 등) 추가.
-- 스모크 테스트: 템플릿/프리셋 개수 기대값 15/45로 갱신, 행성 렌더 및 AI 추론 케이스 추가.
+- 시계/문구 템플릿의 8가지 디자인마다 전용 옵션을 추가: 디지털(콜론 깜빡임·그림자), 아날로그(숫자·눈금 수·초침), 플립(모서리·분할선·그림자), 미니멀(선 굵기·점 장식), 링(두께·눈금·글로우), 2진(점 크기·레이블·숫자), 워드(밑줄·초 점), 네온(글로우·깜빡임·프레임).
+- \SaverOptions\, \OptionSchema\, \TemplatePresets.ExtendedValues\, \RenderEngine\(각 디자인 드로잉 및 \StateSignature\)에 반영.
+- 기존 옵션 정규화(\NormalizeOptions\)와 랜덤 주사위·AI 생성·프로젝트 저장 경로는 스키마/리플렉션 기반이라 자동 포함.
 
 ### 검증
 
-- 빌드: dotnet build ""Windows Screen SaverCraft.slnx"" -c Release -v quiet 통과 (경고 0, 오류 0).
-- 스모크: dotnet run --project 'tests\ScreenSaverCraft.SmokeTests\ScreenSaverCraft.SmokeTests.csproj' -c Release 통과 (모든 스모크 테스트 통과).
-- 자아성찰 스크립트/설치본 무인 설치/실사용 UI 검증: 이 세션에서는 미실행(필요 시 릴리스 절차에 따라 실행).
-
-
+- 빌드: \dotnet build ""Windows Screen SaverCraft.slnx"" -c Release -v quiet\ 통과 (경고 0, 오류 0).
+- 스모크: \dotnet run --project 'tests\ScreenSaverCraft.SmokeTests\ScreenSaverCraft.SmokeTests.csproj' -c Release\ 325개 통과, 실패 0.
+- 새 테스트: 디자인별 옵션 렌더 반영 8건(링 두께, 2진 점/레이블/숫자, 플립 분할선/그림자/모서리, 네온 프레임/글로우/깜빡임, 아날로그 숫자/눈금/초침, 디지털 깜빡임, 미니멀 굵기/점, 워드 밑줄/초 점)과 범위 정규화 확인.
+- 자아성찰 1라운드(-SkipRealuse): 정적 299개 통과, 실패 0. 로그 재작성 후 기존 이력과 본 섹션 복원.
+- 설치본 빌드: `build-installer.bat` 완료. Setup 129,553,215 bytes (1.35.0.0/1.35.0), publish exe/scr 70,838,114 bytes (1.35.0.0/1.35.0).
+- 무인 설치: `/VERYSILENT /CLOSEAPPLICATIONS /NORESTART /SUPPRESSMSGBOXES` 성공(exit 0). 설치본 `%LOCALAPPDATA%\Programs\Windows Screen SaverCraft\Windows Screen SaverCraft.exe` 1.35.0.0/1.35.0 확인.
+- `tests/realuse/Verify-Version.ps1`: PASS 23 / FAIL 0.
+- 레지스트리: `SCRNSAVE.EXE=Mystify.scr`, `ScreenSaveActive=1`, `ScreenSaveTimeOut=600` 확인. 비관리자 세션이라 System32 등록 UI는 미실행.
 

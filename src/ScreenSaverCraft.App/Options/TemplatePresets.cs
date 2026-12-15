@@ -387,6 +387,69 @@ internal static class TemplatePresetCatalog
             case "ThreeDTilt":
                 value = vivid ? 0.6 : calm ? 0.1 : 0.25;
                 return true;
+            case "DigitalBlink":
+                value = !calm;
+                return true;
+            case "DigitalShadow":
+                value = vivid;
+                return true;
+            case "AnalogNumerals":
+                value = !calm;
+                return true;
+            case "AnalogTicks":
+                value = vivid ? 60 : calm ? 12 : 60;
+                return true;
+            case "AnalogSecondHand":
+                value = !calm;
+                return true;
+            case "FlipCorner":
+                value = vivid ? 0.2 : calm ? 0.06 : 0.12;
+                return true;
+            case "FlipSplitLine":
+                value = !calm;
+                return true;
+            case "FlipShadow":
+                value = vivid ? 0.8 : calm ? 0.2 : 0.5;
+                return true;
+            case "MinimalLineWeight":
+                value = vivid ? 2.4 : calm ? 0.8 : 1.4;
+                return true;
+            case "MinimalDots":
+                value = vivid;
+                return true;
+            case "RingThickness":
+                value = vivid ? 0.12 : calm ? 0.05 : 0.075;
+                return true;
+            case "RingTicks":
+                value = vivid ? 60 : calm ? 12 : 24;
+                return true;
+            case "RingGlow":
+                value = vivid ? 0.8 : calm ? 0.2 : 0.5;
+                return true;
+            case "BinaryDotScale":
+                value = vivid ? 1.4 : calm ? 0.8 : 1.0;
+                return true;
+            case "BinaryLabels":
+                value = true;
+                return true;
+            case "BinaryDigits":
+                value = !calm;
+                return true;
+            case "WordUnderline":
+                value = !calm;
+                return true;
+            case "WordSecondsDot":
+                value = vivid;
+                return true;
+            case "NeonGlow":
+                value = vivid ? 1.6 : calm ? 0.6 : 1.0;
+                return true;
+            case "NeonFlicker":
+                value = vivid ? 0.7 : calm ? 0.1 : 0.25;
+                return true;
+            case "NeonFrame":
+                value = !calm;
+                return true;
             default:
                 value = null!;
                 return false;
