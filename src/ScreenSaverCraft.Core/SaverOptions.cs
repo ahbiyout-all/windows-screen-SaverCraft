@@ -17,12 +17,13 @@ public static class Templates
     public const string ThreeDShape = "threedshape";
     public const string ThreeDGalaxy = "threedgalaxy";
     public const string ThreeDParticles = "threedparticles";
+    public const string Planet = "planet";
 
     public static readonly string[] All =
     [
         Starfield, Bubbles, Matrix, Particles, Slideshow, Video, ClockText,
         Aurora, Snow, Fireworks, AiArt,
-        ThreeDShape, ThreeDGalaxy, ThreeDParticles
+        ThreeDShape, ThreeDGalaxy, ThreeDParticles, Planet
     ];
 }
 
@@ -170,6 +171,17 @@ public sealed class SaverOptions
     public double ThreeDDust { get; set; } = 0;
     public bool ThreeDConnect { get; set; } = false;
     public double ThreeDDepthFog { get; set; } = 0;
+
+    // 행성 (고리 행성과 성운)
+    public int PlanetSize { get; set; } = 28; // 화면 짧은 변 대비 행성 지름(%)
+    public bool PlanetRings { get; set; } = true;
+    public int PlanetRingCount { get; set; } = 3;
+    public double PlanetRingTilt { get; set; } = 0.32; // 0에 가까울수록 얇은 고리
+    public int PlanetMoons { get; set; } = 2;
+    public double PlanetGlow { get; set; } = 0.65;
+    public double PlanetClouds { get; set; } = 0.6; // 성운 밀도(0~1)
+    public bool PlanetBands { get; set; } = true;
+    public double PlanetRotation { get; set; } = 0.35;
 
     // 런타임
     public bool LockOnExit { get; set; } = false;

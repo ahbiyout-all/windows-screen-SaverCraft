@@ -116,6 +116,21 @@ internal static class PresetProjectGenerator
                 options.Size = 9;
                 options.Trail = 0.12;
                 break;
+            case Templates.Planet:
+                options.Count = 160;
+                options.Size = 3;
+                options.PlanetSize = 30;
+                options.PlanetRings = true;
+                options.PlanetRingCount = 3;
+                options.PlanetRingTilt = 0.32;
+                options.PlanetMoons = 2;
+                options.PlanetGlow = 0.7;
+                options.PlanetClouds = 0.6;
+                options.PlanetBands = true;
+                options.PlanetRotation = 0.35;
+                options.Palette = $"{palette.Primary},{palette.Secondary},#3D1A78,#0B1C3A";
+                options.Trail = 0.28;
+                break;
         }
 
         ApplyAdjectives(options, analysis.Adjectives, template);

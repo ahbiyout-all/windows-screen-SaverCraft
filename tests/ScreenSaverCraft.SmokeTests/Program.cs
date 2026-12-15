@@ -1,4 +1,4 @@
-﻿using ScreenSaverCraft.App.Ai;
+using ScreenSaverCraft.App.Ai;
 using ScreenSaverCraft.App.Controls;
 using ScreenSaverCraft.App.MediaAi;
 using ScreenSaverCraft.App.Options;
@@ -505,7 +505,7 @@ try
         Check(AiProjectValidator.InferTemplate("눈동자처럼 반짝이는 추상") == Templates.Starfield,
             "한 글자 키워드 오판 방지 (눈동자 → 눈내림 아님)");
 
-        Check(Templates.All.Length == 14 && Templates.All.Contains(Templates.AiArt) &&
+        Check(Templates.All.Length == 15 && Templates.All.Contains(Templates.AiArt) &&
               Templates.All.Contains(Templates.ThreeDShape) &&
               Templates.All.Contains(Templates.ThreeDGalaxy) &&
               Templates.All.Contains(Templates.ThreeDParticles),
@@ -1812,7 +1812,7 @@ try
         new(name, Path.GetExtension(name), kind, "Pollinations", "stub-model", 3, prompt, "stub-key");
 
     var presetForbidden = new[] { "Template", "MediaFiles", "LockOnExit", "Text" };
-    Check(TemplatePresetCatalog.All.Count == 42 &&
+    Check(TemplatePresetCatalog.All.Count == 45 &&
           Templates.All.All(t => TemplatePresetCatalog.For(t).Count == 3),
         "14종 템플릿 × 3종 프리셋 등록");
     Check(TemplatePresetCatalog.All.All(p =>
@@ -2307,7 +2307,7 @@ try
             }
         }
     }
-    Check(newKeyCoverage, "1.15.0 신규 옵션이 42개 프리셋에 모두 명시됨");
+    Check(newKeyCoverage, "1.15.0 신규 옵션이 45개 프리셋에 모두 명시됨");
     Check(baseNeutral, "기본 프리셋은 신규 옵션을 1.14.1 중립값으로 유지");
 
     var legacyCalm = ScreenSaverProject.CreateDefault(Templates.Starfield).Options;
@@ -2900,6 +2900,22 @@ try
     Check(CountRenderedColors(metalShape, 12) > 3 && CountRenderedColors(dustyGalaxy, 12) > 3 &&
           CountRenderedColors(linkedCloud, 12) > 3,
         "3D 재질·외곽선·반사·차등 자전·먼지·연결선 렌더 출력");
+
+    var planet = ScreenSaverProject.CreateDefault(Templates.Planet).Options;
+    planet.PlanetRings = true;
+    planet.PlanetMoons = 2;
+    planet.PlanetClouds = 0.8;
+    planet.PlanetBands = true;
+    var noRings = ScreenSaverProject.CreateDefault(Templates.Planet).Options;
+    noRings.PlanetRings = false;
+    noRings.PlanetMoons = 0;
+    noRings.PlanetClouds = 0;
+    noRings.PlanetBands = false;
+    Check(CountRenderedColors(planet, 20) > 3 && CountRenderedColors(noRings, 20) > 3,
+        "행성 고리/위성/성운 렌더 출력");
+    var aiPlanet = AiProjectValidator.Validate(new AiGeneratedProject(), new AiGenerateRequest { Prompt = "토성 같은 고리행성과 위성이 도는 행성" });
+    Check(aiPlanet.Options.Template == Templates.Planet && aiPlanet.Options.PlanetRings,
+        "AI 프롬프트가 행성 템플릿을 추론");
 
     var shooting = ScreenSaverProject.CreateDefault(Templates.Starfield).Options;
     shooting.ShootingStars = true;

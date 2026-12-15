@@ -223,6 +223,7 @@ internal static class AiProviderRouter
             case Templates.ThreeDShape:
             case Templates.ThreeDGalaxy:
             case Templates.ThreeDParticles:
+            case Templates.Planet:
                 if (id == "kilo-super") Add(12, "3D 옵션 구조화");
                 if (id == "kilo-beam") Add(12, "3D 범위 자가 점검");
                 if (id == "kilo-flint") Add(10, "3D 키 형식");

@@ -229,7 +229,23 @@ internal static class TemplatePresetCatalog
         P(Templates.ThreeDParticles, Vivid, "화려한", "빠르게 회전하는 큰 와류",
             ("Count", 600), ("Speed", 1.8), ("ThreeDParticleMode", "vortex"), ("Size", 13),
             ("ThreeDCameraDistance", 4.6), ("ThreeDGlow", 1.0), ("Trail", 0.08),
-            ("ThreeDConnect", true), ("ThreeDDepthFog", 0.5), ("Bloom", 0.45), ("Vignette", 0.2), ("Grain", 0.03))
+            ("ThreeDConnect", true), ("ThreeDDepthFog", 0.5), ("Bloom", 0.45), ("Vignette", 0.2), ("Grain", 0.03)),
+
+        P(Templates.Planet, Base, "기본", "고리 행성과 은은한 성운이 떠 있는 심우주",
+            ("Count", 160), ("Speed", 1.0), ("Size", 3), ("PlanetSize", 28), ("PlanetRings", true),
+            ("PlanetRingCount", 3), ("PlanetRingTilt", 0.32), ("PlanetMoons", 2), ("PlanetGlow", 0.65),
+            ("PlanetClouds", 0.6), ("PlanetBands", true), ("PlanetRotation", 0.35), ("Trail", 0.28),
+            ("Bloom", 0.0), ("Vignette", 0.0), ("Grain", 0.0)),
+        P(Templates.Planet, Calm, "잔잔한", "가는 고리와 옅은 성운이 천천히 흐르는 행성",
+            ("Count", 90), ("Speed", 0.5), ("Size", 2), ("PlanetSize", 26), ("PlanetRings", true),
+            ("PlanetRingCount", 2), ("PlanetRingTilt", 0.22), ("PlanetMoons", 1), ("PlanetGlow", 0.4),
+            ("PlanetClouds", 0.8), ("PlanetBands", true), ("PlanetRotation", 0.2), ("Trail", 0.5),
+            ("Bloom", 0.1), ("Vignette", 0.15), ("Grain", 0.04)),
+        P(Templates.Planet, Vivid, "화려한", "두꺼운 고리와 많은 위성이 선명하게 빛남",
+            ("Count", 340), ("Speed", 1.8), ("Size", 5), ("PlanetSize", 36), ("PlanetRings", true),
+            ("PlanetRingCount", 5), ("PlanetRingTilt", 0.55), ("PlanetMoons", 4), ("PlanetGlow", 1.0),
+            ("PlanetClouds", 0.3), ("PlanetBands", true), ("PlanetRotation", 0.9), ("Trail", 0.08),
+            ("Bloom", 0.45), ("Vignette", 0.2), ("Grain", 0.03))
     ];
 
     public static IReadOnlyList<TemplatePreset> For(string template) =>

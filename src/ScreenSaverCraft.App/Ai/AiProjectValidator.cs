@@ -509,6 +509,8 @@ internal static class AiPromptAnalyzer
     [
         (Templates.ThreeDGalaxy, 4,
             ["3d은하", "3d은하수", "입체은하", "나선은하", "은하수", "galaxy"]),
+        (Templates.Planet, 4,
+            ["행성", "고리행성", "토성", "목성", "가스행성", "위성", "행성고리", "성운행성", "planet", "saturn", "jupiter", "ringplanet"]),
         (Templates.ThreeDShape, 4,
             ["3d도형", "입체도형", "3차원도형", "토러스", "도넛", "정육면체", "정이십면체",
              "구체", "입체", "3차원", "torus", "knot", "cube", "sphere", "3d"]),

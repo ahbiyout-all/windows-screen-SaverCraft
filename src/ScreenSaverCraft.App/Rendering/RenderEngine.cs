@@ -185,6 +185,7 @@ internal sealed class RenderEngine : IDisposable
             case Templates.ThreeDShape: DrawThreeDShape(target, sceneWidth, sceneHeight, options, nowMs); break;
             case Templates.ThreeDGalaxy: DrawThreeDGalaxy(target, sceneWidth, sceneHeight, options, nowMs); break;
             case Templates.ThreeDParticles: DrawThreeDParticles(target, sceneWidth, sceneHeight, options, nowMs); break;
+            case Templates.Planet: DrawPlanet(target, sceneWidth, sceneHeight, options, nowMs); break;
             default: target.Clear(ParseColor(options.BackgroundColor, SKColors.Black)); break;
         }
 
@@ -231,7 +232,9 @@ internal sealed class RenderEngine : IDisposable
         o.ClockDesign, o.BackgroundColor, o.Palette, o.Nebula, o.SnowGradient, o.AuroraStars,
         o.ThreeDModel, o.ThreeDMode, o.ThreeDModelCount, o.ThreeDCameraDistance,
         o.ThreeDTilt, o.ThreeDGlow, o.ThreeDOrbit, o.ThreeDArms, o.ThreeDParticleMode,
-        o.ThreeDDust, o.PrimaryColor, o.SecondaryColor);
+        o.ThreeDDust, o.PrimaryColor, o.SecondaryColor,
+        o.PlanetSize, o.PlanetRings, o.PlanetRingCount, o.PlanetRingTilt, o.PlanetMoons,
+        o.PlanetGlow, o.PlanetClouds, o.PlanetBands, o.PlanetRotation);
 
     private void ResetState(int width, int height, SaverOptions o, string signature, long nowMs)
     {
@@ -2036,6 +2039,200 @@ internal sealed class RenderEngine : IDisposable
     private void DrawThreeDParticles(SKCanvas canvas, int w, int h, SaverOptions o, long nowMs) =>
         DrawThreeDCloud(canvas, w, h, o, nowMs, galaxy: false);
 
+    private void DrawPlanet(SKCanvas canvas, int w, int h, SaverOptions o, long nowMs)
+    {
+        canvas.Clear(ParseColor(o.BackgroundColor, SKColors.Black));
+        var t = nowMs / 1000.0 * Math.Clamp(o.Speed, 0.1, 4);
+
+        // Nebula clouds
+        var cloud = Math.Clamp(o.PlanetClouds, 0, 1);
+        if (cloud > 0.001)
+        {
+            var palette = ParsePalette(o.Palette, [ParseColor(o.SecondaryColor, SKColors.MediumPurple), ParseColor(o.PrimaryColor, SKColors.DodgerBlue), new SKColor(30, 10, 60)]);
+            var rng = new Random(0x504C414E); // PLAN
+            for (var i = 0; i < 6; i++)
+            {
+                var baseX = w * (0.15 + 0.7 * rng.NextDouble());
+                var baseY = h * (0.15 + 0.7 * rng.NextDouble());
+                var dx = (float)(baseX + Math.Sin(t * 0.08 + i) * w * 0.05);
+                var dy = (float)(baseY + Math.Cos(t * 0.06 + i * 1.3) * h * 0.04);
+                var r = (float)(Math.Min(w, h) * (0.18 + 0.12 * rng.NextDouble()));
+                var c = palette[i % palette.Length];
+                using var paint = new SKPaint
+                {
+                    IsAntialias = true,
+                    Shader = SKShader.CreateRadialGradient(new SKPoint(dx, dy), r,
+                        [WithAlpha(c, (byte)(40 + 80 * cloud)), SKColors.Transparent], SKShaderTileMode.Clamp)
+                };
+                canvas.DrawCircle(dx, dy, r, paint);
+            }
+        }
+
+        // Stars (use existing starfield points projected simply)
+        var starColor = ParseColor(o.PrimaryColor, SKColors.White);
+        var sc = Math.Clamp(o.Size, 1, 12);
+        using var starPaint = new SKPaint { IsAntialias = true, Color = WithAlpha(starColor, 200) };
+        var starCount = Math.Min(_stars.Count, Math.Clamp(o.Count, 40, 500));
+        for (var i = 0; i < starCount; i++)
+        {
+            var s = _stars[i];
+            // gentle drift
+            var sx = (float)(((s.X * 0.5 + 0.5) * w + t * (5 + s.Z * 10) * o.Speed * 0.2) % w);
+            if (sx < 0) sx += w;
+            var sy = (float)((s.Y * 0.5 + 0.5) * h);
+            var tw = (float)(0.4 + 0.6 * (0.5 + 0.5 * Math.Sin(t * 1.5 + i)));
+            starPaint.Color = WithAlpha(starColor, (byte)(80 + 140 * tw));
+            canvas.DrawCircle(sx, sy, Math.Max(0.5f, (float)(sc * (0.3 + 0.7 * (1 - s.Z)) * 0.35)), starPaint);
+        }
+
+        // Planet geometry
+        var cx = w * 0.52f;
+        var cy = h * 0.52f;
+        var pr = Math.Min(w, h) * Math.Clamp(o.PlanetSize, 12, 45) / 100f;
+        var primary = ParseColor(o.PrimaryColor, SKColors.SteelBlue);
+        var secondary = ParseColor(o.SecondaryColor, SKColors.Orange);
+        var glow = Math.Clamp(o.PlanetGlow, 0, 1);
+
+        // Atmosphere glow
+        if (glow > 0.001)
+        {
+            using var glowPaint = new SKPaint
+            {
+                IsAntialias = true,
+                Shader = SKShader.CreateRadialGradient(new SKPoint(cx, cy), pr * (1.25f + (float)glow * 0.55f),
+                    [WithAlpha(secondary, (byte)(90 * glow)), WithAlpha(secondary, (byte)(30 * glow)), SKColors.Transparent],
+                    [0f, 0.55f, 1f], SKShaderTileMode.Clamp)
+            };
+            canvas.DrawCircle(cx, cy, pr * (1.25f + (float)glow * 0.55f), glowPaint);
+        }
+
+        var tilt = (float)Math.Clamp(o.PlanetRingTilt, 0.1, 0.9);
+        var ringCount = Math.Clamp(o.PlanetRingCount, 1, 6);
+
+        // Back moons (behind planet)
+        var moonCount = Math.Clamp(o.PlanetMoons, 0, 4);
+        void DrawMoon(int i, bool back)
+        {
+            var orbitR = pr * (1.9f + i * 0.55f);
+            var speed = 0.35 + i * 0.12;
+            var phase = i * 1.7;
+            var depth = Math.Sin(t * speed + phase); // >0 front
+            if (back == depth > 0) return;
+            var mx = cx + (float)(Math.Cos(t * speed + phase) * orbitR);
+            var my = cy + (float)(Math.Sin(t * speed + phase) * orbitR * tilt);
+            var mr = pr * (0.08f + i * 0.015f);
+            var moonColor = Lerp(secondary, SKColors.White, 0.5);
+            using var mp = new SKPaint
+            {
+                IsAntialias = true,
+                Shader = SKShader.CreateRadialGradient(new SKPoint(mx - mr * 0.3f, my - mr * 0.3f), mr * 1.8f,
+                    [Lerp(moonColor, SKColors.White, 0.4), moonColor, Lerp(moonColor, SKColors.Black, 0.6)],
+                    [0f, 0.4f, 1f], SKShaderTileMode.Clamp)
+            };
+            canvas.DrawCircle(mx, my, mr, mp);
+        }
+        for (var i = 0; i < moonCount; i++) DrawMoon(i, true);
+
+        // Back rings
+        if (o.PlanetRings)
+        {
+            for (var i = 0; i < ringCount; i++)
+            {
+                var inner = pr * (1.35f + i * 0.18f);
+                var outer = inner + pr * (0.1f + (i % 2 == 0 ? 0.05f : 0.02f));
+                var alpha = (byte)(110 - i * 10);
+                DrawRingHalf(canvas, cx, cy, inner, outer, tilt, secondary, alpha, true);
+            }
+        }
+
+        // Planet body
+        var light = new SKPoint(cx - pr * 0.35f, cy - pr * 0.35f);
+        using var bodyPaint = new SKPaint
+        {
+            IsAntialias = true,
+            Shader = SKShader.CreateRadialGradient(light, pr * 1.6f,
+                [Lerp(primary, SKColors.White, 0.35), primary, Lerp(primary, SKColors.Black, 0.55), Lerp(primary, SKColors.Black, 0.85)],
+                [0f, 0.35f, 0.8f, 1f], SKShaderTileMode.Clamp)
+        };
+        canvas.DrawCircle(cx, cy, pr, bodyPaint);
+
+        // Surface bands
+        if (o.PlanetBands)
+        {
+            canvas.Save();
+            using var clipBuilder = new SKPathBuilder();
+            clipBuilder.AddCircle(cx, cy, pr);
+            using var clip = clipBuilder.Detach();
+            canvas.ClipPath(clip, SKClipOperation.Intersect, true);
+            var rot = t * Math.Clamp(o.PlanetRotation, 0, 2) * 18;
+            using var bandPaint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke };
+            for (var i = -4; i <= 4; i++)
+            {
+                var yy = cy + i * pr * 0.22f;
+                var wobble = (float)(Math.Sin(t * 0.4 + i * 0.7) * pr * 0.05);
+                var bandW = (float)(pr * (1.15 - Math.Abs(i) * 0.12));
+                bandPaint.StrokeWidth = pr * 0.08f;
+                var bandColor = i % 2 == 0 ? Lerp(primary, SKColors.White, 0.18) : Lerp(primary, SKColors.Black, 0.18);
+                bandPaint.Color = WithAlpha(bandColor, 70);
+                using var pb = new SKPathBuilder();
+                pb.MoveTo(cx - bandW, yy + wobble);
+                pb.QuadTo(cx + (float)(Math.Sin(rot * 0.02 + i) * pr * 0.2), yy - pr * 0.06f + wobble, cx + bandW, yy + wobble);
+                using var path = pb.Detach();
+                canvas.DrawPath(path, bandPaint);
+            }
+            using var shade = new SKPaint
+            {
+                IsAntialias = true,
+                Shader = SKShader.CreateLinearGradient(new SKPoint(cx - pr, cy), new SKPoint(cx + pr, cy),
+                    [SKColors.Transparent, SKColors.Transparent, WithAlpha(SKColors.Black, 110)],
+                    [0f, 0.45f, 1f], SKShaderTileMode.Clamp)
+            };
+            canvas.DrawCircle(cx, cy, pr, shade);
+            canvas.Restore();
+        }
+
+        // Front rings
+        if (o.PlanetRings)
+        {
+            for (var i = 0; i < ringCount; i++)
+            {
+                var inner = pr * (1.35f + i * 0.18f);
+                var outer = inner + pr * (0.1f + (i % 2 == 0 ? 0.05f : 0.02f));
+                var alpha = (byte)(140 - i * 10);
+                DrawRingHalf(canvas, cx, cy, inner, outer, tilt, secondary, alpha, false);
+            }
+        }
+
+        // Front moons
+        for (var i = 0; i < moonCount; i++) DrawMoon(i, false);
+    }
+
+    private static float tiltSafe(double tilt) => (float)Math.Clamp(tilt, 0.1, 0.9);
+
+    private static void DrawRingHalf(SKCanvas canvas, float cx, float cy, float inner, float outer, float tilt,
+        SKColor color, byte alpha, bool back)
+    {
+        var start = back ? 180f : 0f;
+        var sweep = 180f;
+        var outerRect = new SKRect(cx - outer, cy - outer * tilt, cx + outer, cy + outer * tilt);
+        var innerRect = new SKRect(cx - inner, cy - inner * tilt, cx + inner, cy + inner * tilt);
+        using var pb = new SKPathBuilder();
+        pb.AddArc(outerRect, start, sweep);
+        pb.ArcTo(innerRect, start + sweep, -sweep, false);
+        pb.Close();
+        using var path = pb.Detach();
+        using var paint = new SKPaint
+        {
+            IsAntialias = true,
+            Style = SKPaintStyle.Fill,
+            Shader = SKShader.CreateLinearGradient(new SKPoint(cx - outer, cy), new SKPoint(cx + outer, cy),
+                [WithAlpha(color, (byte)(alpha * 0.3)), WithAlpha(Lerp(color, SKColors.White, 0.4), alpha), WithAlpha(color, (byte)(alpha * 0.4))],
+                [0f, 0.5f, 1f], SKShaderTileMode.Clamp)
+        };
+        canvas.DrawPath(path, paint);
+        using var stroke = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1f, Color = WithAlpha(color, (byte)(alpha * 0.5)) };
+        canvas.DrawOval(new SKRect(cx - outer, cy - outer * tilt, cx + outer, cy + outer * tilt), stroke);
+    }
     private static void DrawAnalogClock(SKCanvas canvas, float cx, float cy, float radius,
         DateTime now, SaverOptions o, SKColor primary, SKColor secondary)
     {

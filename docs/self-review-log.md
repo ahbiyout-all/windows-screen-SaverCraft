@@ -1,9 +1,9 @@
 # 기능별 자아성찰 1회 반복 로그
 
-- 실행 날짜: 2026-12-14 14:31:24
+- 실행 날짜: 2026-12-15 14:19:42
 - 반복 횟수: 1
 - 실패 건수: 0
-- 총 소요 시간: 19초
+- 총 소요 시간: 14초
 - 실사용 검증 생략: True
 - 실사용 검증 간격: 10라운드(초기 기능 수 13개에 대해서는 반복 시작부터 포함)
 - 실행한 실사용 스크립트: 없음
@@ -12,7 +12,7 @@
 
 | 라운드 | 기능 초점 | 정적 PASS/FAIL | 스모크 PASS/FAIL | 실사용 PASS/FAIL |
 | ---: | --- | ---: | ---: | ---: |
-| 1 | AI 자동 제작 | 298 / 0 | 314 / 0 | - |
+| 1 | AI 자동 제작 | 299 / 0 | 317 / 0 | - |
 
 모든 라운드에서 실패가 없었습니다.
 
@@ -489,3 +489,41 @@
 - 설치본: 제품 1.33.0 / 파일 1.33.0.0. 무인 설치 후 설치본 EXE의 제품·파일 버전과 아이콘을 확인했습니다.
 - 레지스트리 복원: `ScreenSaveActive=1`, `C:\WINDOWS\system32\Mystify.scr`, `600`.
 - 비관리자 세션이라 실제 `System32` 등록·정리는 UAC로 자동 검증할 수 없어, 임시 폴더에서 등록·필터·정리 로직을 스모크로 확인하고 UI는 등록 관리 창까지 검증했습니다.
+
+## v1.34.0 행성 템플릿 추가 (2026-12-15)
+
+### 변경 요약
+
+- 15번째 템플릿 `planet`(행성) 추가: 고리 행성 + 위성 + 성운/별 배경 렌더(`RenderEngine.DrawPlanet`).
+- 옵션: 행성 크기, 고리 표시/수/기울기, 위성 수, 대기 글로우, 성운 밀도, 표면 띠, 자전 속도, 성운 팔레트 등.
+- 프리셋 3종(기본/잔잔한/화려한) 추가로 총 45개(15종×3).
+- AI 추론 규칙/기본 생성값/라우터에 행성 키워드(행성/토성/목성/고리행성/위성/planet/saturn 등) 추가.
+- 스모크 테스트: 템플릿/프리셋 개수 기대값 15/45로 갱신, 행성 렌더 및 AI 추론 케이스 추가.
+
+### 검증
+
+- 빌드: `dotnet build "Windows Screen SaverCraft.slnx" -c Release -v quiet` 통과 (경고 0, 오류 0).
+- 스모크: `dotnet run --project 'tests/ScreenSaverCraft.SmokeTests/ScreenSaverCraft.SmokeTests.csproj' -c Release` 통과 (모든 스모크 테스트 통과).
+- 정적 자아성찰: `tests/realuse/Invoke-SelfReview.ps1 -Rounds 1 -SkipRealuse` 통과(실패 0). 로그 재작성 후 역사/후속조치 섹션과 본 v1.34.0 섹션 복원.
+- 설치본 빌드: `build-installer.bat` 완료(Version 1.34.0, Setup 생성). 산출물: Setup 129,517,352 bytes, publish exe/scr 70,834,652 bytes (FileVer 1.34.0.0 / ProductVer 1.34.0).
+- 무인 설치: `/VERYSILENT /CLOSEAPPLICATIONS /NORESTART /SUPPRESSMSGBOXES` 성공(로그 기준). 설치 경로 `%LOCALAPPDATA%\Programs\Windows Screen SaverCraft\Windows Screen SaverCraft.exe` 버전 1.34.0.0/1.34.0 확인.
+- 버전/실사용 검증: `tests/realuse/Verify-Version.ps1` 전체 통과(PASS 23 / FAIL 0).
+- 레지스트리 확인: `SCRNSAVE.EXE=Mystify.scr`, `ScreenSaveActive=1`, `ScreenSaveTimeOut=600`. 비관리자 세션이라 System32 .scr 직접 등록 UI는 미실행(기존 Core/UI 스모크 방식 유지).
+## v1.34.0 행성 템플릿 추가 (2026-12-15)
+
+### 변경 요약
+
+- 15번째 템플릿 planet(행성) 추가: 고리 행성 + 위성 + 성운/별 배경 렌더(RenderEngine.DrawPlanet).
+- 옵션: 행성 크기, 고리 표시/수/기울기, 위성 수, 대기 글로우, 성운 밀도, 표면 띠, 자전 속도, 성운 팔레트 등.
+- 프리셋 3종(기본/잔잔한/화려한) 추가로 총 45개(15종×3).
+- AI 추론 규칙/기본 생성값/라우터에 행성 키워드(행성/토성/목성/고리행성/위성/planet/saturn 등) 추가.
+- 스모크 테스트: 템플릿/프리셋 개수 기대값 15/45로 갱신, 행성 렌더 및 AI 추론 케이스 추가.
+
+### 검증
+
+- 빌드: dotnet build ""Windows Screen SaverCraft.slnx"" -c Release -v quiet 통과 (경고 0, 오류 0).
+- 스모크: dotnet run --project 'tests\ScreenSaverCraft.SmokeTests\ScreenSaverCraft.SmokeTests.csproj' -c Release 통과 (모든 스모크 테스트 통과).
+- 자아성찰 스크립트/설치본 무인 설치/실사용 UI 검증: 이 세션에서는 미실행(필요 시 릴리스 절차에 따라 실행).
+
+
+

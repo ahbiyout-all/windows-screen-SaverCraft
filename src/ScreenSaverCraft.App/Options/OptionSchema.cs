@@ -35,7 +35,8 @@ internal static class TemplateCatalog
         new(Templates.AiArt, "AI 아트", "✧", "AI가 제안한 색상과 문구의 빛 흐름"),
         new(Templates.ThreeDShape, "3D 도형", "◇", "깊이감 있게 회전하는 입체 도형"),
         new(Templates.ThreeDGalaxy, "3D 은하", "✺", "나선팔과 별 구름이 있는 입체 은하"),
-        new(Templates.ThreeDParticles, "3D 파티클", "✧", "3D 공간을 도는 입자 구름")
+        new(Templates.ThreeDParticles, "3D 파티클", "✧", "3D 공간을 도는 입자 구름"),
+        new(Templates.Planet, "행성", "◉", "고리와 위성이 있는 행성, 성운 배경")
     ];
 
     public static TemplateInfo Get(string id) => Items.FirstOrDefault(t => t.Id == id) ?? Items[0];
@@ -376,6 +377,27 @@ internal static class OptionSchema
                     new("ThreeDDepthFog", "깊이 안개", FieldType.Number, 0, 1, 0.05),
                     new("PrimaryColor", "주 색상", FieldType.Color),
                     new("SecondaryColor", "보조 색상", FieldType.Color),
+                    new("Trail", "잔상", FieldType.Number, 0, 1, 0.02)
+                ]);
+                break;
+            case Templates.Planet:
+                fields.InsertRange(0,
+                [
+                    new("Count", "별 개수", FieldType.Integer, 40, 500, 20),
+                    new("Speed", "흐름 속도", FieldType.Number, 0.1, 4, 0.1),
+                    new("Size", "별 크기", FieldType.Integer, 1, 12, 1),
+                    new("PlanetSize", "행성 크기", FieldType.Integer, 12, 45, 1),
+                    new("PlanetRings", "고리 표시", FieldType.Boolean),
+                    new("PlanetRingCount", "고리 수", FieldType.Integer, 1, 6, 1),
+                    new("PlanetRingTilt", "고리 기울기", FieldType.Number, 0.1, 0.9, 0.05),
+                    new("PlanetMoons", "위성 수", FieldType.Integer, 0, 4, 1),
+                    new("PlanetGlow", "대기 글로우", FieldType.Number, 0, 1, 0.05),
+                    new("PlanetClouds", "성운 밀도", FieldType.Number, 0, 1, 0.05),
+                    new("PlanetBands", "표면 띠", FieldType.Boolean),
+                    new("PlanetRotation", "자전 속도", FieldType.Number, 0, 2, 0.05),
+                    new("Palette", "성운 팔레트", FieldType.Text, Hint: "#RRGGBB를 쉼표로 구분"),
+                    new("PrimaryColor", "행성 색상", FieldType.Color),
+                    new("SecondaryColor", "고리·대기 색상", FieldType.Color),
                     new("Trail", "잔상", FieldType.Number, 0, 1, 0.02)
                 ]);
                 break;
