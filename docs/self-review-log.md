@@ -1,9 +1,9 @@
 # 기능별 자아성찰 1회 반복 로그
 
-- 실행 날짜: 2026-12-15 20:09:21
+- 실행 날짜: 2026-12-16 16:10:58
 - 반복 횟수: 1
 - 실패 건수: 0
-- 총 소요 시간: 37초
+- 총 소요 시간: 17초
 - 실사용 검증 생략: True
 - 실사용 검증 간격: 10라운드(초기 기능 수 13개에 대해서는 반복 시작부터 포함)
 - 실행한 실사용 스크립트: 없음
@@ -12,7 +12,7 @@
 
 | 라운드 | 기능 초점 | 정적 PASS/FAIL | 스모크 PASS/FAIL | 실사용 PASS/FAIL |
 | ---: | --- | ---: | ---: | ---: |
-| 1 | AI 자동 제작 | 299 / 0 | 325 / 0 | - |
+| 1 | AI 자동 제작 | 305 / 0 | 332 / 0 | - |
 
 모든 라운드에서 실패가 없었습니다.
 
@@ -528,3 +528,24 @@
 - `tests/realuse/Verify-Version.ps1`: PASS 23 / FAIL 0.
 - 레지스트리: `SCRNSAVE.EXE=Mystify.scr`, `ScreenSaveActive=1`, `ScreenSaveTimeOut=600` 확인. 비관리자 세션이라 System32 등록 UI는 미실행.
 
+## v1.36.0 재생목록·자동 저장·CI·회귀 테스트·오로라 최적화 (2026-12-16)
+
+### 변경 요약
+
+- 재생목록 모드: `ScreenSaverProject`에 템플릿 목록·간격·섞기 필드를 추가하고, `PlaylistRotation`(Core)으로 순환 순서를 계산해 런타임 창이 간격마다 템플릿 옵션을 전환합니다. 편집기 툴바의 **재생목록**(`PlaylistWindow`)에서 편집합니다.
+- 자동 저장·복구: `DraftStore`(Core)가 설정 JSON을 원자적으로 저장하고, 편집기가 30초마다 초안을 남기며 다음 실행 때 복구 여부를 묻습니다.
+- GitHub Actions: `ci.yml`(빌드·스모크), `release.yml`(태그 시 설치 프로그램·포터블 ZIP → 릴리스 초안) 추가.
+- 회귀 테스트: 대표 9개 템플릿의 고정 시드 렌더 지문(골든 장면)과 자동 대비 보정 최소 기준 검사 추가.
+- 성능: 오로라를 1/4 해상도 레이어에 그린 뒤 확대해 1080p 프레임 평균 약 378.58ms → 약 43.45ms(약 8.7배). `--bench-render`가 템플릿별 1080p 시간·할당량을 출력.
+
+### 검증
+
+- 빌드: `dotnet build "Windows Screen SaverCraft.slnx" -c Release -v quiet` 통과 (경고 0, 오류 0).
+- 스모크: `dotnet run --project 'tests\ScreenSaverCraft.SmokeTests\ScreenSaverCraft.SmokeTests.csproj' -c Release` 332개 통과, 실패 0.
+- 자아성찰 1라운드(-SkipRealuse): 정적 305개 통과, 실패 0. 로그 재작성 후 기존 이력과 본 섹션 복원.
+- 설치본 빌드: `build-installer.bat` 완료. Setup 129,562,671 bytes (1.36.0.0/1.36.0), 설치본 70,842,818 bytes (1.36.0.0/1.36.0).
+- 무인 설치: `/VERYSILENT /CLOSEAPPLICATIONS /NORESTART /SUPPRESSMSGBOXES` 성공(exit 0).
+- `tests/realuse/Verify-Version.ps1`: PASS 23 / FAIL 0.
+- `tests/realuse/Verify-EditorUI.ps1`: PASS 80 / FAIL 0 (재생목록 창 열기·UI·항목/간격/섞기 유지 검증 포함).
+- 레지스트리: `SCRNSAVE.EXE=Mystify.scr`, `ScreenSaveActive=1`, `ScreenSaveTimeOut=600` 확인. 비관리자 세션이라 System32 등록 UI는 미실행.
+- 성능 벤치(1080p, 30~60프레임 평균): 오로라 378.58ms → 43.45ms. 템플릿별 기준선은 `docs/PERFORMANCE.md` 참고.

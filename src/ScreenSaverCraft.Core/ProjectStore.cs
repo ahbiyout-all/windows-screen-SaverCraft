@@ -64,7 +64,7 @@ public static class ProjectStore
     }
 
     /// <summary>신뢰할 수 없는 설정에서 로드한 프로젝트를 최소한 사용 가능한 상태로 보정한다.</summary>
-    private static ScreenSaverProject Normalize(ScreenSaverProject project)
+    internal static ScreenSaverProject Normalize(ScreenSaverProject project)
     {
         project.Name ??= "새 화면보호기";
         project.Version ??= "1.0";
@@ -84,6 +84,7 @@ public static class ProjectStore
             project.Options.Template = Templates.Starfield;
         SanitizeNumbers(project.Options);
         NormalizeTemplateOptions(project);
+        NormalizePlaylist(project);
         project.CaptureCurrentTemplateOptions();
         return project;
     }
@@ -108,6 +109,28 @@ public static class ProjectStore
             cleaned[key] = snapshot;
         }
         project.TemplateOptions = cleaned;
+    }
+
+    /// <summary>재생목록 항목을 실제 템플릿 ID로 정리하고, 간격을 보정하며 옵션 스냅샷을 보장한다.</summary>
+    private static void NormalizePlaylist(ScreenSaverProject project)
+    {
+        project.PlaylistTemplates ??= [];
+        project.PlaylistTemplates = project.PlaylistTemplates
+            .Where(template => !string.IsNullOrWhiteSpace(template))
+            .Select(template => Templates.All.FirstOrDefault(t =>
+                string.Equals(t, template, StringComparison.OrdinalIgnoreCase)))
+            .Where(template => template is not null)
+            .Select(template => template!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (project.PlaylistSeconds < 5 || project.PlaylistSeconds > 3600)
+            project.PlaylistSeconds = 30;
+        // 재생목록에 들어간 템플릿도 옵션 스냅샷을 갖게 해 미디어 자산이 패키지에서 빠지지 않게 한다.
+        foreach (var template in project.PlaylistTemplates)
+        {
+            if (project.TemplateOptions.ContainsKey(template)) continue;
+            project.TemplateOptions[template] = new SaverOptions { Template = template };
+        }
     }
 
     /// <summary>워터마크 이미지는 내부 자산 파일 이름만 허용하고 경로가 섞인 값은 버린다.</summary>

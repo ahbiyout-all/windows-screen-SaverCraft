@@ -2,7 +2,7 @@
 
 Windows 화면보호기(`.scr`)를 만들고 등록하는 데스크톱 앱입니다. 템플릿을 선택하고 옵션을 조정한 뒤, 설정이 내장된 독립 실행형 `.scr` 파일로 내보낼 수 있습니다.
 
-- **현재 버전:** 1.35.0 ([Semantic Versioning 2.0.0](docs/VERSIONING.md) 준수)
+- **현재 버전:** 1.36.0 ([Semantic Versioning 2.0.0](docs/VERSIONING.md) 준수)
 - **문서:** [문서 목차](docs/README.md) · [변경 로그 / 패치노트](docs/CHANGELOG.md) · [릴리스 절차](docs/RELEASE.md)
 - 버전의 유일한 원본은 저장소 루트의 `VERSION` 파일입니다.
 
@@ -15,6 +15,8 @@ Windows 화면보호기(`.scr`)를 만들고 등록하는 데스크톱 앱입니
 - **작업 중 애니메이션**: AI 자동 제작·AI 미디어 생성·API 키 연결 확인·무료 AI 전체 연결 확인처럼 시간이 오래 걸리는 모달 작업 중에는 회전 스피너와 현재 진행 문구를 창 위에 표시합니다. 완료하면 자동으로 사라지며, 작업 중에도 닫기 버튼으로 취소할 수 있습니다.
 - **공통 후처리**: 블룸·비네트·그레인을 모든 템플릿에 선택적으로 적용합니다. 기본값은 0이라 기존 외형을 유지하고, 느린 장비에서는 해상도와 내부 품질을 자동으로 낮춰 부드럽게 재생합니다.
 - **실시간 미리보기**: 편집기에서 즉시 렌더링 확인, 전체화면 테스트 지원
+- **재생목록 모드**: 여러 템플릿을 재생목록에 담아 5~3600초 간격(순서 섞기 지원)으로 순환하는 화면보호기를 만들 수 있습니다. 각 템플릿은 마지막으로 저장한 옵션으로 재생됩니다.
+- **자동 저장·복구**: 편집 중인 프로젝트를 30초마다 초안으로 저장하고, 비정상 종료 후 다시 실행하면 복구 여부를 묻습니다.
 - **원형 색상 팔레트**: 색상 선택 창에서 색조 고리·채도 원·밝기 슬라이더로 색을 고르고, 원형으로 배치된 빠른 색상도 한 번에 선택
 - **미디어 관리**: 이미지/영상/GIF 가져오기, 순서 변경, 프로젝트 파일에 자산 포함
 - **독립형 `.scr` 내보내기**: 런타임 실행 파일 끝에 프로젝트 ZIP을 붙여 단일 파일로 배포
@@ -40,12 +42,17 @@ dotnet build "Windows Screen SaverCraft.slnx" -c Release
 # 검증
 dotnet run --project tests/ScreenSaverCraft.SmokeTests -c Release
 
+# 성능 프로파일링 (1080p/4K 효과 + 템플릿별 프레임 시간·할당량)
+dotnet run --project tests/ScreenSaverCraft.SmokeTests -c Release -- --bench-render 60
+
 # 단일 파일 .scr 게시 → publish\Windows Screen SaverCraft.scr
 powershell -ExecutionPolicy Bypass -File .\publish.ps1
 
 # 데스크톱 독립형 앱 + Inno Setup 설치 프로그램 자동 빌드
 build-installer.bat
 ```
+
+`.github/workflows/ci.yml`은 푸시·PR마다 빌드와 스모크 테스트를 실행하고, `release.yml`은 `v*` 태그에서 설치 프로그램과 포터블 ZIP을 만들어 릴리스 초안을 올립니다. 저장소에 포함되는 `.github` 폴더는 로컬 빌드에는 영향을 주지 않습니다.
 
 `build-installer.bat` 한 번으로 게시 → exe/scr 복제 → 아이콘 생성 → 샘플 복사 → Inno Setup 컴파일까지 수행하며, 결과물은 `installer\output\Windows Screen SaverCraft Setup.exe`입니다.
 

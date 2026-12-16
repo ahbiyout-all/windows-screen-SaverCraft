@@ -856,6 +856,92 @@ try {
         }
     }
 
+    # 0-3. 재생목록 창: 템플릿 추가·간격·섞기 저장, 다시 열었을 때 유지, 제거까지 확인한다.
+    $playlistButton = Find-ById $win 'PlaylistButton' ([System.Windows.Automation.ControlType]::Button)
+    Check ($null -ne $playlistButton) '재생목록 버튼 표시'
+    if ($playlistButton) {
+        $playlistCond = [System.Windows.Automation.AndCondition]::new(
+            $pidCond,
+            [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'PlaylistWindow'))
+        $openPlaylist = {
+            $playlistButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            # 소유된 모달 창은 데스크톱 루트가 아니라 편집기 창의 UIA 하위 트리에 나타난다.
+            Wait-For {
+                $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $playlistCond)
+            } 10000
+        }
+        $playlistWin = & $openPlaylist
+        Check ($null -ne $playlistWin) '재생목록 창 열림'
+        if ($playlistWin) {
+            $available = Find-ById $playlistWin 'PlaylistAvailableList' ([System.Windows.Automation.ControlType]::List)
+            $items = Find-ById $playlistWin 'PlaylistItemsList' ([System.Windows.Automation.ControlType]::List)
+            $addButton = Find-ById $playlistWin 'PlaylistAddButton' ([System.Windows.Automation.ControlType]::Button)
+            $intervalBox = Find-ById $playlistWin 'PlaylistIntervalBox' ([System.Windows.Automation.ControlType]::Edit)
+            $shuffleCheck = Find-ById $playlistWin 'PlaylistShuffleCheck' ([System.Windows.Automation.ControlType]::CheckBox)
+            $okButton = Find-ById $playlistWin 'PlaylistOkButton' ([System.Windows.Automation.ControlType]::Button)
+            Check ($null -ne $available -and $null -ne $items -and $null -ne $addButton -and
+                $null -ne $intervalBox -and $null -ne $shuffleCheck -and $null -ne $okButton) `
+                '재생목록 목록·버튼·간격·섞기 UI 표시'
+            if ($available -and $addButton -and $intervalBox -and $okButton) {
+                $firstAvailable = $available.FindFirst(
+                    [System.Windows.Automation.TreeScope]::Descendants,
+                    [System.Windows.Automation.PropertyCondition]::new(
+                        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                        [System.Windows.Automation.ControlType]::ListItem))
+                if ($firstAvailable) {
+                    $firstAvailable.GetCurrentPattern(
+                        [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+                }
+                $addButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                $intervalBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('15')
+                if ($shuffleCheck) {
+                    $shuffleCheck.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+                }
+                $okButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                Start-Sleep -Milliseconds 600
+                $reopened = & $openPlaylist
+                Check ($null -ne $reopened) '재생목록 창 다시 열림'
+                if ($reopened) {
+                    $itemsAgain = Find-ById $reopened 'PlaylistItemsList' ([System.Windows.Automation.ControlType]::List)
+                    $intervalAgain = Find-ById $reopened 'PlaylistIntervalBox' ([System.Windows.Automation.ControlType]::Edit)
+                    $shuffleAgain = Find-ById $reopened 'PlaylistShuffleCheck' ([System.Windows.Automation.ControlType]::CheckBox)
+                    $removeAgain = Find-ById $reopened 'PlaylistRemoveButton' ([System.Windows.Automation.ControlType]::Button)
+                    $okAgain = Find-ById $reopened 'PlaylistOkButton' ([System.Windows.Automation.ControlType]::Button)
+                    $countAgain = 0
+                    if ($itemsAgain) {
+                        $countAgain = @($itemsAgain.FindAll(
+                            [System.Windows.Automation.TreeScope]::Descendants,
+                            [System.Windows.Automation.PropertyCondition]::new(
+                                [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                                [System.Windows.Automation.ControlType]::ListItem))).Count
+                    }
+                    $intervalValue = if ($intervalAgain) {
+                        $intervalAgain.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+                    } else { '' }
+                    $shuffleState = if ($shuffleAgain) {
+                        $shuffleAgain.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState
+                    } else { 'Off' }
+                    Check ($countAgain -eq 1 -and $intervalValue -eq '15' -and "$shuffleState" -eq 'On') `
+                        '재생목록 항목·간격·섞기가 다시 열어도 유지'
+                    if ($itemsAgain -and $removeAgain -and $okAgain) {
+                        $firstItem = $itemsAgain.FindFirst(
+                            [System.Windows.Automation.TreeScope]::Descendants,
+                            [System.Windows.Automation.PropertyCondition]::new(
+                                [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                                [System.Windows.Automation.ControlType]::ListItem))
+                        if ($firstItem) {
+                            $firstItem.GetCurrentPattern(
+                                [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+                        }
+                        $removeAgain.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                        $okAgain.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                    }
+                }
+            }
+        }
+    }
+
     $logAfter = if (Test-Path $logPath) { (Get-Item $logPath).LastWriteTime } else { $null }
     Check ($logBefore -eq $logAfter) '오류 로그 미기록'
 }

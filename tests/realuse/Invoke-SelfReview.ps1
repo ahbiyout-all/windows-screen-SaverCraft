@@ -757,6 +757,19 @@ function Test-StaticInvariants {
         Assert ($fileVersion -match '^\d+\.\d+\.\d+') "설치본 제품 버전 형식 $fileVersion"
     }
 
+    Assert ((Test-Path (Join-Path $repo '.github\workflows\ci.yml')) -and
+            (Read-Text '.github\workflows\ci.yml') -match 'Smoke tests') 'GitHub Actions CI 빌드·스모크 워크플로'
+    Assert ((Test-Path (Join-Path $repo '.github\workflows\release.yml')) -and
+            (Read-Text '.github\workflows\release.yml') -match 'softprops/action-gh-release') 'GitHub Actions 릴리스 초안 워크플로'
+    Assert ((Read-Text 'src\ScreenSaverCraft.Core\ScreenSaverProject.cs') -match 'PlaylistTemplates' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Windows\RuntimeWindow.xaml.cs') -match 'PlaylistRotation' -and
+            (Test-Path (Join-Path $repo 'src\ScreenSaverCraft.App\Windows\PlaylistWindow.xaml'))) '재생목록 편집·런타임 순환 구현'
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml.cs') -match 'DraftStore\.Save' -and
+            (Read-Text 'src\ScreenSaverCraft.Core\DraftStore.cs') -match 'MaxDraftBytes') '자동 저장·복구 구현'
+    Assert ($smokeCode -match '재생목록 순환 순서' -and $smokeCode -match '자동 저장 초안 왕복' -and
+            $smokeCode -match '대표 템플릿 골든 장면 지문 유지') '재생목록·자동 저장·골든 테스트 스모크'
+    Assert ($renderEngineCode -match '_auroraLayer') '오로라 저해상도 레이어 최적화'
+
     $broken = @()
     Get-ChildItem -Recurse -Include *.md -Path $repo |
         Where-Object { $_.FullName -notmatch '\\(bin|obj|publish|installer)\\' } |

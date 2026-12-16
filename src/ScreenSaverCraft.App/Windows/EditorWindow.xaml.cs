@@ -8,6 +8,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Threading;
 
 namespace ScreenSaverCraft.App.Windows;
 
@@ -23,6 +24,7 @@ public partial class EditorWindow : Window
     private bool _loading = true;
     private bool _idleUpdating;
     private bool _idleInvalid;
+    private DispatcherTimer? _autoSaveTimer;
 
     public EditorWindow()
     {
@@ -40,12 +42,95 @@ public partial class EditorWindow : Window
         _loading = false;
         UpdateStatus();
         Closing += EditorWindow_Closing;
+        _autoSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        _autoSaveTimer.Tick += (_, _) => AutoSaveDraft();
+        _autoSaveTimer.Start();
+        Loaded += (_, _) => TryRecoverDraft();
+    }
+
+    /// <summary>자동 저장된 초안이 있으면 상태 표시줄에 복구 항목을 보여 준다(자동화를 막지 않도록 모달 없음).</summary>
+    private void TryRecoverDraft()
+    {
+        var when = DraftStore.LastWriteTime();
+        if (when is null || DraftStore.Load() is null)
+        {
+            DraftText.Visibility = Visibility.Collapsed;
+            return;
+        }
+        DraftText.Text = $"복구 가능한 자동 저장 초안 ({when.Value:yyyy-MM-dd HH:mm})";
+        DraftText.ToolTip = "클릭하면 저장하지 않은 작업을 복구하거나 초안을 지웁니다.";
+        DraftText.Visibility = Visibility.Visible;
+    }
+
+    private void DraftText_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        var draft = DraftStore.Load();
+        if (draft is null)
+        {
+            DraftText.Visibility = Visibility.Collapsed;
+            return;
+        }
+        if (MessageBox.Show("자동 저장된 작업을 복구할까요? 아니오를 누르면 초안을 지웁니다.",
+                "Windows Screen SaverCraft", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+        {
+            DraftStore.Clear();
+            DraftText.Visibility = Visibility.Collapsed;
+            return;
+        }
+        LoadProjectIntoEditor(draft, null, "자동 저장된 작업을 복구했습니다.", dirty: true);
+        DraftText.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>편집 중인 프로젝트를 주기적으로 초안에 남긴다. 실패해도 편집을 막지 않는다.</summary>
+    private void AutoSaveDraft()
+    {
+        if (!_dirty) return;
+        try
+        {
+            _project.CaptureCurrentTemplateOptions();
+            DraftStore.Save(_project);
+        }
+        catch
+        {
+            // 자동 저장 실패는 다음 주기에 다시 시도한다.
+        }
+    }
+
+    private void LoadProjectIntoEditor(ScreenSaverProject project, string? path, string status, bool dirty)
+    {
+        _project = project;
+        _currentFilePath = path;
+        _exportedPath = null;
+        var index = TemplateCatalog.Items.ToList().FindIndex(item => item.Id == _project.Options.Template);
+        _loading = true;
+        try
+        {
+            NameBox.Text = _project.Name;
+            SetIdleText(_project.IdleSeconds);
+            TemplateList.SelectedIndex = index;
+            OptionsPane.SetOptions(_project.Options);
+            PreviewView.Options = _project.Options;
+        }
+        finally
+        {
+            _loading = false;
+        }
+        PreviewView.Refresh();
+        _dirty = dirty;
+        UpdateStatus(status);
     }
 
     private void EditorWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (!ConfirmDiscard("종료하시겠습니까?")) e.Cancel = true;
-        else Application.Current.Shutdown();
+        if (!ConfirmDiscard("종료하시겠습니까?"))
+        {
+            e.Cancel = true;
+            return;
+        }
+        _autoSaveTimer?.Stop();
+        DraftStore.Clear();
+        Application.Current.Shutdown();
     }
 
     /// <summary>
@@ -194,6 +279,7 @@ public partial class EditorWindow : Window
     private void New_Click(object sender, RoutedEventArgs e)
     {
         if (!ConfirmDiscard("새 프로젝트로 바꾸시겠습니까?")) return;
+        DraftStore.Clear();
         _project = ScreenSaverProject.CreateDefault();
         _currentFilePath = null;
         _exportedPath = null;
@@ -233,6 +319,7 @@ public partial class EditorWindow : Window
             finally { _loading = false; }
             PreviewView.Refresh();
             _dirty = false;
+            DraftStore.Clear();
             UpdateStatus(index < 0
                 ? $"'{Path.GetFileName(dialog.FileName)}'을(를) 열었습니다. (알 수 없는 템플릿은 원본 값을 유지)"
                 : $"'{Path.GetFileName(dialog.FileName)}'을(를) 열었습니다.");
@@ -262,6 +349,7 @@ public partial class EditorWindow : Window
             ProjectStore.Save(_project, path);
             _currentFilePath = path;
             _dirty = false;
+            DraftStore.Clear();
             UpdateStatus($"'{Path.GetFileName(path)}'에 저장했습니다.");
         }
         catch (Exception ex)
@@ -334,6 +422,7 @@ public partial class EditorWindow : Window
         finally { _loading = false; }
         PreviewView.Refresh();
         _dirty = true;
+        DraftStore.Clear();
         var baseStatus = dialog.UsedFallback
             ? "AI 연결 대신 기본 프리셋으로 생성했습니다."
             : "AI가 프로젝트를 생성했습니다.";
@@ -387,10 +476,24 @@ public partial class EditorWindow : Window
         UpdateStatus($"AI가 생성한 {applied.AddedCount}개 미디어를 추가했습니다.{applied.Summary}");
     }
 
+    private void Playlist_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new PlaylistWindow(_project) { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+        _project.PlaylistTemplates = dialog.PlaylistTemplates.ToList();
+        _project.PlaylistSeconds = dialog.PlaylistSeconds;
+        _project.PlaylistShuffle = dialog.PlaylistShuffle;
+        MarkProjectChanged();
+        UpdateStatus(_project.PlaylistTemplates.Count > 1
+            ? $"재생목록 {_project.PlaylistTemplates.Count}종 · {_project.PlaylistSeconds}초 간격"
+            : "재생목록을 사용하지 않습니다.");
+    }
+
     private void Test_Click(object sender, RoutedEventArgs e)
     {
         // 전체화면 테스트에서는 실제 작업 세션을 잠그지 않는다.
-        new RuntimeWindow(_project.Options.Clone(), shutdownOnClose: false, allowLock: false).Show();
+        new RuntimeWindow(_project.Options.Clone(), shutdownOnClose: false, allowLock: false,
+            playlistSource: _project).Show();
     }
 
     private void Export_Click(object sender, RoutedEventArgs e)

@@ -3,14 +3,18 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Input;
+using System.Windows.Threading;
 
 namespace ScreenSaverCraft.App.Windows;
 
 /// <summary>OS가 /s로 호출하는 전체화면 화면보호기 창.</summary>
 public partial class RuntimeWindow : Window
 {
-    private readonly SaverOptions _options;
+    private SaverOptions _options;
     private readonly bool _allowLock;
+    private readonly bool _lockOnExit;
+    private readonly DispatcherTimer? _rotationTimer;
+    private PlaylistRotation? _rotation;
     // 생성자에서 미디어를 푸는 동안 유예 시간이 흐르지 않도록 창이 보인 뒤에 시작 시각을 잡는다.
     // null이면 아직 창이 렌더링되지 않았다는 뜻이며 이때 들어온 입력은 무시한다.
     private DateTime? _started;
@@ -19,12 +23,26 @@ public partial class RuntimeWindow : Window
 
     /// <param name="shutdownOnClose">/s 단독 실행일 때만 true. 편집기의 테스트 창은 false여야 닫아도 편집기가 유지된다.</param>
     /// <param name="allowLock">종료 시 잠금을 실제로 수행할지 여부. 편집기 테스트 창은 false.</param>
-    public RuntimeWindow(SaverOptions? options = null, bool shutdownOnClose = true, bool allowLock = true)
+    public RuntimeWindow(SaverOptions? options = null, bool shutdownOnClose = true, bool allowLock = true,
+        ScreenSaverProject? playlistSource = null)
     {
         InitializeComponent();
         _allowLock = allowLock;
-        _options = options ?? RuntimeProjectLoader.Load().Options;
+        var project = playlistSource ?? (options is null ? RuntimeProjectLoader.Load() : null);
+        _options = options ?? project!.Options;
+        _lockOnExit = allowLock && _options.LockOnExit;
         View.Options = _options;
+        if (project is { } playlist && playlist.PlaylistTemplates.Count > 1)
+        {
+            _rotation = new PlaylistRotation(playlist.PlaylistTemplates, playlist.PlaylistShuffle);
+            _rotationTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromSeconds(Math.Clamp(playlist.PlaylistSeconds, 5, 3600))
+            };
+            _rotationTimer.Tick += (_, _) => RotateTemplate(playlist);
+            Loaded += (_, _) => _rotationTimer.Start();
+            Closed += (_, _) => _rotationTimer.Stop();
+        }
 
         Left = SystemParameters.VirtualScreenLeft;
         Top = SystemParameters.VirtualScreenTop;
@@ -99,11 +117,24 @@ public partial class RuntimeWindow : Window
         // Closing/Deactivated가 겹쳐 중복 Close되면 "창을 닫는 중" 예외가 나고 앱 전체가 종료될 수 있다.
         if (_closing) return;
         _closing = true;
-        if (_allowLock && _options.LockOnExit)
+        if (_lockOnExit)
         {
             try { LockWorkStation(); } catch { /* 잠금 실패 시 그냥 종료 */ }
         }
         try { Close(); } catch { /* 이미 닫히는 중이면 무시 */ }
+    }
+
+    /// <summary>재생목록의 다음 템플릿으로 전환한다. 저장된 템플릿 옵션이 없으면 기본값을 쓴다.</summary>
+    private void RotateTemplate(ScreenSaverProject project)
+    {
+        if (_closing || _rotation is null) return;
+        var template = _rotation.Next();
+        if (template is null) return;
+        var next = project.GetTemplateOptions(template);
+        next.LockOnExit = _options.LockOnExit;
+        next.MaxFps = _options.MaxFps;
+        _options = next;
+        View.Options = next;
     }
 
     [DllImport("user32.dll")]

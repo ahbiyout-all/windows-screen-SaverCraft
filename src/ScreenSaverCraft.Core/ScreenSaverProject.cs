@@ -21,6 +21,15 @@ public sealed class ScreenSaverProject
     public Dictionary<string, SaverOptions> TemplateOptions { get; set; } =
         new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>화면보호기가 순환 표시할 템플릿 ID 목록. 비어 있으면 현재 템플릿만 표시한다.</summary>
+    public List<string> PlaylistTemplates { get; set; } = [];
+
+    /// <summary>재생목록 항목을 바꾸는 간격(초).</summary>
+    public int PlaylistSeconds { get; set; } = 30;
+
+    /// <summary>재생목록을 순환마다 섞어서 재생할지 여부.</summary>
+    public bool PlaylistShuffle { get; set; } = false;
+
     public static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,

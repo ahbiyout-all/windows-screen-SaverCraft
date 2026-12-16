@@ -24,6 +24,10 @@
                         AutomationProperties.AutomationId="MediaGenerateButton" />
                 <Separator />
                 <Button x:Name="TestButton" Content="전체화면 테스트" Click="Test_Click" Background="{DynamicResource ButtonBrush}" />
+                <Button x:Name="PlaylistButton" Content="재생목록" Click="Playlist_Click" Background="{DynamicResource ButtonBrush}"
+                        AutomationProperties.AutomationId="PlaylistButton"
+                        ToolTip="여러 템플릿을 일정 간격으로 순환하는 재생목록을 편집합니다" />
+
                 <Button x:Name="ExportButton" Content=".scr 내보내기" Click="Export_Click" Background="{DynamicResource ButtonBrush}" />
                 <Separator />
                 <Button x:Name="ApplyButton" Content="Windows에 적용" Click="Apply_Click" Background="{DynamicResource ButtonBrush}" />
@@ -77,6 +81,10 @@
         <StatusBar DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}">
             <StatusBarItem DockPanel.Dock="Right">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="DraftText" Margin="0,0,8,0" VerticalAlignment="Center" Visibility="Collapsed"
+                               Foreground="{DynamicResource AccentBrush}" Cursor="Hand"
+                               MouseLeftButtonUp="DraftText_Click"
+                               AutomationProperties.AutomationId="DraftText" />
                     <TextBlock x:Name="RegistrationText" Margin="0,0,8,0" VerticalAlignment="Center"
                                Foreground="{DynamicResource MutedTextBrush}" Cursor="Hand"
                                MouseLeftButtonUp="RegistrationText_Click"

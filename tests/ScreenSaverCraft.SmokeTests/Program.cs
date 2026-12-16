@@ -108,6 +108,30 @@ if (args.Length >= 1 && args[0] == "--bench-render")
                 $"평균 {average:F2}ms ({1000 / Math.Max(0.01, average):F1}fps)");
         }
     }
+
+    // 전체 템플릿 프로파일링: 1080p에서 템플릿별 평군 프레임 시간과 프레임당 할당량을 출력한다.
+    Console.WriteLine();
+    Console.WriteLine("템플릿별 1920x1080 (프레임 30개)");
+    foreach (var template in Templates.All)
+    {
+        var benchOptions = ScreenSaverProject.CreateDefault(template).Options;
+        using var benchEngine = new ScreenSaverCraft.App.Rendering.RenderEngine();
+        benchEngine.Seed(1701);
+        using var benchBitmap = new SKBitmap(1920, 1080, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var benchCanvas = new SKCanvas(benchBitmap);
+        for (var warmup = 0; warmup < 3; warmup++)
+            benchEngine.Render(benchCanvas, 1920, 1080, benchOptions, warmup * 16);
+        GC.Collect();
+        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+        var benchWatch = System.Diagnostics.Stopwatch.StartNew();
+        for (var frame = 0; frame < 30; frame++)
+            benchEngine.Render(benchCanvas, 1920, 1080, benchOptions, 1000 + frame * 33);
+        benchWatch.Stop();
+        var allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        var frameAverage = benchWatch.Elapsed.TotalMilliseconds / 30;
+        Console.WriteLine($"{template,-14} 평군 {frameAverage,7:F2}ms ({1000 / Math.Max(0.01, frameAverage),6:F1}fps) " +
+            $"할당 {allocatedBytes / 1024.0 / 1024.0 / 30,7:F2}MB/프레임");
+    }
     return 0;
 }
 
@@ -314,6 +338,38 @@ try
           perTemplateLoaded.TemplateOptions.TryGetValue(Templates.ClockText, out var savedClock) &&
           savedClock.Text == "시계 전용 문구" && savedClock.Count == 333,
         "템플릿별 옵션이 프로젝트 파일에 저장·복원");
+    var playlistProject = ScreenSaverProject.CreateDefault(Templates.Starfield);
+    playlistProject.PlaylistTemplates = [Templates.Planet, Templates.ClockText, "unknown"];
+    playlistProject.PlaylistSeconds = 45;
+    playlistProject.PlaylistShuffle = true;
+    var playlistPath = Path.Combine(work, "playlist.ssproj");
+    ProjectStore.Save(playlistProject, playlistPath);
+    var playlistLoaded = ProjectStore.Load(playlistPath);
+    Check(playlistLoaded.PlaylistTemplates.SequenceEqual([Templates.Planet, Templates.ClockText]) &&
+          playlistLoaded.PlaylistSeconds == 45 && playlistLoaded.PlaylistShuffle &&
+          playlistLoaded.TemplateOptions.ContainsKey(Templates.Planet),
+        "재생목록이 프로젝트 파일에 저장·복원되고 알 수 없는 템플릿은 제외");
+
+    var rotation = new PlaylistRotation([Templates.Planet, Templates.Starfield, "unknown"], shuffle: false, new Random(7));
+    Check(rotation.Count == 2 && rotation.Next() == Templates.Planet &&
+          rotation.Next() == Templates.Starfield && rotation.Next() == Templates.Planet,
+        "재생목록 순환 순서");
+    var shuffledRotation = new PlaylistRotation(
+        [Templates.Planet, Templates.Starfield, Templates.Snow], shuffle: true, new Random(7));
+    var firstCycle = new[] { shuffledRotation.Next(), shuffledRotation.Next(), shuffledRotation.Next() }
+        .ToHashSet();
+    Check(firstCycle.Count == 3, "재생목록 섞기 한 순환은 중복 없이 모든 항목 포함");
+
+    var draftPath = Path.Combine(work, "autosave.ssproj.json");
+    var draftProject = ScreenSaverProject.CreateDefault(Templates.Planet);
+    draftProject.Name = "자동 저장 초안";
+    DraftStore.Save(draftProject, draftPath);
+    var draftLoaded = DraftStore.Load(draftPath);
+    Check(draftLoaded?.Name == "자동 저장 초안" && draftLoaded.Options.Template == Templates.Planet,
+        "자동 저장 초안 왕복");
+    DraftStore.Clear(draftPath);
+    Check(DraftStore.Load(draftPath) is null, "자동 저장 초안 지우기");
+
     Check(perTemplateLoaded.ApplyTemplateOptions(Templates.ClockText) &&
           perTemplateLoaded.Options.Text == "시계 전용 문구" &&
           perTemplateLoaded.ApplyTemplateOptions(Templates.Slideshow) &&
@@ -2396,6 +2452,41 @@ try
     using (var wordNormal = ClockBitmap(o => { }, "word"))
     using (var wordPlain = ClockBitmap(o => { o.WordUnderline = false; o.WordSecondsDot = false; }, "word"))
         Check(CountDiff(wordNormal, wordPlain) > 3, "워드 밑줄·초 점 옵션이 렌더에 반영됨");
+    // 골든 장면 지문: 결정적 렌더 결과가 기준에서 크게 벗어나면 회귀다.
+    var goldenScenes = new (string Template, string Expected)[]
+    {
+        (Templates.Starfield, "NPPPONIJPPPPPPPNNPPPPPPPGOPPPPPPLLIPPPPP"),
+        (Templates.Bubbles, "KGNKHLLFEJONLIMJLMHAJAAILNHAKKGNLLIGAIMH"),
+        (Templates.Particles, "AGHCKIAAAAKMJGGAADJOPNGAAJLMLHHAAAIHIHAA"),
+        (Templates.Aurora, "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPMNNMMNNM"),
+        (Templates.Snow, "DGHHADIIIKJIGEKKPPPPPPPPPPPPPPPPPPPPPPPP"),
+        (Templates.ThreeDShape, "AAAAAAAAAALPPMAAAAPPPPAAAAHNOHAAAAAAAAAA"),
+        (Templates.ThreeDGalaxy, "AAAAAAAAAACGDAAAAAFKKCAAAAAFEAAAAAAAAAAA"),
+        (Templates.ThreeDParticles, "AAAAAAAAAAAHHCAAAAFKIGAAAACIIAAAAAAAAAAA"),
+        (Templates.Planet, "AIMMDEFDHPPPPPPIFPPPPPPOEGPPPPPLFELPPEGC")
+    };
+    var goldenOk = true;
+    foreach (var (template, expected) in goldenScenes)
+    {
+        var goldenOptions = ScreenSaverProject.CreateDefault(template).Options;
+        var actual = SceneFingerprint(goldenOptions);
+        if (actual == expected) continue;
+        goldenOk = false;
+        Console.WriteLine($"골든 불일치 {template}: {actual} != {expected}");
+    }
+    Check(goldenOk, "대표 템플릿 골든 장면 지문 유지");
+
+    // 어두운 배경에서도 자동 대비 보정이 최소 대비를 지킨다.
+    var contrastOk = true;
+    foreach (var background in new[] { "#000000", "#05070F", "#101820", "#1A1A2E", "#808080", "#FFFFFF" })
+        foreach (var foreground in new[] { "#000000", "#111111", "#333333", "#4FC3F7", "#FF4081", "#FFFFFF" })
+        {
+            var bg = SKColor.Parse(background);
+            var fg = SKColor.Parse(foreground);
+            var adjusted = ScreenSaverCraft.App.Rendering.RenderEngine.EnsureTextContrast(fg, bg);
+            contrastOk &= ScreenSaverCraft.App.Rendering.RenderEngine.ContrastRatio(adjusted, bg) >= 2.99;
+        }
+    Check(contrastOk, "어두운 배경에서도 자동 대비 보정이 최소 대비 유지");
 
     var autoAnalog = ScreenSaverProject.CreateDefault(Templates.ClockText).Options;
     autoAnalog.ClockDesign = "auto";
@@ -3285,6 +3376,32 @@ static SKBitmap RenderBitmap(SaverOptions options, long nowMs, int width = 320, 
     }
     engine.Dispose();
     return bitmap;
+}
+
+static string SceneFingerprint(SaverOptions options, int frames = 60, int seed = 1701)
+{
+    var engine = new ScreenSaverCraft.App.Rendering.RenderEngine();
+    engine.Seed(seed);
+    using var bitmap = new SKBitmap(320, 200, SKColorType.Bgra8888, SKAlphaType.Premul);
+    using var canvas = new SKCanvas(bitmap);
+    for (var frame = 0; frame < frames; frame++)
+        engine.Render(canvas, 320, 200, options, 10_000 + frame * 50);
+    canvas.Flush();
+    var buckets = new StringBuilder();
+    const int columns = 8;
+    const int rows = 5;
+    for (var row = 0; row < rows; row++)
+        for (var column = 0; column < columns; column++)
+        {
+            var lit = 0;
+            for (var y = row * bitmap.Height / rows; y < (row + 1) * bitmap.Height / rows; y += 2)
+                for (var x = column * bitmap.Width / columns; x < (column + 1) * bitmap.Width / columns; x += 2)
+                    if (Luminance(bitmap.GetPixel(x, y)) > 32) lit++;
+            // 희소한 별·입자 장면도 구분되도록 밝은 픽셀 수를 로그 스케일로 묶는다.
+            buckets.Append((char)('A' + Math.Clamp((int)Math.Round(Math.Log2(lit + 1) * 2), 0, 15)));
+        }
+    engine.Dispose();
+    return buckets.ToString();
 }
 
 static double Luminance(SKColor color) => (color.Red + color.Green + color.Blue) / 3.0;

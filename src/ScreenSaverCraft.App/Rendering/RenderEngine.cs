@@ -48,6 +48,7 @@ internal sealed class RenderEngine : IDisposable
     private readonly List<Vec3> _threeDDustPoints = [];
     private readonly List<SKBitmap> _threeDGlowSprites = [];
     private string _threeDKind = "torus";
+    private SKBitmap? _auroraLayer;
     private SKBitmap? _background;
     private SKBitmap? _bubbleSpriteA;
     private SKBitmap? _bubbleSpriteB;
@@ -198,6 +199,8 @@ internal sealed class RenderEngine : IDisposable
     /// <summary>창이 닫힐 때 캐시된 SkiaSharp 리소스를 즉시 해제한다. 해제 후에도 Reset하면 다시 사용할 수 있다.</summary>
     public void Dispose()
     {
+        _auroraLayer?.Dispose();
+        _auroraLayer = null;
         _background?.Dispose();
         _background = null;
         _slideBlurCache?.Dispose();
@@ -2425,16 +2428,44 @@ internal sealed class RenderEngine : IDisposable
             [ParseColor(o.PrimaryColor, SKColors.Green), ParseColor(o.SecondaryColor, SKColors.Cyan)]);
         var bands = Math.Clamp(o.Count, 2, 16);
         var seconds = nowMs / 1000.0 * Math.Max(0.1, o.Speed);
-        var amplitude = Math.Max(8, h * 0.1 * o.Spread);
-        var stroke = Math.Max(12f, Math.Min(w, h) / (float)(bands + 2) * 1.6f);
-        using var blur = o.AuroraGlow > 0.01
-            ? SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 4 + 18 * (float)o.AuroraGlow) : null;
+
+        // 큰 스트로크에 MaskFilter를 걸면 4K CPU 래스터에서 프레임당 수백 ms가 걸린다.
+        // 오로라는 부드러운 영역만 그리므로 1/4 해상도 레이어에 그린 뒤 확대해 비용을 크게 줄인다.
+        var hasGlow = o.AuroraGlow > 0.01;
+        var layerScale = hasGlow ? 0.25f : 1f;
+        var lw = Math.Max(1, (int)Math.Round(w * layerScale));
+        var lh = Math.Max(1, (int)Math.Round(h * layerScale));
+        using var blur = hasGlow
+            ? SKMaskFilter.CreateBlur(SKBlurStyle.Normal, (4 + 18 * (float)o.AuroraGlow) * layerScale)
+            : null;
+
+        SKCanvas target;
+        SKCanvas? layerCanvas = null;
+        if (!hasGlow)
+        {
+            target = canvas;
+        }
+        else
+        {
+            if (_auroraLayer is null || _auroraLayer.Width != lw || _auroraLayer.Height != lh)
+            {
+                _auroraLayer?.Dispose();
+                _auroraLayer = new SKBitmap(lw, lh, SKColorType.Bgra8888, SKAlphaType.Premul);
+            }
+            layerCanvas = new SKCanvas(_auroraLayer);
+            layerCanvas.Clear(SKColors.Transparent);
+            target = layerCanvas;
+        }
+
+        var amplitude = Math.Max(8 * layerScale, lh * 0.1 * o.Spread);
+        var stroke = Math.Max(12f * layerScale, Math.Min(lw, lh) / (float)(bands + 2) * 1.6f);
+        var step = Math.Max(2, (int)Math.Round(24 * layerScale));
 
         for (var b = 0; b < bands; b++)
         {
             var color = palette[b % palette.Length];
             var phase = b * 0.7;
-            var baseY = (float)(h * (0.22 + 0.56 * b / Math.Max(1, bands - 1)));
+            var baseY = (float)(lh * (0.22 + 0.56 * b / Math.Max(1, bands - 1)));
             using var shader = SKShader.CreateLinearGradient(
                 new SKPoint(0, baseY - stroke), new SKPoint(0, baseY + stroke),
                 [WithAlpha(color, 0), WithAlpha(color, 50), WithAlpha(color, 0)],
@@ -2445,21 +2476,21 @@ internal sealed class RenderEngine : IDisposable
                 StrokeWidth = stroke, Shader = shader, MaskFilter = blur
             };
             using var builder = new SKPathBuilder();
-            for (var x = 0; x <= w + 24; x += 24)
+            for (var x = 0; x <= lw + step; x += step)
             {
-                var normalized = x / (double)w;
+                var normalized = x / (double)lw;
                 var wave = Math.Sin(normalized * Math.PI * 2 * (1.2 + b * 0.07) + seconds + phase) * amplitude
                     + Math.Sin(normalized * Math.PI * 5 - seconds * 0.7 + phase) * amplitude * 0.35;
                 if (x == 0) builder.MoveTo(x, (float)(baseY + wave));
                 else builder.LineTo(x, (float)(baseY + wave));
             }
             using var path = builder.Detach();
-            canvas.DrawPath(path, paint);
+            target.DrawPath(path, paint);
         }
 
         if (o.AuroraReflection)
         {
-            var horizon = (float)(h * 0.78);
+            var horizon = (float)(lh * 0.78);
             using var reflection = new SKPaint
             {
                 IsAntialias = true, Style = SKPaintStyle.Stroke,
@@ -2471,18 +2502,25 @@ internal sealed class RenderEngine : IDisposable
                 var phase = b * 0.7;
                 reflection.Color = WithAlpha(color, (byte)Math.Clamp(26 + o.AuroraGlow * 30, 0, 255));
                 using var builder = new SKPathBuilder();
-                for (var x = 0; x <= w + 24; x += 24)
+                for (var x = 0; x <= lw + step; x += step)
                 {
-                    var normalized = x / (double)w;
+                    var normalized = x / (double)lw;
                     var wave = Math.Sin(normalized * Math.PI * 2 * (1.2 + b * 0.07) + seconds + phase) * amplitude * 0.45
                         + Math.Sin(normalized * Math.PI * 5 - seconds * 0.7 + phase) * amplitude * 0.16;
-                    var y = horizon + (float)(wave * 0.6) + (h - horizon) * 0.08f * (b % 3);
+                    var y = horizon + (float)(wave * 0.6) + (lh - horizon) * 0.08f * (b % 3);
                     if (x == 0) builder.MoveTo(x, y);
                     else builder.LineTo(x, y);
                 }
                 using var path = builder.Detach();
-                canvas.DrawPath(path, reflection);
+                target.DrawPath(path, reflection);
             }
+        }
+
+        if (layerCanvas is not null)
+        {
+            canvas.DrawBitmap(_auroraLayer!, new SKRect(0, 0, w, h),
+                new SKSamplingOptions(SKFilterMode.Linear), null!);
+            layerCanvas.Dispose();
         }
     }
 
@@ -2831,7 +2869,7 @@ internal sealed class RenderEngine : IDisposable
     /// 글자색이 배경과 너무 비슷하면 대비비를 최소 3:1까지 끌어올린다.
     /// 저장된 옵션은 바꾸지 않고 렌더링할 때만 밝은 쪽 또는 어두운 쪽으로 보정한다.
     /// </summary>
-    private static SKColor EnsureTextContrast(SKColor foreground, SKColor background, double minimumRatio = 3.0)
+    internal static SKColor EnsureTextContrast(SKColor foreground, SKColor background, double minimumRatio = 3.0)
     {
         if (ContrastRatio(foreground, background) >= minimumRatio) return foreground;
         var target = ContrastRatio(SKColors.White, background) >= ContrastRatio(SKColors.Black, background)
@@ -2845,7 +2883,7 @@ internal sealed class RenderEngine : IDisposable
         return WithAlpha(target, foreground.Alpha);
     }
 
-    private static double ContrastRatio(SKColor first, SKColor second)
+    internal static double ContrastRatio(SKColor first, SKColor second)
     {
         var lighter = Math.Max(RelativeLuminance(first), RelativeLuminance(second));
         var darker = Math.Min(RelativeLuminance(first), RelativeLuminance(second));
