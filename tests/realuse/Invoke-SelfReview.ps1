@@ -780,6 +780,20 @@ function Test-StaticInvariants {
     Assert ($smokeCode -match '텍스트 AI 설정 DPAPI 암호화 왕복' -and
             $smokeCode -match '사용자 텍스트 AI 인증 헤더 전송·본문 미포함') '텍스트 AI 설정·인증 스모크'
 
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Update\UpdateService.cs') -match 'https://api\.github\.com/repos/' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Update\UpdateService.cs') -match 'Owner = "ahbiyout-all"' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Update\UpdateService.cs') -match 'Repository = "windows-screen-SaverCraft"' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Update\UpdateService.cs') -match 'UriSchemeHttps') '업데이트 확인 HTTPS API'
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Update\UpdateService.cs') -match 'SHA256' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Update\UpdateService.cs') -match 'AssetSha256' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Update\UpdateService.cs') -match 'MaxDownloadBytes') '업데이트 자산 해시·크기 검증'
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml') -match 'AppVersionText' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml') -match 'UpdateButton') '하단 버전 표시·업데이트 버튼'
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml.cs') -match 'ShouldAutoCheck' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml.cs') -match 'DownloadAsync') '자동 확인·업데이트 다운로드'
+    Assert ($smokeCode -match '업데이트 버전 비교' -and $smokeCode -match '업데이트 릴리스 자산 선택' -and
+            $smokeCode -match '업데이트 SHA-256 불일치 거부') '업데이트 확인·검증 스모크'
+
     $broken = @()
     Get-ChildItem -Recurse -Include *.md -Path $repo |
         Where-Object { $_.FullName -notmatch '\\(bin|obj|publish|installer)\\' } |

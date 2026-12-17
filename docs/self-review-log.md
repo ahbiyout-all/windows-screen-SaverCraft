@@ -1,9 +1,9 @@
 # 기능별 자아성찰 1회 반복 로그
 
-- 실행 날짜: 2026-12-17 10:56:44
+- 실행 날짜: 2026-12-17 12:21:42
 - 반복 횟수: 1
 - 실패 건수: 0
-- 총 소요 시간: 15초
+- 총 소요 시간: 14초
 - 실사용 검증 생략: True
 - 실사용 검증 간격: 10라운드(초기 기능 수 13개에 대해서는 반복 시작부터 포함)
 - 실행한 실사용 스크립트: 없음
@@ -12,7 +12,7 @@
 
 | 라운드 | 기능 초점 | 정적 PASS/FAIL | 스모크 PASS/FAIL | 실사용 PASS/FAIL |
 | ---: | --- | ---: | ---: | ---: |
-| 1 | AI 자동 제작 | 310 / 0 | 335 / 0 | - |
+| 1 | AI 자동 제작 | 315 / 0 | 344 / 0 | - |
 
 모든 라운드에서 실패가 없었습니다.
 
@@ -526,6 +526,7 @@
 - 설치본 빌드: `build-installer.bat` 완료. Setup 129,553,215 bytes (1.35.0.0/1.35.0), publish exe/scr 70,838,114 bytes (1.35.0.0/1.35.0).
 - 무인 설치: `/VERYSILENT /CLOSEAPPLICATIONS /NORESTART /SUPPRESSMSGBOXES` 성공(exit 0). 설치본 `%LOCALAPPDATA%\Programs\Windows Screen SaverCraft\Windows Screen SaverCraft.exe` 1.35.0.0/1.35.0 확인.
 - `tests/realuse/Verify-Version.ps1`: PASS 23 / FAIL 0.
+- `tests/realuse/Verify-EditorUI.ps1`: PASS 82 / FAIL 0 (하단 버전 표시·업데이트 버튼 포함).
 - 레지스트리: `SCRNSAVE.EXE=Mystify.scr`, `ScreenSaveActive=1`, `ScreenSaveTimeOut=600` 확인. 비관리자 세션이라 System32 등록 UI는 미실행.
 
 ## v1.36.0 재생목록·자동 저장·CI·회귀 테스트·오로라 최적화 (2026-12-16)
@@ -568,4 +569,23 @@
 - 무인 설치: `/VERYSILENT /CLOSEAPPLICATIONS /NORESTART /SUPPRESSMSGBOXES` 성공(exit 0).
 - `tests/realuse/Verify-Version.ps1`: PASS 23 / FAIL 0.
 - 텍스트 AI 설정 창 UI 확인: 모든 컨트롤 표시·취소 닫힘 통과.
+- 레지스트리: `SCRNSAVE.EXE=Mystify.scr`, `ScreenSaveActive=1`, `ScreenSaveTimeOut=600` 확인.
+
+## v1.38.0 하단 버전 표시·자동 업데이트 (2026-12-17)
+
+### 변경 요약
+
+- 편집기 상태 표시줄에 앱 버전(`AppVersionText`)과 **업데이트 확인** 버튼을 추가했습니다.
+- `UpdateService`가 GitHub Releases API로 최신 버전을 확인하고, 설치 파일 자산을 골라 내려받은 뒤 크기와 SHA-256 digest를 검증합니다. 검증 전에는 `.part` 파일에 쓰고 성공 시에만 최종 이름으로 바꿉니다.
+- 시작 시 하루 한 번 자동 확인하고, 새 버전이 있으면 버튼이 `vX.Y.Z 업데이트`로 바뀝니다. 다운로드 진행률은 상태 표시줄에 표시합니다.
+- 업데이트 설치 전 저장하지 않은 변경 사항을 경고하고, 검증된 설치 파일을 Inno Setup 무인 인수로 실행한 뒤 앱을 종료합니다.
+
+### 검증
+
+- 빌드: `dotnet build "Windows Screen SaverCraft.slnx" -c Release -v quiet` 통과 (경고 0, 오류 0).
+- 스모크: `dotnet run --project 'tests\ScreenSaverCraft.SmokeTests\ScreenSaverCraft.SmokeTests.csproj' -c Release` 344개 통과, 실패 0.
+- 자아성찰 1라운드(-SkipRealuse): 정적 315개 통과, 실패 0. 로그 재작성 후 기존 이력과 본 섹션 복원.
+- 설치본 빌드: `build-installer.bat` 완료. Setup 129,589,122 bytes (1.38.0.0/1.38.0), 설치본 70,856,043 bytes (1.38.0.0/1.38.0).
+- 무인 설치: `/VERYSILENT /CLOSEAPPLICATIONS /NORESTART /SUPPRESSMSGBOXES` 성공(exit 0).
+- `tests/realuse/Verify-Version.ps1`: PASS 23 / FAIL 0.
 - 레지스트리: `SCRNSAVE.EXE=Mystify.scr`, `ScreenSaveActive=1`, `ScreenSaveTimeOut=600` 확인.

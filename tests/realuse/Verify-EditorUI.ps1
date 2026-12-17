@@ -171,6 +171,11 @@ try {
 
     # 0-1. Windows 화면 보호기 목록 등록·제거 컨트롤이 상태 표시줄에 있어야 한다.
     #      실제 등록은 관리자 권한(UAC) 확인이 필요하므로 자동 검증에서는 표시만 확인한다.
+    $versionText = Find-ById $win 'AppVersionText' ([System.Windows.Automation.ControlType]::Text)
+    $updateButton = Find-ById $win 'UpdateButton' ([System.Windows.Automation.ControlType]::Button)
+    Check ($null -ne $versionText -and $versionText.Current.Name -match '^v\d+\.\d+\.\d+$') '하단 앱 버전 표시'
+    Check ($null -ne $updateButton) '업데이트 버튼 표시'
+
     $registrationText = Find-ById $win 'RegistrationText' ([System.Windows.Automation.ControlType]::Text)
     Check ($null -ne $registrationText -and $registrationText.Current.Name -match '화면 보호기 목록') `
         '상태 표시줄에 화면 보호기 목록 등록 상태 표시'

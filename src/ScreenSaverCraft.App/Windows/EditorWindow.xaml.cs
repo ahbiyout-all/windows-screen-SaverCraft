@@ -2,7 +2,9 @@ using ScreenSaverCraft.App.MediaAi;
 using ScreenSaverCraft.App.Options;
 using ScreenSaverCraft.Core;
 using Microsoft.Win32;
+using ScreenSaverCraft.App.Update;
 using System.Diagnostics;
+using System.Net.Http;
 using System.Globalization;
 using System.IO;
 using System.Windows;
@@ -25,6 +27,10 @@ public partial class EditorWindow : Window
     private bool _idleUpdating;
     private bool _idleInvalid;
     private DispatcherTimer? _autoSaveTimer;
+    private static readonly HttpClient UpdateClient = new() { Timeout = TimeSpan.FromSeconds(30) };
+    private UpdateInfo? _availableUpdate;
+    private bool _updateBusy;
+    private bool _updating;
 
     public EditorWindow()
     {
@@ -46,6 +52,8 @@ public partial class EditorWindow : Window
         _autoSaveTimer.Tick += (_, _) => AutoSaveDraft();
         _autoSaveTimer.Start();
         Loaded += (_, _) => TryRecoverDraft();
+        AppVersionText.Text = "v" + UpdateService.FormatVersion(UpdateService.CurrentVersion());
+        Loaded += async (_, _) => await AutoCheckForUpdatesAsync();
     }
 
     /// <summary>자동 저장된 초안이 있으면 상태 표시줄에 복구 항목을 보여 준다(자동화를 막지 않도록 모달 없음).</summary>
@@ -123,6 +131,11 @@ public partial class EditorWindow : Window
 
     private void EditorWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        if (_updating)
+        {
+            _autoSaveTimer?.Stop();
+            return;
+        }
         if (!ConfirmDiscard("종료하시겠습니까?"))
         {
             e.Cancel = true;
@@ -474,6 +487,91 @@ public partial class EditorWindow : Window
         PreviewView.Refresh();
         MarkProjectChanged();
         UpdateStatus($"AI가 생성한 {applied.AddedCount}개 미디어를 추가했습니다.{applied.Summary}");
+    }
+
+    /// <summary>하루에 한 번만 새 버전을 조용히 확인한다.</summary>
+    private async Task AutoCheckForUpdatesAsync()
+    {
+        if (!UpdateService.ShouldAutoCheck(UpdateService.LastCheckPath, DateTimeOffset.Now, TimeSpan.FromHours(24)))
+            return;
+        await CheckForUpdatesAsync(manual: false);
+    }
+
+    private async Task CheckForUpdatesAsync(bool manual)
+    {
+        if (_updateBusy) return;
+        _updateBusy = true;
+        UpdateButton.IsEnabled = false;
+        UpdateButton.Content = "확인 중...";
+        try
+        {
+            var info = await UpdateService.CheckAsync(UpdateClient, UpdateService.CurrentVersion(),
+                CancellationToken.None);
+            UpdateService.RecordCheck(UpdateService.LastCheckPath, DateTimeOffset.Now, info?.Version);
+            _availableUpdate = info;
+            if (info is null)
+            {
+                UpdateButton.Content = "업데이트 확인";
+                if (manual) UpdateStatus("최신 버전을 사용 중입니다.");
+            }
+            else
+            {
+                UpdateButton.Content = $"v{info.Version} 업데이트";
+                UpdateStatus($"새 버전 v{info.Version}이 있습니다. 업데이트 버튼을 누르세요.");
+            }
+        }
+        catch (Exception ex)
+        {
+            UpdateButton.Content = "업데이트 확인";
+            if (manual) UpdateStatus("업데이트 확인 실패: " + ex.Message);
+        }
+        finally
+        {
+            UpdateButton.IsEnabled = true;
+            _updateBusy = false;
+        }
+    }
+
+    private async void Update_Click(object sender, RoutedEventArgs e)
+    {
+        if (_updateBusy) return;
+        if (_availableUpdate is null)
+        {
+            await CheckForUpdatesAsync(manual: true);
+            return;
+        }
+        var info = _availableUpdate;
+        if (_dirty && MessageBox.Show("저장하지 않은 변경 사항이 있습니다. 그래도 업데이트할까요?",
+                "Windows Screen SaverCraft", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+        if (MessageBox.Show($"v{info.Version}으로 업데이트합니다. 지금 내려받아 설치할까요?",
+                "Windows Screen SaverCraft", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
+
+        _updateBusy = true;
+        UpdateButton.IsEnabled = false;
+        try
+        {
+            var directory = Path.Combine(Path.GetTempPath(), "wssc-update");
+            var progress = new Progress<double>(value => StatusText.Text = $"업데이트 내려받는 중 {value:P0}");
+            var setup = await UpdateService.DownloadAsync(UpdateClient, info, directory, progress,
+                CancellationToken.None);
+            StatusText.Text = "업데이트 설치 프로그램을 실행합니다...";
+            Process.Start(new ProcessStartInfo(setup,
+                "/VERYSILENT /CLOSEAPPLICATIONS /NORESTART /SUPPRESSMSGBOXES")
+            {
+                UseShellExecute = true
+            });
+            _updating = true;
+            Application.Current.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            UpdateButton.IsEnabled = true;
+            _updateBusy = false;
+            MessageBox.Show("업데이트를 설치하지 못했습니다: " + ex.Message,
+                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void Playlist_Click(object sender, RoutedEventArgs e)

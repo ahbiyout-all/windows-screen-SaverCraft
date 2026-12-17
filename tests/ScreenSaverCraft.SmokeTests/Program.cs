@@ -3,6 +3,7 @@ using ScreenSaverCraft.App.Controls;
 using ScreenSaverCraft.App.MediaAi;
 using ScreenSaverCraft.App.Options;
 using ScreenSaverCraft.App.Themes;
+using ScreenSaverCraft.App.Update;
 using ScreenSaverCraft.Core;
 using SkiaSharp;
 using Microsoft.Win32;
@@ -338,6 +339,77 @@ try
           perTemplateLoaded.TemplateOptions.TryGetValue(Templates.ClockText, out var savedClock) &&
           savedClock.Text == "시계 전용 문구" && savedClock.Count == 333,
         "템플릿별 옵션이 프로젝트 파일에 저장·복원");
+    // 업데이트: 버전 비교·릴리스 자산 선택·다운로드 검증을 확인한다.
+    Check(UpdateService.ParseVersion("v1.39.2") == new Version(1, 39, 2) &&
+          UpdateService.ParseVersion("1.40") == new Version(1, 40, 0) &&
+          UpdateService.ParseVersion("nope") is null,
+        "업데이트 버전 태그 파싱");
+    Check(UpdateService.IsNewer(new Version(1, 38, 0), new Version(1, 39, 0)) &&
+          !UpdateService.IsNewer(new Version(1, 38, 0), new Version(1, 38, 0)),
+        "업데이트 버전 비교");
+    const string updateJson = """
+    {
+      "tag_name": "v9.9.9",
+      "html_url": "https://github.com/example/release",
+      "body": "notes",
+      "draft": false,
+      "prerelease": false,
+      "assets": [
+        { "name": "ScreenSaverCraft-Portable-9.9.9.zip", "browser_download_url": "https://github.com/example/portable.zip", "size": 10 },
+        { "name": "ScreenSaverCraft-Setup-9.9.9.exe", "browser_download_url": "https://github.com/example/setup.exe", "size": 123, "digest": "sha256:abc" }
+      ]
+    }
+    """;
+    using (var updateDoc = JsonDocument.Parse(updateJson))
+    {
+        var parsed = UpdateService.ParseRelease(updateDoc.RootElement, new Version(1, 38, 0));
+        Check(parsed is { Version: "9.9.9", AssetName: "ScreenSaverCraft-Setup-9.9.9.exe",
+                AssetSize: 123, AssetSha256: "ABC" } &&
+              parsed.AssetUrl == "https://github.com/example/setup.exe",
+            "업데이트 릴리스 자산 선택");
+        Check(UpdateService.ParseRelease(updateDoc.RootElement, new Version(9, 9, 9)) is null,
+            "업데이트 동일 버전은 무시");
+    }
+    using (var preDoc = JsonDocument.Parse(updateJson.Replace("\"prerelease\": false", "\"prerelease\": true")))
+        Check(UpdateService.ParseRelease(preDoc.RootElement, new Version(1, 38, 0)) is null,
+            "업데이트 사전 릴리스 제외");
+
+    var updateBytes = System.Text.Encoding.UTF8.GetBytes("fake installer bytes");
+    var updateSha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(updateBytes));
+    var updateInfo = new UpdateInfo("9.9.9", "v9.9.9", "https://github.com/example/release", "",
+        "ScreenSaverCraft-Setup-9.9.9.exe", "https://github.com/example/setup.exe",
+        updateBytes.Length, updateSha);
+    var updateHandler = new FakeMediaHandler((_, _) =>
+        (updateBytes, "application/octet-stream", HttpStatusCode.OK));
+    var updateDir = Path.Combine(work, "update");
+    var downloaded = await UpdateService.DownloadAsync(new HttpClient(updateHandler), updateInfo,
+        updateDir, null, CancellationToken.None);
+    Check(File.Exists(downloaded) && File.ReadAllBytes(downloaded).SequenceEqual(updateBytes),
+        "업데이트 파일 다운로드·SHA-256 검증");
+    var tampered = updateInfo with { AssetName = "ScreenSaverCraft-Setup-tampered.exe", AssetSha256 = new string('0', 64) };
+    var tamperedHandler = new FakeMediaHandler((_, _) =>
+        (updateBytes, "application/octet-stream", HttpStatusCode.OK));
+    var updateRejected = false;
+    try
+    {
+        await UpdateService.DownloadAsync(new HttpClient(tamperedHandler), tampered, updateDir,
+            null, CancellationToken.None);
+    }
+    catch (InvalidDataException)
+    {
+        updateRejected = true;
+    }
+    Check(updateRejected && !File.Exists(Path.Combine(updateDir, tampered.AssetName)),
+        "업데이트 SHA-256 불일치 거부");
+
+    var updateCheckPath = Path.Combine(work, "update-check.txt");
+    Check(UpdateService.ShouldAutoCheck(updateCheckPath, DateTimeOffset.Now, TimeSpan.FromHours(24)),
+        "업데이트 기록이 없으면 자동 확인");
+    UpdateService.RecordCheck(updateCheckPath, DateTimeOffset.Now, "9.9.9");
+    Check(!UpdateService.ShouldAutoCheck(updateCheckPath, DateTimeOffset.Now, TimeSpan.FromHours(24)) &&
+          UpdateService.ShouldAutoCheck(updateCheckPath, DateTimeOffset.Now.AddHours(25), TimeSpan.FromHours(24)),
+        "업데이트 확인 주기 기록");
+
     var playlistProject = ScreenSaverProject.CreateDefault(Templates.Starfield);
     playlistProject.PlaylistTemplates = [Templates.Planet, Templates.ClockText, "unknown"];
     playlistProject.PlaylistSeconds = 45;

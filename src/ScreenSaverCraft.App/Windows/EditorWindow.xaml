@@ -81,6 +81,13 @@
         <StatusBar DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}">
             <StatusBarItem DockPanel.Dock="Right">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="AppVersionText" Margin="0,0,8,0" VerticalAlignment="Center"
+                               Foreground="{DynamicResource MutedTextBrush}"
+                               AutomationProperties.AutomationId="AppVersionText" />
+                    <Button x:Name="UpdateButton" Content="업데이트 확인" Click="Update_Click"
+                            Background="{DynamicResource ButtonBrush}" Padding="9,2" Margin="0,0,4,0"
+                            AutomationProperties.AutomationId="UpdateButton"
+                            ToolTip="GitHub 릴리스에서 새 버전을 확인하고 설치합니다" />
                     <TextBlock x:Name="DraftText" Margin="0,0,8,0" VerticalAlignment="Center" Visibility="Collapsed"
                                Foreground="{DynamicResource AccentBrush}" Cursor="Hand"
                                MouseLeftButtonUp="DraftText_Click"
