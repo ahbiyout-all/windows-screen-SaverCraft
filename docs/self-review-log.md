@@ -1,9 +1,9 @@
 # 기능별 자아성찰 1회 반복 로그
 
-- 실행 날짜: 2026-12-17 12:21:42
+- 실행 날짜: 2026-12-17 17:00:48
 - 반복 횟수: 1
 - 실패 건수: 0
-- 총 소요 시간: 14초
+- 총 소요 시간: 15초
 - 실사용 검증 생략: True
 - 실사용 검증 간격: 10라운드(초기 기능 수 13개에 대해서는 반복 시작부터 포함)
 - 실행한 실사용 스크립트: 없음
@@ -586,6 +586,25 @@
 - 스모크: `dotnet run --project 'tests\ScreenSaverCraft.SmokeTests\ScreenSaverCraft.SmokeTests.csproj' -c Release` 344개 통과, 실패 0.
 - 자아성찰 1라운드(-SkipRealuse): 정적 315개 통과, 실패 0. 로그 재작성 후 기존 이력과 본 섹션 복원.
 - 설치본 빌드: `build-installer.bat` 완료. Setup 129,589,122 bytes (1.38.0.0/1.38.0), 설치본 70,856,043 bytes (1.38.0.0/1.38.0).
+- 무인 설치: `/VERYSILENT /CLOSEAPPLICATIONS /NORESTART /SUPPRESSMSGBOXES` 성공(exit 0).
+- `tests/realuse/Verify-Version.ps1`: PASS 23 / FAIL 0.
+- 레지스트리: `SCRNSAVE.EXE=Mystify.scr`, `ScreenSaveActive=1`, `ScreenSaveTimeOut=600` 확인.
+
+## v1.38.1 저장소 정리 (2026-12-17)
+
+### 변경 요약
+
+- 소스 저장소에 불필요하게 포함되어 있던 70.5MB 샘플 화면보호기 바이너리(`samples/Tesla Roadster Sky.scr`)를 HEAD에서 제거했습니다. 내부 패키지는 889바이트 샘플 설정뿐이고 개인 데이터·키는 없었습니다. 과거 이력에는 남아 있습니다(이력 재작성 미실행).
+- `.gitignore`에 로컬 앱 데이터·비밀·로그 패턴을 추가했습니다: `text-ai.bin`, `media-keys.bin`, `autosave*.json`, `update-check.txt`, `*.log`, `.env`, `*.pfx`, `*.snk`, `samples/*.scr`.
+- 스모크 테스트의 더미 키 문자열을 `secret-test-key` → `dummy-key-for-tests`로 바꿔 정적 스캐너 오탐을 줄였습니다.
+- 기능 변경은 없습니다.
+
+### 검증
+
+- 빌드: `dotnet build "Windows Screen SaverCraft.slnx" -c Release -v quiet` 통과 (경고 0, 오류 0).
+- 스모크: `dotnet run --project 'tests\ScreenSaverCraft.SmokeTests\ScreenSaverCraft.SmokeTests.csproj' -c Release` 344개 통과, 실패 0.
+- 자아성찰 1라운드(-SkipRealuse): 정적 315개 통과, 실패 0. 로그 재작성 후 기존 이력과 본 섹션 복원.
+- 설치본 빌드: `build-installer.bat` 완료. Setup 129,589,573 bytes (1.38.1.0/1.38.1), 설치본 70,856,049 bytes (1.38.1.0/1.38.1).
 - 무인 설치: `/VERYSILENT /CLOSEAPPLICATIONS /NORESTART /SUPPRESSMSGBOXES` 성공(exit 0).
 - `tests/realuse/Verify-Version.ps1`: PASS 23 / FAIL 0.
 - 레지스트리: `SCRNSAVE.EXE=Mystify.scr`, `ScreenSaveActive=1`, `ScreenSaveTimeOut=600` 확인.

@@ -544,16 +544,16 @@ try
             Enabled = true,
             Endpoint = "https://example.com/v1/chat/completions",
             Model = "free-model",
-            ApiKey = "secret-test-key"
+            ApiKey = "dummy-key-for-tests"
         };
         TextAiSettingsStore.Save(textSettings, textAiPath);
         var rawTextAi = System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(textAiPath));
         var (loadedTextAi, textAiWarning) = TextAiSettingsStore.Load(textAiPath);
         var textProvider = loadedTextAi.ToProvider();
         Check(textAiWarning is null && loadedTextAi.Model == "free-model" &&
-              loadedTextAi.ApiKey == "secret-test-key" &&
-              textProvider is { Id: TextAiSettings.ProviderId, ApiKey: "secret-test-key" } &&
-              !rawTextAi.Contains("secret-test-key", StringComparison.Ordinal),
+              loadedTextAi.ApiKey == "dummy-key-for-tests" &&
+              textProvider is { Id: TextAiSettings.ProviderId, ApiKey: "dummy-key-for-tests" } &&
+              !rawTextAi.Contains("dummy-key-for-tests", StringComparison.Ordinal),
             "텍스트 AI 설정 DPAPI 암호화 왕복");
         TextAiSettingsStore.Clear(textAiPath);
         Check(TextAiSettingsStore.Load(textAiPath).Settings.Model.Length == 0, "텍스트 AI 설정 지우기");
@@ -563,8 +563,8 @@ try
         await new RotatingAiGenerator(new HttpClient(headerHandler), [textProvider!])
             .GenerateAsync(new AiGenerateRequest { Prompt = "별빛" }, CancellationToken.None);
         Check(headerHandler.LastHeaders.TryGetValue("Authorization", out var authValue) &&
-              authValue == "Bearer secret-test-key" &&
-              headerHandler.LastBody?.Contains("secret-test-key", StringComparison.Ordinal) != true,
+              authValue == "Bearer dummy-key-for-tests" &&
+              headerHandler.LastBody?.Contains("dummy-key-for-tests", StringComparison.Ordinal) != true,
             "사용자 텍스트 AI 인증 헤더 전송·본문 미포함");
 
         static string Chat(string content) => JsonSerializer.Serialize(new

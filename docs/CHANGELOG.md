@@ -2,6 +2,18 @@
 
 이 프로젝트의 모든 버전은 [Semantic Versioning 2.0.0](VERSIONING.md)을 따릅니다. 항목 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 참고했습니다. 최신 버전이 맨 위에 있습니다.
 
+## [1.38.1] - 2026-12-17
+
+### 변경됨
+
+- **저장소 정리:** 소스 저장소에 불필요하게 포함되어 있던 70.5MB 샘플 화면보호기 바이너리(`samples/Tesla Roadster Sky.scr`)를 제거했습니다. 내부에는 889바이트 샘플 설정만 있었고 개인 데이터는 없었습니다. 과거 커밋 이력에는 남아 있습니다.
+- **.gitignore 보강:** `text-ai.bin`, `media-keys.bin`, `autosave*.json`, `update-check.txt`, `*.log`, `.env`, `*.pfx`, `*.snk`, `samples/*.scr` 패턴을 추가해 로컬 앱 데이터·비밀·로그가 실수로 커밋되지 않게 했습니다.
+- **테스트 더미 문자열:** 스모크 테스트의 `secret-test-key`를 `dummy-key-for-tests`로 바꿔 정적 스캐너 오탐을 줄였습니다.
+
+### 참고
+
+- 기능 변경은 없습니다. 기존 `.ssproj`/`.scr` 호환성에 영향이 없습니다.
+
 ## [1.38.0] - 2026-12-17
 
 ### 추가됨
@@ -916,6 +928,7 @@ AI 자동 제작 기능을 추가하고, API 키 없이 쓸 수 있는 무료 �
 - 애니메이션 GIF 재생 시 원본 스트림 유지
 - 새 프로젝트 푸터 `WSSCRAFT` 적용 및 기존 `ABYSFPRJ` 읽기 호환 유지
 
+[1.38.1]: releases/v1.38.1.md
 [1.38.0]: releases/v1.38.0.md
 [1.37.0]: releases/v1.37.0.md
 [1.36.0]: releases/v1.36.0.md

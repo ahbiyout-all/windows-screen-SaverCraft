@@ -4,3 +4,13 @@ publish/
 installer/output/
 *.user
 .vs/
+# 로컬 앱 데이터·비밀·로그 (실수로 커밋하지 않도록)
+text-ai.bin
+media-keys.bin
+autosave*.json
+update-check.txt
+*.log
+.env
+*.pfx
+*.snk
+samples/*.scr
