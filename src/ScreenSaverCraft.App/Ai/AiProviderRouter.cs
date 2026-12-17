@@ -214,6 +214,9 @@ internal static class AiProviderRouter
             if (id == "kilo-openrouter") Add(12, "다국어 모델 선택");
         }
 
+        // 사용자가 직접 등록한 엔드포인트는 내장 무료 모델보다 우선한다.
+        if (id is "custom" or TextAiSettings.ProviderId) Add(40, "사용자 지정 텍스트 AI");
+
         switch (req.Template)
         {
             case Templates.ClockText:

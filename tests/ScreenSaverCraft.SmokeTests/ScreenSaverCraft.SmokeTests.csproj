@@ -32,6 +32,7 @@
     <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\AiProviderRouter.cs" Link="Ai\AiProviderRouter.cs" />
     <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\PresetProjectGenerator.cs" Link="Ai\PresetProjectGenerator.cs" />
     <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\AiProviders.cs" Link="Ai\AiProviders.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\TextAiSettings.cs" Link="Ai\TextAiSettings.cs" />
     <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\AiStatus.cs" Link="Ai\AiStatus.cs" />
     <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\RotatingAiGenerator.cs" Link="Ai\RotatingAiGenerator.cs" />
     <Compile Include="..\..\src\ScreenSaverCraft.App\Ai\AiDirectoryModels.cs" Link="Ai\AiDirectoryModels.cs" />

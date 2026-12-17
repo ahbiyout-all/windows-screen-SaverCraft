@@ -45,6 +45,10 @@
                 <CheckBox x:Name="UseAiCheck" Content="무료 AI 사용 (해제하면 규칙 기반 프리셋으로 생성)"
                           Foreground="{DynamicResource SecondaryTextBrush}" IsChecked="True" Margin="0,14,0,0"
                           AutomationProperties.AutomationId="UseAiCheck" />
+                <Button x:Name="TextAiSettingsButton" Content="텍스트 AI 설정" Click="TextAiSettings_Click"
+                        HorizontalAlignment="Left" Margin="0,8,0,0" Background="{DynamicResource ButtonBrush}"
+                        AutomationProperties.AutomationId="TextAiSettingsButton"
+                        ToolTip="OpenAI 호환 텍스트 AI 엔드포인트·모델·API 키를 등록합니다(키는 DPAPI로 암호화 저장)" />
 
                 <CheckBox x:Name="AttachMediaCheck" Content="이미지·애니메이션 GIF 자동 첨부 (키 없이 외부 서비스에 요청)"
                           Foreground="{DynamicResource SecondaryTextBrush}" IsChecked="False" Margin="0,8,0,0"

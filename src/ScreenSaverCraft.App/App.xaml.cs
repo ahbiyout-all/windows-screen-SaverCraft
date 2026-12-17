@@ -166,6 +166,8 @@ public partial class App : Application
         try
         {
             var catalog = new AiProviderCatalog();
+            // 사용자가 등록한 OpenAI 호환 텍스트 AI가 있으면 무료 모델보다 먼저 시도한다.
+            catalog.SetCustomProvider(TextAiSettingsStore.Current.ToProvider());
             AiProviderCatalog.Current = catalog;
             var monitor = new AiDirectoryMonitor(new RotatingAiGenerator(), catalog);
             AiDirectoryMonitor.Current = monitor;

@@ -319,7 +319,7 @@ internal sealed class RotatingAiGenerator(
         {
             try
             {
-                var envelope = await SendOnceAsync(endpoints[index], payload, cancellationToken).ConfigureAwait(false);
+                var envelope = await SendOnceAsync(provider, endpoints[index], payload, cancellationToken).ConfigureAwait(false);
                 return envelope with { UsedFallbackEndpoint = index > 0 };
             }
             catch (Exception ex) when (index < endpoints.Length - 1 && IsTransient(ex) &&
@@ -332,13 +332,22 @@ internal sealed class RotatingAiGenerator(
     }
 
     private async Task<AiChatEnvelope> SendOnceAsync(
-        string endpoint, AiChatRequest payload, CancellationToken cancellationToken)
+        AiProvider provider, string endpoint, AiChatRequest payload, CancellationToken cancellationToken)
     {
         var json = JsonSerializer.Serialize(payload, JsonOptions);
         using var message = new HttpRequestMessage(HttpMethod.Post, endpoint)
         {
             Content = new StringContent(json, Encoding.UTF8, "application/json")
         };
+        // 사용자 지정 텍스트 AI는 OpenAI 호환 인증 헤더를 붙인다. 키는 본문에 넣지 않는다.
+        if (!string.IsNullOrWhiteSpace(provider.ApiKey))
+        {
+            var header = string.IsNullOrWhiteSpace(provider.AuthHeader) ? "Authorization" : provider.AuthHeader.Trim();
+            var scheme = provider.AuthScheme?.Trim() ?? string.Empty;
+            var value = scheme.Length == 0 ? provider.ApiKey : scheme + " " + provider.ApiKey;
+            if (!message.Headers.TryAddWithoutValidation(header, value))
+                message.Content.Headers.TryAddWithoutValidation(header, value);
+        }
 
         using var response = await _client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);

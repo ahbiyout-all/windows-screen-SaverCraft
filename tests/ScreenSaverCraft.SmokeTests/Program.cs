@@ -466,6 +466,35 @@ try
             }, CancellationToken.None);
         Check(custom.Project.Options.Text == "안녕하세요|두 번째 줄", "사용자 문구가 AI 제안보다 우선");
 
+        var textAiPath = Path.Combine(work, "text-ai.bin");
+        var textSettings = new TextAiSettings
+        {
+            Enabled = true,
+            Endpoint = "https://example.com/v1/chat/completions",
+            Model = "free-model",
+            ApiKey = "secret-test-key"
+        };
+        TextAiSettingsStore.Save(textSettings, textAiPath);
+        var rawTextAi = System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(textAiPath));
+        var (loadedTextAi, textAiWarning) = TextAiSettingsStore.Load(textAiPath);
+        var textProvider = loadedTextAi.ToProvider();
+        Check(textAiWarning is null && loadedTextAi.Model == "free-model" &&
+              loadedTextAi.ApiKey == "secret-test-key" &&
+              textProvider is { Id: TextAiSettings.ProviderId, ApiKey: "secret-test-key" } &&
+              !rawTextAi.Contains("secret-test-key", StringComparison.Ordinal),
+            "텍스트 AI 설정 DPAPI 암호화 왕복");
+        TextAiSettingsStore.Clear(textAiPath);
+        Check(TextAiSettingsStore.Load(textAiPath).Settings.Model.Length == 0, "텍스트 AI 설정 지우기");
+
+        var headerHandler = new FakeAiHandler(
+            Chat("{\"template\":\"starfield\",\"options\":{\"Count\":37}}"));
+        await new RotatingAiGenerator(new HttpClient(headerHandler), [textProvider!])
+            .GenerateAsync(new AiGenerateRequest { Prompt = "별빛" }, CancellationToken.None);
+        Check(headerHandler.LastHeaders.TryGetValue("Authorization", out var authValue) &&
+              authValue == "Bearer secret-test-key" &&
+              headerHandler.LastBody?.Contains("secret-test-key", StringComparison.Ordinal) != true,
+            "사용자 텍스트 AI 인증 헤더 전송·본문 미포함");
+
         static string Chat(string content) => JsonSerializer.Serialize(new
         {
             choices = new[] { new { message = new { role = "assistant", content } } }
@@ -3507,11 +3536,16 @@ sealed class FakeAiHandler : HttpMessageHandler
 
     public int CallCount { get; private set; }
     public string? LastBody { get; private set; }
+    public Dictionary<string, string> LastHeaders { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
 
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
         CallCount++;
+        LastHeaders = request.Headers.ToDictionary(
+            header => header.Key,
+            header => string.Join(",", header.Value),
+            StringComparer.OrdinalIgnoreCase);
         LastBody = request.Content is null
             ? null
             : await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);

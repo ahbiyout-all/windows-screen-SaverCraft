@@ -1,9 +1,9 @@
 # 기능별 자아성찰 1회 반복 로그
 
-- 실행 날짜: 2026-12-16 16:10:58
+- 실행 날짜: 2026-12-17 10:56:44
 - 반복 횟수: 1
 - 실패 건수: 0
-- 총 소요 시간: 17초
+- 총 소요 시간: 15초
 - 실사용 검증 생략: True
 - 실사용 검증 간격: 10라운드(초기 기능 수 13개에 대해서는 반복 시작부터 포함)
 - 실행한 실사용 스크립트: 없음
@@ -12,7 +12,7 @@
 
 | 라운드 | 기능 초점 | 정적 PASS/FAIL | 스모크 PASS/FAIL | 실사용 PASS/FAIL |
 | ---: | --- | ---: | ---: | ---: |
-| 1 | AI 자동 제작 | 305 / 0 | 332 / 0 | - |
+| 1 | AI 자동 제작 | 310 / 0 | 335 / 0 | - |
 
 모든 라운드에서 실패가 없었습니다.
 
@@ -549,3 +549,23 @@
 - `tests/realuse/Verify-EditorUI.ps1`: PASS 80 / FAIL 0 (재생목록 창 열기·UI·항목/간격/섞기 유지 검증 포함).
 - 레지스트리: `SCRNSAVE.EXE=Mystify.scr`, `ScreenSaveActive=1`, `ScreenSaveTimeOut=600` 확인. 비관리자 세션이라 System32 등록 UI는 미실행.
 - 성능 벤치(1080p, 30~60프레임 평균): 오로라 378.58ms → 43.45ms. 템플릿별 기준선은 `docs/PERFORMANCE.md` 참고.
+
+## v1.37.0 사용자 텍스트 AI 엔드포인트·키 지원 (2026-12-17)
+
+### 변경 요약
+
+- `TextAiSettings`(엔드포인트·모델·키·인증 헤더/방식·온도·최대 토큰)와 `TextAiSettingsStore`(Windows DPAPI 현재 사용자 암호화, `text-ai.bin`)를 추가했습니다.
+- `AiProvider`에 선택적 인증 필드를 추가하고 `RotatingAiGenerator`가 키를 인증 헤더로만 전송하도록 했습니다(본문 미포함).
+- `AiProviderCatalog.SetCustomProvider`로 등록한 엔드포인트를 목록 맨 앞에 두고, `AiProviderRouter`가 내장 무료 모델보다 우선 라우팅합니다.
+- AI 자동 제작 창에 **텍스트 AI 설정** 버튼과 `TextAiWindow`(키 마스킹·키 지우기·입력 검증)를 추가했습니다.
+
+### 검증
+
+- 빌드: `dotnet build "Windows Screen SaverCraft.slnx" -c Release -v quiet` 통과 (경고 0, 오류 0).
+- 스모크: `dotnet run --project 'tests\ScreenSaverCraft.SmokeTests\ScreenSaverCraft.SmokeTests.csproj' -c Release` 335개 통과, 실패 0 (DPAPI 암호화 왕복·지우기·인증 헤더 전송·본문 미포함 포함).
+- 자아성찰 1라운드(-SkipRealuse): 정적 310개 통과, 실패 0. 로그 재작성 후 기존 이력과 본 섹션 복원.
+- 설치본 빌드: `build-installer.bat` 완료. Setup 129,573,318 bytes (1.37.0.0/1.37.0), 설치본 70,846,180 bytes (1.37.0.0/1.37.0).
+- 무인 설치: `/VERYSILENT /CLOSEAPPLICATIONS /NORESTART /SUPPRESSMSGBOXES` 성공(exit 0).
+- `tests/realuse/Verify-Version.ps1`: PASS 23 / FAIL 0.
+- 텍스트 AI 설정 창 UI 확인: 모든 컨트롤 표시·취소 닫힘 통과.
+- 레지스트리: `SCRNSAVE.EXE=Mystify.scr`, `ScreenSaveActive=1`, `ScreenSaveTimeOut=600` 확인.

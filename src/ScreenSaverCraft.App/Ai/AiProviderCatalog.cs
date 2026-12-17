@@ -54,6 +54,7 @@ internal sealed class AiProviderCatalog
     private readonly Dictionary<string, AiModelHealth> _health = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<AiDirectoryEvent> _events = [];
     private AiDirectorySettings _settings = AiDirectorySettings.Default;
+    private AiProvider? _customProvider;
     private DateTimeOffset? _lastCheck;
 
     public AiProviderCatalog(IEnumerable<AiProvider>? seeds = null, AiDirectoryStore? store = null)
@@ -101,6 +102,21 @@ internal sealed class AiProviderCatalog
 
     public IReadOnlyList<AiProvider> Seeds => _seeds;
 
+    /// <summary>사용자가 등록한 텍스트 AI를 목록 맨 앞에 추가한다. null이면 제거한다.</summary>
+    public void SetCustomProvider(AiProvider? provider)
+    {
+        lock (_gate) _customProvider = provider;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public AiProvider? CustomProvider
+    {
+        get { lock (_gate) return _customProvider; }
+    }
+
+    private IEnumerable<AiProvider> WithCustom(IEnumerable<AiProvider> providers) =>
+        _customProvider is null ? providers : providers.Prepend(_customProvider);
+
     public bool UsesCustomEndpoint
     {
         get
@@ -118,8 +134,8 @@ internal sealed class AiProviderCatalog
         {
             if (UsesCustomEndpoint) return AiProvider.Resolve();
             lock (_gate)
-                return _seeds.Where(IsUsable)
-                    .Concat(_discovered.Where(IsUsable))
+                return WithCustom(_seeds.Where(IsUsable)
+                    .Concat(_discovered.Where(IsUsable)))
                     .ToArray();
         }
     }
@@ -130,7 +146,7 @@ internal sealed class AiProviderCatalog
         get
         {
             if (UsesCustomEndpoint) return AiProvider.Resolve();
-            lock (_gate) return _seeds.Concat(_discovered).ToArray();
+            lock (_gate) return WithCustom(_seeds.Concat(_discovered)).ToArray();
         }
     }
 

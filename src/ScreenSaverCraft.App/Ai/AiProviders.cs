@@ -58,7 +58,10 @@ internal sealed record AiProvider(
     AiProviderProfile? Profile = null,
     string? FallbackEndpoint = null,
     bool AcceptAnyServerModel = false,
-    IReadOnlyList<string>? ServerModelAliases = null)
+    IReadOnlyList<string>? ServerModelAliases = null,
+    string? ApiKey = null,
+    string? AuthHeader = null,
+    string? AuthScheme = null)
 {
     private const string PollinationsEndpoint = "https://text.pollinations.ai/openai";
     private const string KiloEndpoint = "https://api.kilo.ai/api/gateway/chat/completions";

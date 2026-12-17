@@ -68,7 +68,7 @@ function Test-StaticInvariants {
         '(?s)KeylessDefaults\s*=\s*\[\s*(.*?)\n\s{4}\];').Groups[1].Value
     $newCount = [regex]::Matches($keylessBody, 'new\("').Count
     Assert ($newCount -eq 11) "키 없는 무료 모델 11개 등록 (실제 $newCount개)"
-    Assert ($providers -notmatch 'sk-[A-Za-z0-9]|Authorization|apiKey\s*=') 'AI 소스에 비밀 키·인증 헤더 없음'
+    Assert ($providers -notmatch 'sk-[A-Za-z0-9]|Authorization|ApiKey\s*=\s*"[^"]+"') 'AI 소스에 비밀 키·인증 헤더 없음'
     foreach ($id in @('pollinations', 'kilo-auto', 'kilo-baidu', 'kilo-beam', 'kilo-lfm',
                       'kilo-super', 'kilo-openrouter', 'kilo-particle', 'kilo-flint', 'kilo-glyph')) {
         Assert ($providers -match "new\(\""$id\""") "무료 모델 ID $id 등록"
@@ -769,6 +769,16 @@ function Test-StaticInvariants {
     Assert ($smokeCode -match '재생목록 순환 순서' -and $smokeCode -match '자동 저장 초안 왕복' -and
             $smokeCode -match '대표 템플릿 골든 장면 지문 유지') '재생목록·자동 저장·골든 테스트 스모크'
     Assert ($renderEngineCode -match '_auroraLayer') '오로라 저해상도 레이어 최적화'
+
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Ai\TextAiSettings.cs') -match 'ProtectedData' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Ai\TextAiSettings.cs') -match 'DataProtectionScope.CurrentUser') '텍스트 AI 키 DPAPI 보호'
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Windows\AiGenerateWindow.xaml') -match 'TextAiSettingsButton' -and
+            (Test-Path (Join-Path $repo 'src\ScreenSaverCraft.App\Windows\TextAiWindow.xaml'))) '텍스트 AI 설정 UI'
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Ai\RotatingAiGenerator.cs') -match 'provider.AuthHeader' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Ai\RotatingAiGenerator.cs') -match 'TryAddWithoutValidation') '텍스트 AI 인증 헤더 적용'
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Ai\AiProviderRouter.cs') -match 'TextAiSettings.ProviderId') '사용자 텍스트 AI 우선 라우팅'
+    Assert ($smokeCode -match '텍스트 AI 설정 DPAPI 암호화 왕복' -and
+            $smokeCode -match '사용자 텍스트 AI 인증 헤더 전송·본문 미포함') '텍스트 AI 설정·인증 스모크'
 
     $broken = @()
     Get-ChildItem -Recurse -Include *.md -Path $repo |

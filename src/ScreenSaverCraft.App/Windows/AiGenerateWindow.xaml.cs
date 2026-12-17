@@ -78,6 +78,14 @@ public partial class AiGenerateWindow : Window
         };
     }
 
+    private void TextAiSettings_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new TextAiWindow { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+        AiProviderCatalog.Current?.SetCustomProvider(TextAiSettingsStore.Current.ToProvider());
+        RefreshModelList();
+    }
+
     private void Monitor_Updated(object? sender, EventArgs e) =>
         Dispatcher.BeginInvoke(new Action(RefreshModelList));
 
@@ -87,13 +95,14 @@ public partial class AiGenerateWindow : Window
     private void RefreshModelList()
     {
         var providers = _generator.Providers;
-        var custom = providers.Where(p => p.Id == "custom").ToList();
+        var custom = providers.Where(p => p.Id is "custom" or TextAiSettings.ProviderId).ToList();
+        var freeProviders = providers.Where(p => p.Id != "custom" && p.Id != TextAiSettings.ProviderId).ToList();
         ModelListText.Text = custom.Count > 0
             ? "사용자 지정 엔드포인트만 사용합니다: " +
               string.Join(", ", custom.Select(p => $"{p.DisplayName} (모델: {p.Model})")) +
               "\n실패하면 다음 모델이 없어 기본 프리셋으로 대체됩니다."
-            : "등록된 무료 모델 " + providers.Count + "개: " +
-              string.Join(" → ", providers.Select(p => p.DisplayName)) +
+            : "등록된 무료 모델 " + freeProviders.Count + "개: " +
+              string.Join(" → ", freeProviders.Select(p => p.DisplayName)) +
               "\n지금까지 연결 확인됨 " +
               AiStatusTracker.Snapshot(providers).Count(s => s.State == AiModelState.Available && !s.IsStale) +
               "개 · 자동 점검에서 발견한 모델과 종료된 모델은 상태 메뉴에서 확인할 수 있습니다.";
