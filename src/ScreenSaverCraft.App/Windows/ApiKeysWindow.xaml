@@ -93,14 +93,14 @@
 
                             <TextBlock Text="요청 방식" Foreground="{DynamicResource TextBrush}" Margin="0,10,0,4" />
                             <ComboBox x:Name="MethodCombo" Height="28" BorderBrush="{DynamicResource LineBrush}"
-                                      AutomationProperties.AutomationId="MethodCombo">
+                                      AutomationProperties.AutomationId="MethodCombo" AutomationProperties.Name="HTTP 메서드">
                                 <ComboBoxItem Content="GET" IsSelected="True" />
                                 <ComboBoxItem Content="POST (JSON 본문)" />
                             </ComboBox>
 
                             <TextBlock Text="인증 방식" Foreground="{DynamicResource TextBrush}" Margin="0,10,0,4" />
                             <ComboBox x:Name="AuthCombo" Height="28" BorderBrush="{DynamicResource LineBrush}"
-                                      AutomationProperties.AutomationId="AuthCombo">
+                                      AutomationProperties.AutomationId="AuthCombo" AutomationProperties.Name="인증 방식">
                                 <ComboBoxItem Content="Bearer" IsSelected="True" />
                                 <ComboBoxItem Content="쿼리 key=" />
                                 <ComboBoxItem Content="사용자 지정 헤더" />
@@ -114,7 +114,7 @@
 
                             <TextBlock Text="응답 방식" Foreground="{DynamicResource TextBrush}" Margin="0,10,0,4" />
                             <ComboBox x:Name="ResponseCombo" Height="28" BorderBrush="{DynamicResource LineBrush}"
-                                      AutomationProperties.AutomationId="ResponseCombo">
+                                      AutomationProperties.AutomationId="ResponseCombo" AutomationProperties.Name="응답 형식">
                                 <ComboBoxItem Content="Base64" IsSelected="True" />
                                 <ComboBoxItem Content="URL" />
                                 <ComboBoxItem Content="원본 바이트" />
@@ -127,7 +127,7 @@
 
                             <TextBlock Text="생성 종류" Foreground="{DynamicResource TextBrush}" Margin="0,10,0,4" />
                             <ComboBox x:Name="CustomKindCombo" Height="28" BorderBrush="{DynamicResource LineBrush}"
-                                      AutomationProperties.AutomationId="CustomKindCombo">
+                                      AutomationProperties.AutomationId="CustomKindCombo" AutomationProperties.Name="사용자 정의 미디어 종류">
                                 <ComboBoxItem Content="이미지" IsSelected="True" />
                                 <ComboBoxItem Content="영상" />
                             </ComboBox>

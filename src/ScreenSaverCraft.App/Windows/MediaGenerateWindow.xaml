@@ -60,7 +60,7 @@
                 <StackPanel x:Name="ImageOptions" Orientation="Horizontal" Margin="0,12,0,0">
                     <TextBlock Text="생성 개수" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
                     <ComboBox x:Name="CountCombo" Width="80" Height="28" BorderBrush="{DynamicResource LineBrush}"
-                              AutomationProperties.AutomationId="CountCombo">
+                              AutomationProperties.AutomationId="CountCombo" AutomationProperties.Name="생성 개수">
                         <ComboBoxItem Content="1" IsSelected="True" />
                         <ComboBoxItem Content="2" />
                         <ComboBoxItem Content="3" />
@@ -87,7 +87,7 @@
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                         <TextBlock Text="프레임 수" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
                         <ComboBox x:Name="GifFrameCombo" Width="70" Height="28" BorderBrush="{DynamicResource LineBrush}"
-                                  AutomationProperties.AutomationId="GifFrameCombo">
+                                  AutomationProperties.AutomationId="GifFrameCombo" AutomationProperties.Name="GIF 프레임 수">
                             <ComboBoxItem Content="2" />
                             <ComboBoxItem Content="3" IsSelected="True" />
                             <ComboBoxItem Content="4" />
@@ -107,7 +107,7 @@
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                         <TextBlock Text="최대 크기" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
                         <ComboBox x:Name="GifSizeCombo" Width="120" Height="28" BorderBrush="{DynamicResource LineBrush}"
-                                  AutomationProperties.AutomationId="GifSizeCombo">
+                                  AutomationProperties.AutomationId="GifSizeCombo" AutomationProperties.Name="GIF 크기">
                             <ComboBoxItem Content="320 x 240" />
                             <ComboBoxItem Content="480 x 360" IsSelected="True" />
                             <ComboBoxItem Content="640 x 480" />

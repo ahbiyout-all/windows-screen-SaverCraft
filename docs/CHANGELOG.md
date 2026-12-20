@@ -2,6 +2,17 @@
 
 이 프로젝트의 모든 버전은 [Semantic Versioning 2.0.0](VERSIONING.md)을 따릅니다. 항목 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 참고했습니다. 최신 버전이 맨 위에 있습니다.
 
+## [1.39.1] - 2026-12-20
+
+### 변경됨
+
+- **접근성 이름 보강:** XAML 상호작용 컨트롤 130개를 감사해 접근 가능한 이름이 없던 26개(목록·검색·정렬·콤보·슬라이더·입력 상자 등)에 한국어 `AutomationProperties.Name`을 추가했습니다. 화면 읽기 프로그램과 UI 자동화가 각 컨트롤의 역할을 읽을 수 있습니다.
+- 일부 컨트롤에 테스트용 `AutomationProperties.AutomationId`를 명시했습니다(기존 x:Name 기반 ID는 유지).
+
+### 참고
+
+- 화면 동작·렌더 결과·옵션 값은 바뀌지 않습니다. 기존 `.ssproj`/`.scr` 호환성에 영향이 없습니다.
+
 ## [1.39.0] - 2026-12-20
 
 ### 추가됨
@@ -940,6 +951,7 @@ AI 자동 제작 기능을 추가하고, API 키 없이 쓸 수 있는 무료 �
 - 애니메이션 GIF 재생 시 원본 스트림 유지
 - 새 프로젝트 푸터 `WSSCRAFT` 적용 및 기존 `ABYSFPRJ` 읽기 호환 유지
 
+[1.39.1]: releases/v1.39.1.md
 [1.39.0]: releases/v1.39.0.md
 [1.38.1]: releases/v1.38.1.md
 [1.38.0]: releases/v1.38.0.md

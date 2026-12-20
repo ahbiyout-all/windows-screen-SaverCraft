@@ -36,7 +36,7 @@
 
             <CheckBox x:Name="CleanupCheck" Margin="0,16,0,0" Visibility="Collapsed"
                       Foreground="{DynamicResource TextBrush}"
-                      AutomationProperties.AutomationId="RegisterCleanupCheck" />
+                      AutomationProperties.AutomationId="RegisterCleanupCheck"  AutomationProperties.Name="이전 등록본 정리"/>
             <TextBlock Margin="0,14,0,0" FontSize="12" TextWrapping="Wrap"
                        Foreground="{DynamicResource MutedTextBrush}"
                        Text="등록하려면 관리자 권한(UAC) 확인이 한 번 필요합니다. 취소하면 아무 것도 변경되지 않습니다." />

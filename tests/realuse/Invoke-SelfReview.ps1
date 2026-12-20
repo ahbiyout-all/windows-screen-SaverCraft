@@ -800,6 +800,10 @@ function Test-StaticInvariants {
     Assert ($smokeCode -match '카운트다운 시간이 경과에 따라 감소' -and
             $smokeCode -match '추가 시간대 파싱') '시계 모드·시간대 스모크'
 
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml') -match 'AutomationProperties.Name="프로젝트 이름"' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Windows\PlaylistWindow.xaml') -match 'AutomationProperties.Name="재생 순서"' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Windows\TextAiWindow.xaml') -match 'AutomationProperties.Name="최대 토큰"') '주요 입력 컨트롤 접근성 이름'
+
     $broken = @()
     Get-ChildItem -Recurse -Include *.md -Path $repo |
         Where-Object { $_.FullName -notmatch '\\(bin|obj|publish|installer)\\' } |

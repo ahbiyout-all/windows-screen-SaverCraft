@@ -36,7 +36,7 @@
                 <Button x:Name="AboutButton" Content="제작자 정보" Click="About_Click" Background="{DynamicResource ButtonBrush}" />
                 <Separator />
                 <TextBlock Text="이름" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="3,0,3,0" />
-                <TextBox x:Name="NameBox" Width="96" TextChanged="Name_Changed" />
+                <TextBox x:Name="NameBox" Width="96" TextChanged="Name_Changed"  AutomationProperties.Name="프로젝트 이름" AutomationProperties.AutomationId="NameBox"/>
                 <TextBlock Text="대기(초)" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="6,0,3,0" />
                 <ComboBox x:Name="IdleBox" Width="62" IsEditable="True"
                           SelectionChanged="Idle_SelectionChanged" LostFocus="Idle_LostFocus"
@@ -125,7 +125,7 @@
                     <TextBlock DockPanel.Dock="Top" Text="템플릿" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold"
                                FontSize="14" Margin="14,14,0,10" />
                     <ListBox x:Name="TemplateList" Background="Transparent" BorderThickness="0"
-                             SelectionChanged="Template_SelectionChanged">
+                             SelectionChanged="Template_SelectionChanged" AutomationProperties.Name="템플릿 목록" AutomationProperties.AutomationId="TemplateList">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal" Margin="6">

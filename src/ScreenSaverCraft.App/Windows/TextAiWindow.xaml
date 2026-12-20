@@ -66,14 +66,14 @@
                         <TextBox x:Name="AuthHeaderBox" Padding="8,6" Background="{DynamicResource PanelBrush}"
                                  Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource LineBrush}"
                                  CaretBrush="{DynamicResource TextBrush}"
-                                 AutomationProperties.AutomationId="TextAiAuthHeaderBox" />
+                                 AutomationProperties.AutomationId="TextAiAuthHeaderBox"  AutomationProperties.Name="인증 헤더"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2">
                         <TextBlock Text="인증 방식" Margin="0,0,0,5" Foreground="{DynamicResource TextBrush}" />
                         <TextBox x:Name="AuthSchemeBox" Padding="8,6" Background="{DynamicResource PanelBrush}"
                                  Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource LineBrush}"
                                  CaretBrush="{DynamicResource TextBrush}"
-                                 AutomationProperties.AutomationId="TextAiAuthSchemeBox" />
+                                 AutomationProperties.AutomationId="TextAiAuthSchemeBox"  AutomationProperties.Name="인증 방식"/>
                     </StackPanel>
                 </Grid>
                 <TextBlock Text="기본값은 Authorization + Bearer입니다. 헤더를 비우면 키를 붙이지 않습니다."
@@ -90,14 +90,14 @@
                         <TextBox x:Name="TemperatureBox" Padding="8,6" Background="{DynamicResource PanelBrush}"
                                  Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource LineBrush}"
                                  CaretBrush="{DynamicResource TextBrush}"
-                                 AutomationProperties.AutomationId="TextAiTemperatureBox" />
+                                 AutomationProperties.AutomationId="TextAiTemperatureBox"  AutomationProperties.Name="온도"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2">
                         <TextBlock Text="최대 토큰 (256~8192)" Margin="0,0,0,5" Foreground="{DynamicResource TextBrush}" />
                         <TextBox x:Name="MaxTokensBox" Padding="8,6" Background="{DynamicResource PanelBrush}"
                                  Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource LineBrush}"
                                  CaretBrush="{DynamicResource TextBrush}"
-                                 AutomationProperties.AutomationId="TextAiMaxTokensBox" />
+                                 AutomationProperties.AutomationId="TextAiMaxTokensBox"  AutomationProperties.Name="최대 토큰"/>
                     </StackPanel>
                 </Grid>
 

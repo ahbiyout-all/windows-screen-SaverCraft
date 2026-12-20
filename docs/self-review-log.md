@@ -1,6 +1,6 @@
 # 기능별 자아성찰 1회 반복 로그
 
-- 실행 날짜: 2026-12-20 19:18:09
+- 실행 날짜: 2026-12-20 19:34:52
 - 반복 횟수: 1
 - 실패 건수: 0
 - 총 소요 시간: 19초
@@ -12,7 +12,7 @@
 
 | 라운드 | 기능 초점 | 정적 PASS/FAIL | 스모크 PASS/FAIL | 실사용 PASS/FAIL |
 | ---: | --- | ---: | ---: | ---: |
-| 1 | AI 자동 제작 | 318 / 0 | 349 / 0 | - |
+| 1 | AI 자동 제작 | 319 / 0 | 349 / 0 | - |
 
 모든 라운드에서 실패가 없었습니다.
 
@@ -626,4 +626,24 @@
 - 무인 설치: `/VERYSILENT /CLOSEAPPLICATIONS /NORESTART /SUPPRESSMSGBOXES` 성공(exit 0).
 - `tests/realuse/Verify-Version.ps1`: PASS 23 / FAIL 0.
 - `tests/realuse/Verify-EditorUI.ps1`: PASS 83 / FAIL 0 (시계 모드·카운트다운·추가 시간대 옵션 표시 포함).
+- 레지스트리: `SCRNSAVE.EXE=Mystify.scr`, `ScreenSaveActive=1`, `ScreenSaveTimeOut=600` 확인.
+
+## v1.39.1 접근성 이름 보강 (2026-12-20)
+
+### 변경 요약
+
+- XAML 상호작용 컨트롤 130개를 감사해 접근 가능한 이름이 없던 26개에 한국어 `AutomationProperties.Name`을 추가했습니다(목록·검색·정렬·콤보·슬라이더·입력 상자 등).
+- 일부 컨트롤에 테스트용 `AutomationProperties.AutomationId`를 명시했습니다. 기존 x:Name 기반 ID는 유지했습니다.
+- 감사 결과 접근 가능한 이름이 없는 상호작용 컨트롤은 0개입니다.
+- 화면 동작·렌더 결과·옵션 값은 바뀌지 않습니다.
+
+### 검증
+
+- 빌드: `dotnet build "Windows Screen SaverCraft.slnx" -c Release -v quiet` 통과 (경고 0, 오류 0).
+- 스모크: `dotnet run --project 'tests\ScreenSaverCraft.SmokeTests\ScreenSaverCraft.SmokeTests.csproj' -c Release` 349개 통과, 실패 0.
+- 자아성찰 1라운드(-SkipRealuse): 정적 319개 통과, 실패 0. 로그 재작성 후 기존 이력과 본 섹션 복원.
+- 설치본 빌드: `build-installer.bat` 완료. Setup 129,594,472 bytes (1.39.1.0/1.39.1), 설치본 70,857,619 bytes (1.39.1.0/1.39.1).
+- 무인 설치: `/VERYSILENT /CLOSEAPPLICATIONS /NORESTART /SUPPRESSMSGBOXES` 성공(exit 0).
+- `tests/realuse/Verify-Version.ps1`: PASS 23 / FAIL 0.
+- `tests/realuse/Verify-EditorUI.ps1`: PASS 83 / FAIL 0.
 - 레지스트리: `SCRNSAVE.EXE=Mystify.scr`, `ScreenSaveActive=1`, `ScreenSaveTimeOut=600` 확인.
