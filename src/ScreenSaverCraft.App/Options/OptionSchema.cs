@@ -230,6 +230,15 @@ internal static class OptionSchema
                         new SelectItem("iso", "ISO"), new SelectItem("short", "짧게")
                     ]),
                     new("TextOutline", "문구 외곽선", FieldType.Number, 0, 1, 0.05),
+                    new("ClockMode", "시계 모드", FieldType.Select, Items:
+                    [
+                        new SelectItem("time", "현재 시각"),
+                        new SelectItem("countdown", "카운트다운"),
+                        new SelectItem("timer", "경과 타이머")
+                    ]),
+                    new("ClockSpanMinutes", "카운트다운(분)", FieldType.Integer, 1, 720, 1),
+                    new("ClockExtraZones", "추가 시간대(UTC)", FieldType.Text,
+                        Hint: "쉼표로 구분, 예: 9,-5,5.5 (최대 4개)"),
                     new("DigitalBlink", "디지털 콜론 깜빡임", FieldType.Boolean),
                     new("DigitalShadow", "디지털 그림자", FieldType.Boolean),
                     new("AnalogNumerals", "아날로그 숫자", FieldType.Boolean),

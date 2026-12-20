@@ -450,6 +450,15 @@ internal static class TemplatePresetCatalog
             case "NeonFrame":
                 value = !calm;
                 return true;
+            case "ClockMode":
+                value = "time";
+                return true;
+            case "ClockSpanMinutes":
+                value = vivid ? 5 : calm ? 60 : 25;
+                return true;
+            case "ClockExtraZones":
+                value = vivid ? "9,-5,5.5" : calm ? "0" : "9";
+                return true;
             default:
                 value = null!;
                 return false;

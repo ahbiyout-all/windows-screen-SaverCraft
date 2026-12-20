@@ -794,6 +794,12 @@ function Test-StaticInvariants {
     Assert ($smokeCode -match '업데이트 버전 비교' -and $smokeCode -match '업데이트 릴리스 자산 선택' -and
             $smokeCode -match '업데이트 SHA-256 불일치 거부') '업데이트 확인·검증 스모크'
 
+    Assert ($options -match 'ClockMode' -and $options -match 'ClockSpanMinutes' -and
+            $options -match 'ClockExtraZones') '시계 모드·시간대 옵션'
+    Assert ($schemaSource -match 'ClockMode' -and $schemaSource -match 'ClockExtraZones') '시계 모드·시간대 스키마'
+    Assert ($smokeCode -match '카운트다운 시간이 경과에 따라 감소' -and
+            $smokeCode -match '추가 시간대 파싱') '시계 모드·시간대 스모크'
+
     $broken = @()
     Get-ChildItem -Recurse -Include *.md -Path $repo |
         Where-Object { $_.FullName -notmatch '\\(bin|obj|publish|installer)\\' } |

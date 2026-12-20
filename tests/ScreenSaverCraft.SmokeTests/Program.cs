@@ -2490,6 +2490,8 @@ try
     clockNorm.AnalogTicks = 999;
     clockNorm.FlipCorner = 9;
     clockNorm.RingThickness = -1;
+    clockNorm.ClockMode = "warp";
+    clockNorm.ClockSpanMinutes = 9999;
     clockNorm.NeonGlow = 99;
     AiProjectValidator.NormalizeOptions(clockNorm, Templates.ClockText);
     Check(clockNorm.ClockPosition == "topleft" && clockNorm.ClockDesign == "auto" &&
@@ -2497,7 +2499,8 @@ try
           clockNorm.TextAlignment == "left" &&
           Math.Abs(clockNorm.LineSpacing - 2.0) < 0.001 && clockNorm.TextOutline == 0 &&
           clockNorm.AnalogTicks == 60 && Math.Abs(clockNorm.FlipCorner - 0.3) < 0.001 &&
-          Math.Abs(clockNorm.RingThickness - 0.02) < 0.001 && Math.Abs(clockNorm.NeonGlow - 2) < 0.001,
+          Math.Abs(clockNorm.RingThickness - 0.02) < 0.001 && Math.Abs(clockNorm.NeonGlow - 2) < 0.001 &&
+          clockNorm.ClockMode == "time" && clockNorm.ClockSpanMinutes == 720,
         "새 선택형·수치 옵션을 편집기 범위로 정규화");
 
     // 새 시계 디자인은 모두 배경만 남기지 않고 실제 시계 픽셀을 그려야 한다.
@@ -2553,6 +2556,43 @@ try
     using (var wordNormal = ClockBitmap(o => { }, "word"))
     using (var wordPlain = ClockBitmap(o => { o.WordUnderline = false; o.WordSecondsDot = false; }, "word"))
         Check(CountDiff(wordNormal, wordPlain) > 3, "워드 밑줄·초 점 옵션이 렌더에 반영됨");
+
+    // 시계 후속: 카운트다운·경과 타이머·추가 시간대.
+    Check(ScreenSaverCraft.App.Rendering.RenderEngine.FormatUtcOffset(9) == "+9" &&
+          ScreenSaverCraft.App.Rendering.RenderEngine.FormatUtcOffset(-5) == "-5" &&
+          ScreenSaverCraft.App.Rendering.RenderEngine.FormatUtcOffset(5.5) == "+5:30" &&
+          ScreenSaverCraft.App.Rendering.RenderEngine.FormatUtcOffset(0) == "",
+        "시간대 UTC 오프셋 표시");
+    var zones = ScreenSaverCraft.App.Rendering.RenderEngine.ClockZones(
+        "9,-5,5.5,99,9", new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+    Check(zones.Count == 3 && zones[0].StartsWith("UTC+9 ", StringComparison.Ordinal) &&
+          zones[1].StartsWith("UTC-5 ", StringComparison.Ordinal) &&
+          zones[2].StartsWith("UTC+5:30 ", StringComparison.Ordinal),
+        "추가 시간대 파싱·중복·범위 제외");
+
+    var countdown = ScreenSaverProject.CreateDefault(Templates.ClockText).Options;
+    countdown.ClockDesign = "digital";
+    countdown.ClockMode = "countdown";
+    countdown.ClockSpanMinutes = 5;
+    countdown.Text = string.Empty;
+    countdown.ShowDate = false;
+    countdown.Trail = 1.0;
+    using (var atStart = RenderFrames(countdown, 10_000, 1))
+    using (var afterMinute = RenderFrames(countdown, 10_000, 61))
+        Check(CountDiff(atStart, afterMinute) > 3, "카운트다운 시간이 경과에 따라 감소");
+    var elapsedTimer = countdown.Clone();
+    elapsedTimer.ClockMode = "timer";
+    using (var timerStart = RenderFrames(elapsedTimer, 10_000, 1))
+    using (var timerAfter = RenderFrames(elapsedTimer, 10_000, 61))
+        Check(CountDiff(timerStart, timerAfter) > 3, "경과 타이머 시간이 증가");
+    var zoned = countdown.Clone();
+    zoned.ClockMode = "time";
+    zoned.ClockExtraZones = "9,-5";
+    var noZones = zoned.Clone();
+    noZones.ClockExtraZones = string.Empty;
+    using (var withZones = RenderBitmap(zoned, 10_000))
+    using (var withoutZones = RenderBitmap(noZones, 10_000))
+        Check(CountDiff(withZones, withoutZones) > 3, "추가 시간대가 렌더에 반영됨");
     // 골든 장면 지문: 결정적 렌더 결과가 기준에서 크게 벗어나면 회귀다.
     var goldenScenes = new (string Template, string Expected)[]
     {
@@ -3503,6 +3543,21 @@ static string SceneFingerprint(SaverOptions options, int frames = 60, int seed =
         }
     engine.Dispose();
     return buckets.ToString();
+}
+
+static SKBitmap RenderFrames(SaverOptions options, long startMs, int frames, int stepMs = 1000, int seed = 1701)
+{
+    var engine = new ScreenSaverCraft.App.Rendering.RenderEngine();
+    engine.Seed(seed);
+    var bitmap = new SKBitmap(320, 200, SKColorType.Bgra8888, SKAlphaType.Premul);
+    using (var canvas = new SKCanvas(bitmap))
+    {
+        for (var frame = 0; frame < frames; frame++)
+            engine.Render(canvas, 320, 200, options, startMs + frame * stepMs);
+        canvas.Flush();
+    }
+    engine.Dispose();
+    return bitmap;
 }
 
 static double Luminance(SKColor color) => (color.Red + color.Green + color.Blue) / 3.0;

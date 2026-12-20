@@ -57,6 +57,7 @@ internal sealed class RenderEngine : IDisposable
     private int _slideIndex;
     private long _slideStart;
     private long _lastNow;
+    private long _clockStartedAt;
     private double _launchTimer;
     private double _finaleTimer;
     private double _meteorTimer;
@@ -241,7 +242,8 @@ internal sealed class RenderEngine : IDisposable
         o.DigitalBlink, o.DigitalShadow, o.AnalogNumerals, o.AnalogTicks, o.AnalogSecondHand,
         o.FlipCorner, o.FlipSplitLine, o.FlipShadow, o.MinimalLineWeight, o.MinimalDots,
         o.RingThickness, o.RingTicks, o.RingGlow, o.BinaryDotScale, o.BinaryLabels, o.BinaryDigits,
-        o.WordUnderline, o.WordSecondsDot, o.NeonGlow, o.NeonFlicker, o.NeonFrame);
+        o.WordUnderline, o.WordSecondsDot, o.NeonGlow, o.NeonFlicker, o.NeonFrame,
+        o.ClockMode, o.ClockSpanMinutes, o.ClockExtraZones);
 
     private void ResetState(int width, int height, SaverOptions o, string signature, long nowMs)
     {
@@ -251,6 +253,7 @@ internal sealed class RenderEngine : IDisposable
         _width = width;
         _height = height;
         _lastNow = nowMs;
+        _clockStartedAt = nowMs;
         _launchTimer = 0;
         _finaleTimer = 0;
         _meteorTimer = 0;
@@ -1098,7 +1101,16 @@ internal sealed class RenderEngine : IDisposable
     private void DrawClockText(SKCanvas canvas, int w, int h, SaverOptions o, long now)
     {
         Fade(canvas, w, h, o);
-        var nowTime = DateTime.Now;
+        // 카운트다운·경과 타이머는 이 렌더 세션이 시작된 시각을 기준으로 계산한다.
+        var elapsedSeconds = Math.Max(0, now - _clockStartedAt) / 1000.0;
+        var spanSeconds = Math.Clamp(o.ClockSpanMinutes, 1, 720) * 60.0;
+        var nowTime = o.ClockMode switch
+        {
+            "countdown" => DateTime.Today.AddSeconds(Math.Max(0, spanSeconds - elapsedSeconds)),
+            "timer" => DateTime.Today.AddSeconds(elapsedSeconds % 86400),
+            _ => DateTime.Now
+        };
+        var zones = ClockZones(o.ClockExtraZones, DateTimeOffset.Now);
         var design = ResolveClockDesign(o);
         var timeFormat = o.ShowSeconds
             ? (o.Use24Hour ? "HH:mm:ss" : "hh:mm:ss")
@@ -1149,6 +1161,13 @@ internal sealed class RenderEngine : IDisposable
                 paint.Color = secondary;
                 DrawStyled(date, anchorX, y, align, paint);
                 y += font.Size * 1.6f * lineSpacing;
+            }
+            foreach (var zone in zones)
+            {
+                font.Size = Math.Max(9, o.FontSize * 0.26f * (float)_scale);
+                paint.Color = WithAlpha(secondary, 190);
+                DrawStyled(zone, anchorX, y, align, paint);
+                y += font.Size * 1.5f * lineSpacing;
             }
             font.Size = lineSize;
             foreach (var line in lines)
@@ -1249,6 +1268,14 @@ internal sealed class RenderEngine : IDisposable
             paint.Color = secondary;
             DrawStyled(date, anchorX, anchorY + o.FontSize * 0.7f * (float)_scale, align, paint);
         }
+        var zoneY = anchorY + o.FontSize * 0.7f * (float)_scale;
+        foreach (var zone in zones)
+        {
+            font.Size = Math.Max(9, o.FontSize * 0.26f * (float)_scale);
+            zoneY += font.Size * 1.5f * lineSpacing;
+            paint.Color = WithAlpha(secondary, 190);
+            DrawStyled(zone, anchorX, zoneY, align, paint);
+        }
     }
 
     private static string ResolveClockDesign(SaverOptions o)
@@ -1258,6 +1285,40 @@ internal sealed class RenderEngine : IDisposable
         return design is "digital" or "analog" or "flip" or "minimal" or "rings" or "binary" or "word" or "neon"
             ? design
             : o.AnalogClock ? "analog" : "digital";
+    }
+
+    /// <summary>추가 시간대 표시 문자열(예: UTC+9 14:23)을 만든다. 최대 4개, 중복·범위 밖 값은 무시한다.</summary>
+    internal static IReadOnlyList<string> ClockZones(string? value, DateTimeOffset now)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return [];
+        var result = new List<string>();
+        var seen = new HashSet<double>();
+        foreach (var part in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out var offset) ||
+                offset is < -12 or > 14 || !seen.Add(offset))
+                continue;
+            var zoneNow = now.ToOffset(TimeSpan.FromHours(offset));
+            result.Add($"UTC{FormatUtcOffset(offset)} {zoneNow:HH:mm}");
+            if (result.Count >= 4) break;
+        }
+        return result;
+    }
+
+    /// <summary>UTC 오프셋을 UTC+9, UTC-5, UTC+5:30처럼 표시한다.</summary>
+    internal static string FormatUtcOffset(double offset)
+    {
+        if (Math.Abs(offset) < 0.001) return string.Empty;
+        var sign = offset > 0 ? "+" : "-";
+        var absolute = Math.Abs(offset);
+        var hours = (int)absolute;
+        var minutes = (int)Math.Round((absolute - hours) * 60);
+        if (minutes == 60)
+        {
+            hours++;
+            minutes = 0;
+        }
+        return minutes == 0 ? $"{sign}{hours}" : $"{sign}{hours}:{minutes:00}";
     }
 
     private static string FormatClockTime(DateTime now, SaverOptions o) => o.Use24Hour

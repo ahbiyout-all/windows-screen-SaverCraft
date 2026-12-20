@@ -861,6 +861,12 @@ try {
         }
     }
 
+    $clockModeCombo = Find-ById $win 'OptionClockMode' ([System.Windows.Automation.ControlType]::ComboBox)
+    $clockSpan = Find-ById $win 'OptionClockSpanMinutes'
+    $clockZones = Find-ById $win 'OptionClockExtraZones'
+    Check ($null -ne $clockModeCombo -and $null -ne $clockSpan -and $null -ne $clockZones) `
+        '시계 모드·카운트다운·추가 시간대 옵션 표시'
+
     # 0-3. 재생목록 창: 템플릿 추가·간격·섞기 저장, 다시 열었을 때 유지, 제거까지 확인한다.
     $playlistButton = Find-ById $win 'PlaylistButton' ([System.Windows.Automation.ControlType]::Button)
     Check ($null -ne $playlistButton) '재생목록 버튼 표시'

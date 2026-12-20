@@ -1,9 +1,9 @@
 # 기능별 자아성찰 1회 반복 로그
 
-- 실행 날짜: 2026-12-17 17:00:48
+- 실행 날짜: 2026-12-20 19:18:09
 - 반복 횟수: 1
 - 실패 건수: 0
-- 총 소요 시간: 15초
+- 총 소요 시간: 19초
 - 실사용 검증 생략: True
 - 실사용 검증 간격: 10라운드(초기 기능 수 13개에 대해서는 반복 시작부터 포함)
 - 실행한 실사용 스크립트: 없음
@@ -12,7 +12,7 @@
 
 | 라운드 | 기능 초점 | 정적 PASS/FAIL | 스모크 PASS/FAIL | 실사용 PASS/FAIL |
 | ---: | --- | ---: | ---: | ---: |
-| 1 | AI 자동 제작 | 315 / 0 | 344 / 0 | - |
+| 1 | AI 자동 제작 | 318 / 0 | 349 / 0 | - |
 
 모든 라운드에서 실패가 없었습니다.
 
@@ -607,4 +607,23 @@
 - 설치본 빌드: `build-installer.bat` 완료. Setup 129,589,573 bytes (1.38.1.0/1.38.1), 설치본 70,856,049 bytes (1.38.1.0/1.38.1).
 - 무인 설치: `/VERYSILENT /CLOSEAPPLICATIONS /NORESTART /SUPPRESSMSGBOXES` 성공(exit 0).
 - `tests/realuse/Verify-Version.ps1`: PASS 23 / FAIL 0.
+- 레지스트리: `SCRNSAVE.EXE=Mystify.scr`, `ScreenSaveActive=1`, `ScreenSaveTimeOut=600` 확인.
+
+## v1.39.0 시계 모드·추가 시간대 (2026-12-20)
+
+### 변경 요약
+
+- `ClockMode`(`time`/`countdown`/`timer`), `ClockSpanMinutes`(1~720), `ClockExtraZones`(UTC 오프셋 목록) 옵션을 추가했습니다.
+- `RenderEngine`이 렌더 세션 시작 시각(`_clockStartedAt`)을 기준으로 카운트다운·경과 시간을 계산하고, `ClockZones`/`FormatUtcOffset`으로 최대 4개 지역 시간을 `UTC+9 14:23` 형식으로 표시합니다.
+- `OptionSchema`, `TemplatePresets.ExtendedValues`, `StateSignature`, 스모크 테스트·문서를 함께 갱신했습니다.
+
+### 검증
+
+- 빌드: `dotnet build "Windows Screen SaverCraft.slnx" -c Release -v quiet` 통과 (경고 0, 오류 0).
+- 스모크: `dotnet run --project 'tests\ScreenSaverCraft.SmokeTests\ScreenSaverCraft.SmokeTests.csproj' -c Release` 349개 통과, 실패 0.
+- 자아성찰 1라운드(-SkipRealuse): 정적 318개 통과, 실패 0. 로그 재작성 후 기존 이력과 본 섹션 복원.
+- 설치본 빌드: `build-installer.bat` 완료. Setup 129,594,709 bytes (1.39.0.0/1.39.0), 설치본 70,857,377 bytes (1.39.0.0/1.39.0).
+- 무인 설치: `/VERYSILENT /CLOSEAPPLICATIONS /NORESTART /SUPPRESSMSGBOXES` 성공(exit 0).
+- `tests/realuse/Verify-Version.ps1`: PASS 23 / FAIL 0.
+- `tests/realuse/Verify-EditorUI.ps1`: PASS 83 / FAIL 0 (시계 모드·카운트다운·추가 시간대 옵션 표시 포함).
 - 레지스트리: `SCRNSAVE.EXE=Mystify.scr`, `ScreenSaveActive=1`, `ScreenSaveTimeOut=600` 확인.

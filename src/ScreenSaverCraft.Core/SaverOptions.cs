@@ -96,6 +96,9 @@ public sealed class SaverOptions
     public string DateFormat { get; set; } = "ko"; // ko, long, iso, short
     public bool AnalogSweep { get; set; } = false;
     public double TextOutline { get; set; } = 0;
+    public string ClockMode { get; set; } = "time"; // time, countdown, timer
+    public int ClockSpanMinutes { get; set; } = 25; // 카운트다운 길이(분)
+    public string ClockExtraZones { get; set; } = string.Empty; // UTC 오프셋 목록, 예: "9,-5,5.5"
 
     // 시계 디자인별 세부 옵션
     public bool DigitalBlink { get; set; } = true;
