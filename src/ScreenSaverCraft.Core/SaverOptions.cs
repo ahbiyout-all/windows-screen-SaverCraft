@@ -220,4 +220,20 @@ public sealed class SaverOptions
         var json = System.Text.Json.JsonSerializer.Serialize(this);
         return System.Text.Json.JsonSerializer.Deserialize<SaverOptions>(json)!;
     }
+
+    /// <summary>현재 옵션을 JSON 문자열로 직렬화한다. 사용자 템플릿 내보내기에 사용한다.</summary>
+    public string ToJson()
+    {
+        return System.Text.Json.JsonSerializer.Serialize(this, new System.Text.Json.JsonSerializerOptions
+        {
+            WriteIndented = true
+        });
+    }
+
+    /// <summary>JSON 문자열에서 옵션을 역직렬화한다. 사용자 템플릿 가져오기에 사용한다.</summary>
+    public static SaverOptions FromJson(string json)
+    {
+        return System.Text.Json.JsonSerializer.Deserialize<SaverOptions>(json)
+            ?? new SaverOptions();
+    }
 }

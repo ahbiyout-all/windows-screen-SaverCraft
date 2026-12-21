@@ -616,6 +616,56 @@ public partial class EditorWindow : Window
         }
     }
 
+    private void TemplateExport_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Filter = "JSON 템플릿 파일 (*.json)|*.json|모든 파일 (*.*)|*.*",
+            FileName = SafeFileName(_project.Name) + "-template.json",
+            Title = "템플릿 옵션 내보내기"
+        };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            var json = _project.Options.ToJson();
+            File.WriteAllText(dialog.FileName, json, System.Text.Encoding.UTF8);
+            UpdateStatus($"템플릿 옵션이 내보내졌습니다: {dialog.SafeFileName}");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("템플릿 내보내기에 실패했습니다: " + ex.Message,
+                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void TemplateImport_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Filter = "JSON 템플릿 파일 (*.json)|*.json|모든 파일 (*.*)|*.*",
+            Title = "템플릿 옵션 가져오기"
+        };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            var json = File.ReadAllText(dialog.FileName, System.Text.Encoding.UTF8);
+            var imported = SaverOptions.FromJson(json);
+            // 템플릿 ID는 현재 프로젝트 템플릿을 유지한다.
+            imported.Template = _project.Options.Template;
+            _project.Options = imported;
+            OptionsPane.SetOptions(_project.Options);
+            PreviewView.Options = _project.Options;
+            PreviewView.Refresh();
+            MarkProjectChanged();
+            UpdateStatus("템플릿 옵션이 가져와졌습니다.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("템플릿 가져오기에 실패했습니다: " + ex.Message,
+                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     private void Playlist_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new PlaylistWindow(_project) { Owner = this };

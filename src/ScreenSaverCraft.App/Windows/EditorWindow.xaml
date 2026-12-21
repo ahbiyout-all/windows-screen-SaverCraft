@@ -31,6 +31,9 @@
 
                 <Button x:Name="ExportButton" Content="{loc:Loc ExportScr}" Click="Export_Click" Background="{DynamicResource ButtonBrush}" AutomationProperties.AutomationId="ExportButton" />
                 <Separator />
+                <Button x:Name="TemplateExportButton" Content="{loc:Loc TemplateExport}" Click="TemplateExport_Click" Background="{DynamicResource ButtonBrush}" AutomationProperties.AutomationId="TemplateExportButton" ToolTip="템플릿 옵션을 JSON 파일로 내보냅니다" />
+                <Button x:Name="TemplateImportButton" Content="{loc:Loc TemplateImport}" Click="TemplateImport_Click" Background="{DynamicResource ButtonBrush}" AutomationProperties.AutomationId="TemplateImportButton" ToolTip="템플릿 옵션을 JSON 파일에서 가져옵니다" />
+                <Separator />
                 <Button x:Name="ApplyButton" Content="{loc:Loc ApplyWindows}" Click="Apply_Click" Background="{DynamicResource ButtonBrush}" AutomationProperties.AutomationId="ApplyButton" />
                 <Button x:Name="RemoveButton" Content="{loc:Loc UnregisterButton}" Click="Remove_Click" Background="{DynamicResource ButtonBrush}" AutomationProperties.AutomationId="RemoveButton" />
                 <Separator />

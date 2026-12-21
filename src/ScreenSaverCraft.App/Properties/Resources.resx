@@ -166,4 +166,10 @@
   <data name="OneRegistration" xml:space="preserve">
     <value>등록된 화면보호기: 1개</value>
   </data>
+  <data name="TemplateExport" xml:space="preserve">
+    <value>템플릿 내보내기</value>
+  </data>
+  <data name="TemplateImport" xml:space="preserve">
+    <value>템플릿 가져오기</value>
+  </data>
 </root>

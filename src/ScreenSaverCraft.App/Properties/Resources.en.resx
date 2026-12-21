@@ -169,4 +169,10 @@
   <data name="OneRegistration" xml:space="preserve">
     <value>Registered screensavers: 1</value>
   </data>
+  <data name="TemplateExport" xml:space="preserve">
+    <value>Export Template</value>
+  </data>
+  <data name="TemplateImport" xml:space="preserve">
+    <value>Import Template</value>
+  </data>
 </root>
