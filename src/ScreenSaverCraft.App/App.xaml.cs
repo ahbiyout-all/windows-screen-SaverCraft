@@ -1,7 +1,9 @@
 ﻿using ScreenSaverCraft.App.Ai;
+using ScreenSaverCraft.App.Resources;
 using ScreenSaverCraft.App.Themes;
 using ScreenSaverCraft.App.Windows;
 using ScreenSaverCraft.Core;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
@@ -56,6 +58,14 @@ public partial class App : Application
         {
             LogError(ex);
             try { AppThemeCatalog.Apply(AppThemeCatalog.DarkId); } catch { /* 무시 */ }
+        }
+
+        // 저장된 UI 언어를 적용한다. 기본은 한국어.
+        try { LocalizationManager.CurrentCulture = new CultureInfo(AppLanguageStore.LoadId() ?? "ko-KR"); }
+        catch (Exception ex)
+        {
+            LogError(ex);
+            try { LocalizationManager.CurrentCulture = new CultureInfo("ko-KR"); } catch { /* 무시 */ }
         }
 
         // /s는 부모 창 핸들을 받지 않는다. 두 번째 인자가 숫자여도 전체화면으로 실행해야 한다.

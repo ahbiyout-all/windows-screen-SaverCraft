@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- Windows Screen SaverCraft - 한국어 (기본) -->
+  <data name="AppTitle" xml:space="preserve">
+    <value>Windows Screen SaverCraft</value>
+  </data>
+  <data name="TemplateList" xml:space="preserve">
+    <value>템플릿</value>
+  </data>
+  <data name="Options" xml:space="preserve">
+    <value>옵션</value>
+  </data>
+  <data name="Randomize" xml:space="preserve">
+    <value>🎲 랜덤</value>
+  </data>
+  <data name="ResetDefaults" xml:space="preserve">
+    <value>↺ 기본값</value>
+  </data>
+  <data name="AiGenerate" xml:space="preserve">
+    <value>AI 자동 제작</value>
+  </data>
+  <data name="AiStatus" xml:space="preserve">
+    <value>무료 AI 상태</value>
+  </data>
+  <data name="ApiKeys" xml:space="preserve">
+    <value>API 키 관리</value>
+  </data>
+  <data name="MediaGenerate" xml:space="preserve">
+    <value>AI 미디어 생성</value>
+  </data>
+  <data name="TestScreensaver" xml:space="preserve">
+    <value>전체화면 테스트</value>
+  </data>
+  <data name="Playlist" xml:space="preserve">
+    <value>재생목록</value>
+  </data>
+  <data name="ExportScr" xml:space="preserve">
+    <value>.scr 내보내기</value>
+  </data>
+  <data name="ApplyWindows" xml:space="preserve">
+    <value>Windows에 적용</value>
+  </data>
+  <data name="Unregister" xml:space="preserve">
+    <value>적용 해제</value>
+  </data>
+  <data name="About" xml:space="preserve">
+    <value>제작자 정보</value>
+  </data>
+  <data name="NewProject" xml:space="preserve">
+    <value>새로 만들기</value>
+  </data>
+  <data name="OpenProject" xml:space="preserve">
+    <value>열기</value>
+  </data>
+  <data name="SaveProject" xml:space="preserve">
+    <value>저장</value>
+  </data>
+  <data name="UpdateCheck" xml:space="preserve">
+    <value>업데이트 확인</value>
+  </data>
+  <data name="Register" xml:space="preserve">
+    <value>화면보호기 등록</value>
+  </data>
+  <data name="UnregisterButton" xml:space="preserve">
+    <value>적용 해제</value>
+  </data>
+  <data name="ProjectName" xml:space="preserve">
+    <value>프로젝트 이름</value>
+  </data>
+  <data name="IdleSeconds" xml:space="preserve">
+    <value>대기(초)</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>언어</value>
+  </data>
+  <data name="LanguageKorean" xml:space="preserve">
+    <value>한국어</value>
+  </data>
+  <data name="LanguageEnglish" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="Watermark" xml:space="preserve">
+    <value>워터마크</value>
+  </data>
+  <data name="ColorTheme" xml:space="preserve">
+    <value>색상 테마</value>
+  </data>
+  <data name="Preset" xml:space="preserve">
+    <value>프리셋</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>닫기</value>
+  </data>
+  <data name="Ok" xml:space="preserve">
+    <value>확인</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>취소</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>저장</value>
+  </data>
+  <data name="Open" xml:space="preserve">
+    <value>열기</value>
+  </data>
+  <data name="New" xml:space="preserve">
+    <value>새로 만들기</value>
+  </data>
+  <data name="ColorWheel" xml:space="preserve">
+    <value>색상 원형 팔레트</value>
+  </data>
+  <data name="ColorHex" xml:space="preserve">
+    <value>색상 코드</value>
+  </data>
+  <data name="ConfirmDiscard" xml:space="preserve">
+    <value>저장하지 않고 닫으시겠습니까?</value>
+  </data>
+  <data name="ConfirmDiscardProject" xml:space="preserve">
+    <value>새 프로젝트로 바꾸시겠습니까?</value>
+  </data>
+  <data name="ConfirmDiscardClose" xml:space="preserve">
+    <value>종료하시겠습니까?</value>
+  </data>
+  <data name="ProjectSaved" xml:space="preserve">
+    <value>프로젝트가 저장되었습니다.</value>
+  </data>
+  <data name="ProjectLoaded" xml:space="preserve">
+    <value>프로젝트가 로드되었습니다.</value>
+  </data>
+  <data name="ProjectCreated" xml:space="preserve">
+    <value>새 프로젝트가 만들어졌습니다.</value>
+  </data>
+  <data name="ScrExported" xml:space="preserve">
+    <value>.scr 파일이 내보내졌습니다.</value>
+  </data>
+  <data name="ScrRegistered" xml:space="preserve">
+    <value>화면보호기가 등록되었습니다.</value>
+  </data>
+  <data name="ScrUnregistered" xml:space="preserve">
+    <value>화면보호기 적용이 해제되었습니다.</value>
+  </data>
+  <data name="AiGenerating" xml:space="preserve">
+    <value>AI 제작 중...</value>
+  </data>
+  <data name="AiComplete" xml:space="preserve">
+    <value>AI 제작이 완료되었습니다.</value>
+  </data>
+  <data name="Error" xml:space="preserve">
+    <value>오류</value>
+  </data>
+  <data name="Warning" xml:space="preserve">
+    <value>경고</value>
+  </data>
+  <data name="Information" xml:space="preserve">
+    <value>정보</value>
+  </data>
+  <data name="DeveloperFooter" xml:space="preserve">
+    <value>개발자 및 저작권자 AhBiYout  |  GitHub 소유자 AhBiYout  |  Git 저자 AhBiYout-all  |  공식 블로그 https://ahbiyoutvibe.blogspot.com/  |  소속사 (주)청운정보시스템 https://www.cisnet.co.kr</value>
+  </data>
+  <data name="RegistrationCount" xml:space="preserve">
+    <value>등록된 화면보호기: {0}개</value>
+  </data>
+  <data name="NoRegistration" xml:space="preserve">
+    <value>등록된 화면보호기: 없음</value>
+  </data>
+  <data name="OneRegistration" xml:space="preserve">
+    <value>등록된 화면보호기: 1개</value>
+  </data>
+</root>

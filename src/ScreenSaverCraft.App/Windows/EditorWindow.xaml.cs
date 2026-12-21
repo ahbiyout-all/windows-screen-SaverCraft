@@ -1,12 +1,15 @@
 using ScreenSaverCraft.App.MediaAi;
 using ScreenSaverCraft.App.Options;
+using ScreenSaverCraft.App.Resources;
 using ScreenSaverCraft.Core;
 using Microsoft.Win32;
 using ScreenSaverCraft.App.Update;
+using Microsoft.Win32;
+using ScreenSaverCraft.App.Update;
 using System.Diagnostics;
-using System.Net.Http;
 using System.Globalization;
 using System.IO;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -45,6 +48,16 @@ public partial class EditorWindow : Window
         TemplateList.SelectedIndex = 0;
         NameBox.Text = _project.Name;
         SetIdleText(_project.IdleSeconds);
+        // 언어 콤보 초기화
+        var currentCulture = CultureInfo.CurrentUICulture.Name;
+        foreach (ComboBoxItem item in LanguageCombo.Items)
+        {
+            if (item.Tag as string == currentCulture)
+            {
+                LanguageCombo.SelectedItem = item;
+                break;
+            }
+        }
         _loading = false;
         UpdateStatus();
         Closing += EditorWindow_Closing;
@@ -287,6 +300,35 @@ public partial class EditorWindow : Window
         if (_loading) return;
         TryApplyIdle();
         EnsureIdleValid();
+    }
+
+    private void Language_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading) return;
+        var selected = LanguageCombo.SelectedItem as ComboBoxItem;
+        var tag = selected?.Tag as string;
+        if (string.IsNullOrWhiteSpace(tag)) return;
+        ApplyLanguage(tag);
+    }
+
+    private void Language_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        var selected = LanguageCombo.SelectedItem as ComboBoxItem;
+        var tag = selected?.Tag as string;
+        if (string.IsNullOrWhiteSpace(tag)) return;
+        ApplyLanguage(tag);
+    }
+
+    private void ApplyLanguage(string cultureName)
+    {
+        try
+        {
+            LocalizationManager.CurrentCulture = new CultureInfo(cultureName);
+            AppLanguageStore.SaveId(cultureName);
+            UpdateStatus($"언어가 변경되었습니다: {cultureName}");
+        }
+        catch { /* 언어 변경 실패는 무시한다. */ }
     }
 
     private void New_Click(object sender, RoutedEventArgs e)

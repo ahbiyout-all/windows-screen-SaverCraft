@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- Windows Screen SaverCraft - English -->
+  <data name="AppTitle" xml:space="preserve">
+    <value>Windows Screen SaverCraft</value>
+  </data>
+  <data name="TemplateList" xml:space="preserve">
+    <value>Templates</value>
+  </data>
+  <data name="Options" xml:space="preserve">
+    <value>Options</value>
+  </data>
+  <data name="Randomize" xml:space="preserve">
+    <value>🎲 Random</value>
+  </data>
+  <data name="ResetDefaults" xml:space="preserve">
+    <value>↺ Defaults</value>
+  </data>
+  <data name="AiGenerate" xml:space="preserve">
+    <value>AI Auto Generate</value>
+  </data>
+  <data name="AiStatus" xml:space="preserve">
+    <value>Free AI Status</value>
+  </data>
+  <data name="ApiKeys" xml:space="preserve">
+    <value>API Key Manager</value>
+  </data>
+  <data name="MediaGenerate" xml:space="preserve">
+    <value>AI Media Generate</value>
+  </data>
+  <data name="TestScreensaver" xml:space="preserve">
+    <value>Fullscreen Test</value>
+  </data>
+  <data name="Playlist" xml:space="preserve">
+    <value>Playlist</value>
+  </data>
+  <data name="ExportScr" xml:space="preserve">
+    <value>Export .scr</value>
+  </data>
+  <data name="ApplyWindows" xml:space="preserve">
+    <value>Apply to Windows</value>
+  </data>
+  <data name="Unregister" xml:space="preserve">
+    <value>Unregister</value>
+  </data>
+  <data name="UnregisterButton" xml:space="preserve">
+    <value>Unregister</value>
+  </data>
+  <data name="About" xml:space="preserve">
+    <value>About</value>
+  </data>
+  <data name="NewProject" xml:space="preserve">
+    <value>New</value>
+  </data>
+  <data name="OpenProject" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="SaveProject" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="UpdateCheck" xml:space="preserve">
+    <value>Check for Updates</value>
+  </data>
+  <data name="Register" xml:space="preserve">
+    <value>Register Screensaver</value>
+  </data>
+  <data name="UnregisterButton" xml:space="preserve">
+    <value>Unregister</value>
+  </data>
+  <data name="ProjectName" xml:space="preserve">
+    <value>Project Name</value>
+  </data>
+  <data name="IdleSeconds" xml:space="preserve">
+    <value>Idle (seconds)</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="LanguageKorean" xml:space="preserve">
+    <value>Korean</value>
+  </data>
+  <data name="LanguageEnglish" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="Watermark" xml:space="preserve">
+    <value>Watermark</value>
+  </data>
+  <data name="ColorTheme" xml:space="preserve">
+    <value>Color Theme</value>
+  </data>
+  <data name="Preset" xml:space="preserve">
+    <value>Preset</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Ok" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="New" xml:space="preserve">
+    <value>New</value>
+  </data>
+  <data name="ColorWheel" xml:space="preserve">
+    <value>Color Wheel Palette</value>
+  </data>
+  <data name="ColorHex" xml:space="preserve">
+    <value>Color Code</value>
+  </data>
+  <data name="ConfirmDiscard" xml:space="preserve">
+    <value>Discard unsaved changes?</value>
+  </data>
+  <data name="ConfirmDiscardProject" xml:space="preserve">
+    <value>Switch to a new project?</value>
+  </data>
+  <data name="ConfirmDiscardClose" xml:space="preserve">
+    <value>Close?</value>
+  </data>
+  <data name="ProjectSaved" xml:space="preserve">
+    <value>Project saved.</value>
+  </data>
+  <data name="ProjectLoaded" xml:space="preserve">
+    <value>Project loaded.</value>
+  </data>
+  <data name="ProjectCreated" xml:space="preserve">
+    <value>New project created.</value>
+  </data>
+  <data name="ScrExported" xml:space="preserve">
+    <value>.scr file exported.</value>
+  </data>
+  <data name="ScrRegistered" xml:space="preserve">
+    <value>Screensaver registered.</value>
+  </data>
+  <data name="ScrUnregistered" xml:space="preserve">
+    <value>Screensaver registration removed.</value>
+  </data>
+  <data name="AiGenerating" xml:space="preserve">
+    <value>AI generating...</value>
+  </data>
+  <data name="AiComplete" xml:space="preserve">
+    <value>AI generation complete.</value>
+  </data>
+  <data name="Error" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="Warning" xml:space="preserve">
+    <value>Warning</value>
+  </data>
+  <data name="Information" xml:space="preserve">
+    <value>Information</value>
+  </data>
+  <data name="DeveloperFooter" xml:space="preserve">
+    <value>Developer &amp; Copyright: AhBiYout  |  GitHub Owner: AhBiYout  |  Git Author: AhBiYout-all  |  Official Blog: https://ahbiyoutvibe.blogspot.com/  |  Company: (주)청운정보시스템 https://www.cisnet.co.kr</value>
+  </data>
+  <data name="RegistrationCount" xml:space="preserve">
+    <value>Registered screensavers: {0}</value>
+  </data>
+  <data name="NoRegistration" xml:space="preserve">
+    <value>Registered screensavers: None</value>
+  </data>
+  <data name="OneRegistration" xml:space="preserve">
+    <value>Registered screensavers: 1</value>
+  </data>
+</root>
