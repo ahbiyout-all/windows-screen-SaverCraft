@@ -172,4 +172,97 @@
   <data name="TemplateImport" xml:space="preserve">
     <value>템플릿 가져오기</value>
   </data>
+  <data name="ToolTip.AiStatus" xml:space="preserve">
+    <value>키 없는 무료 AI 모델 목록과 현재 상태를 확인합니다</value>
+  </data>
+  <data name="ToolTip.ApiKeys" xml:space="preserve">
+    <value>미디어 생성에 사용할 API 키를 DPAPI로 암호화해 등록합니다</value>
+  </data>
+  <data name="ToolTip.MediaGenerate" xml:space="preserve">
+    <value>등록한 키로 이미지·영상을 생성해 프로젝트에 추가합니다</value>
+  </data>
+  <data name="ToolTip.Playlist" xml:space="preserve">
+    <value>여러 템플릿을 일정 간격으로 순환하는 재생목록을 편집합니다</value>
+  </data>
+  <data name="ToolTip.TemplateExport" xml:space="preserve">
+    <value>템플릿 옵션을 JSON 파일로 내보냅니다</value>
+  </data>
+  <data name="ToolTip.TemplateImport" xml:space="preserve">
+    <value>템플릿 옵션을 JSON 파일에서 가져옵니다</value>
+  </data>
+  <data name="ToolTip.IdleBox" xml:space="preserve">
+    <value>목록에서 선택하거나 60~86400 사이의 숫자를 직접 입력할 수 있습니다</value>
+  </data>
+  <data name="ToolTip.GitHub" xml:space="preserve">
+    <value>GitHub 계정 (Owner)</value>
+  </data>
+  <data name="ToolTip.GitAuthor" xml:space="preserve">
+    <value>공식 사용자 표시명 (Git Author)</value>
+  </data>
+  <data name="ToolTip.Blog" xml:space="preserve">
+    <value>공식 블로그</value>
+  </data>
+  <data name="ToolTip.Company" xml:space="preserve">
+    <value>소속사 (Affiliation)</value>
+  </data>
+  <data name="ToolTip.UpdateCheck" xml:space="preserve">
+    <value>GitHub 릴리스에서 새 버전을 확인하고 설치합니다</value>
+  </data>
+  <data name="ToolTip.RegistrationText" xml:space="preserve">
+    <value>Windows 화면 보호기 목록(System32)에 이 앱이 등록되어 있는지 표시합니다. 클릭하면 등록 목록 관리 창이 열립니다.</value>
+  </data>
+  <data name="ToolTip.RegisterButton" xml:space="preserve">
+    <value>현재 디자인을 Windows 화면 보호기 목록에 등록하고 바로 적용합니다. 관리자 권한이 필요합니다.</value>
+  </data>
+  <data name="ToolTip.UnregisterButton" xml:space="preserve">
+    <value>Windows 화면 보호기 목록에 등록한 항목을 골라 제거합니다. 관리자 권한이 필요합니다.</value>
+  </data>
+  <data name="ToolTip.RandomizeButton" xml:space="preserve">
+    <value>현재 템플릿의 시각 옵션을 무작위로 바꿉니다. 문구·미디어·잠금과 랜덤 제외 옵션은 유지합니다</value>
+  </data>
+  <data name="ToolTip.ResetDefaultsButton" xml:space="preserve">
+    <value>현재 템플릿의 시각 옵션을 기본값으로 되돌립니다. 문구·글꼴·미디어·잠금·최대 FPS는 유지합니다</value>
+  </data>
+  <data name="WindowTitle" xml:space="preserve">
+    <value>화면보호기 제작</value>
+  </data>
+  <data name="TemplateListHeader" xml:space="preserve">
+    <value>템플릿</value>
+  </data>
+  <data name="PreviewText" xml:space="preserve">
+    <value>실시간 미리보기</value>
+  </data>
+  <data name="RandomizeButton" xml:space="preserve">
+    <value>🎲 랜덤</value>
+  </data>
+  <data name="ResetDefaultsButton" xml:space="preserve">
+    <value>↺ 기본값</value>
+  </data>
+  <data name="한국어" xml:space="preserve">
+    <value>한국어</value>
+  </data>
+  <data name="English" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="화면_보호기에_등록" xml:space="preserve">
+    <value>화면 보호기에 등록</value>
+  </data>
+  <data name="등록_제거" xml:space="preserve">
+    <value>등록 제거</value>
+  </data>
+  <data name="랜덤" xml:space="preserve">
+    <value>🎲 랜덤</value>
+  </data>
+  <data name="기본값" xml:space="preserve">
+    <value>↺ 기본값</value>
+  </data>
+  <data name="템플릿" xml:space="preserve">
+    <value>템플릿</value>
+  </data>
+  <data name="실시간_미리보기" xml:space="preserve">
+    <value>실시간 미리보기</value>
+  </data>
+  <data name="옵션" xml:space="preserve">
+    <value>옵션</value>
+  </data>
 </root>

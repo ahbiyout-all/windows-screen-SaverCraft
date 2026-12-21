@@ -175,4 +175,97 @@
   <data name="TemplateImport" xml:space="preserve">
     <value>Import Template</value>
   </data>
+  <data name="ToolTip.AiStatus" xml:space="preserve">
+    <value>AiStatus</value>
+  </data>
+  <data name="ToolTip.ApiKeys" xml:space="preserve">
+    <value>ApiKeys</value>
+  </data>
+  <data name="ToolTip.MediaGenerate" xml:space="preserve">
+    <value>MediaGenerate</value>
+  </data>
+  <data name="ToolTip.Playlist" xml:space="preserve">
+    <value>Playlist</value>
+  </data>
+  <data name="ToolTip.TemplateExport" xml:space="preserve">
+    <value>TemplateExport</value>
+  </data>
+  <data name="ToolTip.TemplateImport" xml:space="preserve">
+    <value>TemplateImport</value>
+  </data>
+  <data name="ToolTip.IdleBox" xml:space="preserve">
+    <value>IdleBox</value>
+  </data>
+  <data name="ToolTip.GitHub" xml:space="preserve">
+    <value>GitHub</value>
+  </data>
+  <data name="ToolTip.GitAuthor" xml:space="preserve">
+    <value>GitAuthor</value>
+  </data>
+  <data name="ToolTip.Blog" xml:space="preserve">
+    <value>Blog</value>
+  </data>
+  <data name="ToolTip.Company" xml:space="preserve">
+    <value>Company</value>
+  </data>
+  <data name="ToolTip.UpdateCheck" xml:space="preserve">
+    <value>UpdateCheck</value>
+  </data>
+  <data name="ToolTip.RegistrationText" xml:space="preserve">
+    <value>RegistrationText</value>
+  </data>
+  <data name="ToolTip.RegisterButton" xml:space="preserve">
+    <value>RegisterButton</value>
+  </data>
+  <data name="ToolTip.UnregisterButton" xml:space="preserve">
+    <value>UnregisterButton</value>
+  </data>
+  <data name="ToolTip.RandomizeButton" xml:space="preserve">
+    <value>RandomizeButton</value>
+  </data>
+  <data name="ToolTip.ResetDefaultsButton" xml:space="preserve">
+    <value>ResetDefaultsButton</value>
+  </data>
+  <data name="WindowTitle" xml:space="preserve">
+    <value>화면보호기 제작</value>
+  </data>
+  <data name="TemplateListHeader" xml:space="preserve">
+    <value>템플릿</value>
+  </data>
+  <data name="PreviewText" xml:space="preserve">
+    <value>실시간 미리보기</value>
+  </data>
+  <data name="RandomizeButton" xml:space="preserve">
+    <value>🎲 랜덤</value>
+  </data>
+  <data name="ResetDefaultsButton" xml:space="preserve">
+    <value>↺ 기본값</value>
+  </data>
+  <data name="한국어" xml:space="preserve">
+    <value>한국어</value>
+  </data>
+  <data name="English" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="화면_보호기에_등록" xml:space="preserve">
+    <value>화면_보호기에_등록</value>
+  </data>
+  <data name="등록_제거" xml:space="preserve">
+    <value>등록_제거</value>
+  </data>
+  <data name="랜덤" xml:space="preserve">
+    <value>랜덤</value>
+  </data>
+  <data name="기본값" xml:space="preserve">
+    <value>기본값</value>
+  </data>
+  <data name="템플릿" xml:space="preserve">
+    <value>템플릿</value>
+  </data>
+  <data name="실시간_미리보기" xml:space="preserve">
+    <value>실시간_미리보기</value>
+  </data>
+  <data name="옵션" xml:space="preserve">
+    <value>옵션</value>
+  </data>
 </root>
