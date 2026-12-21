@@ -1,0 +1,22 @@
+{
+  "version": "1.0",
+  "description": "템플릿별 렌더 성능 기준값 (1920x1080, 30프레임 평균)",
+  "baselines": {
+    "starfield": { "ms": 12.0, "allocMB": 0.0 },
+    "bubbles": { "ms": 5.0, "allocMB": 0.02 },
+    "matrix": { "ms": 8.0, "allocMB": 0.3 },
+    "particles": { "ms": 2.0, "allocMB": 0.0 },
+    "slideshow": { "ms": 1.5, "allocMB": 0.0 },
+    "video": { "ms": 1.0, "allocMB": 0.0 },
+    "clocktext": { "ms": 1.5, "allocMB": 0.01 },
+    "aurora": { "ms": 50.0, "allocMB": 0.01 },
+    "snow": { "ms": 18.0, "allocMB": 0.03 },
+    "fireworks": { "ms": 1.5, "allocMB": 0.0 },
+    "aiart": { "ms": 12.0, "allocMB": 0.01 },
+    "threedshape": { "ms": 6.0, "allocMB": 0.18 },
+    "threedgalaxy": { "ms": 2.5, "allocMB": 0.02 },
+    "threedparticles": { "ms": 2.0, "allocMB": 0.02 },
+    "planet": { "ms": 35.0, "allocMB": 0.01 }
+  },
+  "regressionThresholdPercent": 25.0
+}

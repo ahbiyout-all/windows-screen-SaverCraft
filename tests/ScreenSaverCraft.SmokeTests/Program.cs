@@ -3484,6 +3484,76 @@ static int CreateSamples(string directory)
         ProjectStore.Save(project, Path.Combine(directory, file));
         Console.WriteLine($"생성: {file}");
     }
+
+    // 30. 성능 회귀 테스트: 기준값(performance-baseline.json)과 비교하여
+    // 렌더 프레임 시간과 할당량이 임계치(기본 25%)를 초과하면 실패한다.
+    var perfFailures = new List<string>();
+    try
+    {
+        var baselinePath = Path.Combine(Path.GetTempPath(), "WSSC_Smoke_perf", "performance-baseline.json");
+        if (!File.Exists(baselinePath))
+            baselinePath = Path.GetFullPath("tests/ScreenSaverCraft.SmokeTests/performance-baseline.json");
+        var baselineJson = File.ReadAllText(baselinePath);
+        using var baselineDoc = JsonDocument.Parse(baselineJson);
+        var baselineRoot = baselineDoc.RootElement;
+        var baselines = baselineRoot.GetProperty("baselines");
+        var thresholdPercent = baselineRoot.TryGetProperty("regressionThresholdPercent", out var t)
+            ? t.GetDouble() : 25.0;
+
+        Console.WriteLine();
+        Console.WriteLine("성능 회귀 검사 (1920x1080, 30프레임)");
+        foreach (var template in Templates.All)
+        {
+            if (!baselines.TryGetProperty(template, out var baseEl)) continue;
+            var baseMs = baseEl.GetProperty("ms").GetDouble();
+            var baseAlloc = baseEl.GetProperty("allocMB").GetDouble();
+
+            var benchOptions = ScreenSaverProject.CreateDefault(template).Options;
+            using var benchEngine = new ScreenSaverCraft.App.Rendering.RenderEngine();
+            benchEngine.Seed(1701);
+            using var benchBitmap = new SKBitmap(1920, 1080, SKColorType.Bgra8888, SKAlphaType.Premul);
+            using var benchCanvas = new SKCanvas(benchBitmap);
+            for (var warmup = 0; warmup < 3; warmup++)
+                benchEngine.Render(benchCanvas, 1920, 1080, benchOptions, warmup * 16);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            for (var frame = 0; frame < 30; frame++)
+                benchEngine.Render(benchCanvas, 1920, 1080, benchOptions, 1000 + frame * 33);
+            watch.Stop();
+            var allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+            var ms = watch.Elapsed.TotalMilliseconds / 30;
+            var allocMB = allocatedBytes / 1024.0 / 1024.0 / 30;
+
+            var msChange = (ms - baseMs) / baseMs * 100.0;
+            var allocChange = baseAlloc > 0 ? (allocMB - baseAlloc) / baseAlloc * 100.0 : 0.0;
+
+            var status = "OK";
+            if (msChange > thresholdPercent) status = "REGRESS";
+            else if (msChange < -thresholdPercent) status = "IMPROVE";
+            if (allocChange > thresholdPercent) status = "REGRESS";
+
+            if (status == "REGRESS")
+                perfFailures.Add($"{template}: {ms:F2}ms ({msChange:+0.00}%), {allocMB:F2}MB/alloc ({allocChange:+0.00}%)");
+
+            Console.WriteLine($"  {template,-14} {ms,7:F2}ms ({msChange:+0.00}%) {allocMB,6:F2}MB/alloc ({allocChange:+0.00}%) [{status}]");
+        }
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"성능 회귀 검사 건너뜀: {ex.Message}");
+    }
+
+    if (perfFailures.Count > 0)
+    {
+        Console.WriteLine();
+        Console.WriteLine($"성능 회귀 감지: {perfFailures.Count}개 항목");
+        foreach (var f in perfFailures)
+            Console.WriteLine($"  {f}");
+        return 1;
+    }
     return 0;
 }
 
