@@ -7,9 +7,9 @@
     <DockPanel>
         <ToolBarTray DockPanel.Dock="Top" Background="{DynamicResource PanelBrush}">
             <ToolBar x:Name="MainToolBar" Background="{DynamicResource PanelBrush}" Loaded="MainToolBar_Loaded">
-                <Button x:Name="NewButton" Content="새로 만들기" Click="New_Click" Background="{DynamicResource ButtonBrush}" />
-                <Button x:Name="OpenButton" Content="열기" Click="Open_Click" Background="{DynamicResource ButtonBrush}" />
-                <Button x:Name="SaveButton" Content="저장" Click="Save_Click" Background="{DynamicResource ButtonBrush}" />
+                <Button x:Name="NewButton" Content="새로 만들기" Click="New_Click" Background="{DynamicResource ButtonBrush}" AutomationProperties.AutomationId="NewButton" />
+                <Button x:Name="OpenButton" Content="열기" Click="Open_Click" Background="{DynamicResource ButtonBrush}" AutomationProperties.AutomationId="OpenButton" />
+                <Button x:Name="SaveButton" Content="저장" Click="Save_Click" Background="{DynamicResource ButtonBrush}" AutomationProperties.AutomationId="SaveButton" />
                 <Separator />
                 <Button x:Name="AiGenerateButton" Content="AI 자동 제작" Click="AiGenerate_Click" Background="#FF5E35B1" Style="{StaticResource SaturatedButtonStyle}" FontWeight="SemiBold"
                         AutomationProperties.AutomationId="AiGenerateButton" />
@@ -23,17 +23,17 @@
                         ToolTip="등록한 키로 이미지·영상을 생성해 프로젝트에 추가합니다"
                         AutomationProperties.AutomationId="MediaGenerateButton" />
                 <Separator />
-                <Button x:Name="TestButton" Content="전체화면 테스트" Click="Test_Click" Background="{DynamicResource ButtonBrush}" />
+                <Button x:Name="TestButton" Content="전체화면 테스트" Click="Test_Click" Background="{DynamicResource ButtonBrush}" AutomationProperties.AutomationId="TestButton" />
                 <Button x:Name="PlaylistButton" Content="재생목록" Click="Playlist_Click" Background="{DynamicResource ButtonBrush}"
                         AutomationProperties.AutomationId="PlaylistButton"
                         ToolTip="여러 템플릿을 일정 간격으로 순환하는 재생목록을 편집합니다" />
 
-                <Button x:Name="ExportButton" Content=".scr 내보내기" Click="Export_Click" Background="{DynamicResource ButtonBrush}" />
+                <Button x:Name="ExportButton" Content=".scr 내보내기" Click="Export_Click" Background="{DynamicResource ButtonBrush}" AutomationProperties.AutomationId="ExportButton" />
                 <Separator />
-                <Button x:Name="ApplyButton" Content="Windows에 적용" Click="Apply_Click" Background="{DynamicResource ButtonBrush}" />
-                <Button x:Name="RemoveButton" Content="적용 해제" Click="Remove_Click" Background="{DynamicResource ButtonBrush}" />
+                <Button x:Name="ApplyButton" Content="Windows에 적용" Click="Apply_Click" Background="{DynamicResource ButtonBrush}" AutomationProperties.AutomationId="ApplyButton" />
+                <Button x:Name="RemoveButton" Content="적용 해제" Click="Remove_Click" Background="{DynamicResource ButtonBrush}" AutomationProperties.AutomationId="RemoveButton" />
                 <Separator />
-                <Button x:Name="AboutButton" Content="제작자 정보" Click="About_Click" Background="{DynamicResource ButtonBrush}" />
+                <Button x:Name="AboutButton" Content="제작자 정보" Click="About_Click" Background="{DynamicResource ButtonBrush}" AutomationProperties.AutomationId="AboutButton" />
                 <Separator />
                 <TextBlock Text="이름" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="3,0,3,0" />
                 <TextBox x:Name="NameBox" Width="96" TextChanged="Name_Changed"  AutomationProperties.Name="프로젝트 이름" AutomationProperties.AutomationId="NameBox"/>

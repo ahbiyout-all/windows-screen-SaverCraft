@@ -86,7 +86,7 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center"
-                                      AutomationProperties.Name="{Binding FileName}" />
+                                      AutomationProperties.Name="{Binding FileName}" AutomationProperties.AutomationId="RegisteredListItemCheckbox" />
                             <StackPanel Grid.Column="1" Margin="4,0,12,0">
                                 <TextBlock Text="{Binding FileName}" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />

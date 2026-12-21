@@ -5,7 +5,7 @@
         WindowStartupLocation="CenterOwner" Background="{DynamicResource AppBackgroundBrush}">
     <DockPanel>
         <Border DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}" Padding="0,12,20,12">
-            <Button Content="닫기" Width="88" HorizontalAlignment="Right" Click="Close_Click" />
+            <Button Content="닫기" Width="88" HorizontalAlignment="Right" Click="Close_Click" AutomationProperties.AutomationId="CloseButton" />
         </Border>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="24,22">

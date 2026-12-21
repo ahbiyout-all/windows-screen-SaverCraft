@@ -29,7 +29,7 @@
                                  AutomationProperties.Name="원형 색상 팔레트"
                                  AutomationProperties.HelpText="테두리에서 색조를, 안쪽 원에서 채도를 고릅니다. 화살표 키로도 조정할 수 있습니다." />
             <TextBlock Text="밝기" Foreground="{DynamicResource TextBrush}" Margin="0,10,0,0" />
-            <Slider x:Name="ValueSlider" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"  AutomationProperties.Name="밝기"/>
+            <Slider x:Name="ValueSlider" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"  AutomationProperties.Name="밝기" AutomationProperties.AutomationId="ColorValueSlider"/>
             <TextBlock Text="원형 빠른 색상" Foreground="{DynamicResource TextBrush}" Margin="0,10,0,0" />
             <Canvas x:Name="PresetCanvas" Width="112" Height="112" HorizontalAlignment="Center"
                     AutomationProperties.AutomationId="PresetColorRing"
@@ -41,20 +41,20 @@
             <Border x:Name="Preview" Height="52" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1"
                     Margin="0,4,0,14" AutomationProperties.AutomationId="ColorPreview" />
             <TextBlock Text="빨강 (R)" Foreground="{DynamicResource TextBrush}" />
-            <Slider x:Name="RedSlider" Minimum="0" Maximum="255" TickFrequency="1" IsSnapToTickEnabled="True"  AutomationProperties.Name="빨강"/>
+            <Slider x:Name="RedSlider" Minimum="0" Maximum="255" TickFrequency="1" IsSnapToTickEnabled="True"  AutomationProperties.Name="빨강" AutomationProperties.AutomationId="ColorRedSlider"/>
             <TextBlock Text="초록 (G)" Foreground="{DynamicResource TextBrush}" Margin="0,6,0,0" />
-            <Slider x:Name="GreenSlider" Minimum="0" Maximum="255" TickFrequency="1" IsSnapToTickEnabled="True"  AutomationProperties.Name="초록"/>
+            <Slider x:Name="GreenSlider" Minimum="0" Maximum="255" TickFrequency="1" IsSnapToTickEnabled="True"  AutomationProperties.Name="초록" AutomationProperties.AutomationId="ColorGreenSlider"/>
             <TextBlock Text="파랑 (B)" Foreground="{DynamicResource TextBrush}" Margin="0,6,0,0" />
-            <Slider x:Name="BlueSlider" Minimum="0" Maximum="255" TickFrequency="1" IsSnapToTickEnabled="True"  AutomationProperties.Name="파랑"/>
+            <Slider x:Name="BlueSlider" Minimum="0" Maximum="255" TickFrequency="1" IsSnapToTickEnabled="True"  AutomationProperties.Name="파랑" AutomationProperties.AutomationId="ColorBlueSlider"/>
             <DockPanel Margin="0,10,0,0">
                 <TextBlock Text="HEX" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                <TextBox x:Name="HexBox"  AutomationProperties.Name="색상 코드"/>
+                <TextBox x:Name="HexBox"  AutomationProperties.Name="색상 코드" AutomationProperties.AutomationId="ColorHexBox"/>
             </DockPanel>
             <TextBlock x:Name="HintText" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,10,0,0"
                        Text="원 밖 테두리는 색조, 안쪽은 채도입니다. 화살표 키: 색조 ←/→, 채도 ↑/↓ (Shift로 미세 조정)" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-                <Button Content="확인" Width="80" Click="Ok_Click" />
-                <Button Content="취소" Width="80" Margin="8,0,0,0" Click="Cancel_Click" />
+                <Button Content="확인" Width="80" Click="Ok_Click" AutomationProperties.AutomationId="ColorPickerOkButton" />
+                <Button Content="취소" Width="80" Margin="8,0,0,0" Click="Cancel_Click" AutomationProperties.AutomationId="ColorPickerCancelButton" />
             </StackPanel>
         </StackPanel>
     </Grid>
