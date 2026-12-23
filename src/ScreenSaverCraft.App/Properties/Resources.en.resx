@@ -64,9 +64,6 @@
   <data name="Register" xml:space="preserve">
     <value>Register Screensaver</value>
   </data>
-  <data name="UnregisterButton" xml:space="preserve">
-    <value>Unregister</value>
-  </data>
   <data name="ProjectName" xml:space="preserve">
     <value>Project Name</value>
   </data>
@@ -267,5 +264,47 @@
   </data>
   <data name="옵션" xml:space="preserve">
     <value>옵션</value>
+  </data>
+  <data name="ToolTip.RecordGif" xml:space="preserve">
+    <value>Record current preview as GIF</value>
+  </data>
+  <data name="Auto.ProjectName" xml:space="preserve">
+    <value>Project name</value>
+  </data>
+  <data name="Auto.IdleSeconds" xml:space="preserve">
+    <value>Idle seconds</value>
+  </data>
+  <data name="Auto.Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="Auto.TemplateList" xml:space="preserve">
+    <value>Template list</value>
+  </data>
+  <data name="Auto.RandomizeOptions" xml:space="preserve">
+    <value>Randomize options</value>
+  </data>
+  <data name="Auto.ResetDefaults" xml:space="preserve">
+    <value>Reset to defaults</value>
+  </data>
+  <data name="RecordGif.Title" xml:space="preserve">
+    <value>Export preview as GIF</value>
+  </data>
+  <data name="RecordGif.Filter" xml:space="preserve">
+    <value>Animated GIF (*.gif)|*.gif|All files (*.*)|*.*</value>
+  </data>
+  <data name="RecordGif.Status.Start" xml:space="preserve">
+    <value>Recording preview as GIF...</value>
+  </data>
+  <data name="RecordGif.Status.Done" xml:space="preserve">
+    <value>GIF animation saved: {0}</value>
+  </data>
+  <data name="RecordGif.Error" xml:space="preserve">
+    <value>Failed to record GIF: {0}</value>
+  </data>
+  <data name="Auto.RecordGif" xml:space="preserve">
+    <value>Record preview GIF</value>
+  </data>
+  <data name="RecordGif" xml:space="preserve">
+    <value>Record GIF</value>
   </data>
 </root>

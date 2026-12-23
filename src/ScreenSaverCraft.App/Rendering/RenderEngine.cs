@@ -197,6 +197,16 @@ internal sealed class RenderEngine : IDisposable
         _lastNow = nowMs;
     }
 
+    /// <summary>현재 옵션으로 지정된 크기의 비트맵에 프레임을 렌더링하여 반환한다. 미리보기 녹화 등에 사용한다.</summary>
+    public SKBitmap RenderToBitmap(int width, int height, SaverOptions o, long nowMs)
+    {
+        var bitmap = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var canvas = new SKCanvas(bitmap);
+        Render(canvas, width, height, o, nowMs);
+        canvas.Flush();
+        return bitmap;
+    }
+
     /// <summary>창이 닫힐 때 캐시된 SkiaSharp 리소스를 즉시 해제한다. 해제 후에도 Reset하면 다시 사용할 수 있다.</summary>
     public void Dispose()
     {

@@ -64,6 +64,16 @@ public partial class SaverView : UserControl
             VideoPlayer.Play();
     }
 
+    /// <summary>현재 옵션으로 지정된 크기의 비트맵에 프레임을 렌더링하여 반환한다.</summary>
+    public SKBitmap RenderToBitmap(int width, int height, SaverOptions options, long nowMs)
+    {
+        var bitmap = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var canvas = new SKCanvas(bitmap);
+        _engine.Render(canvas, width, height, options, nowMs);
+        canvas.Flush();
+        return bitmap;
+    }
+
     public SaverView()
     {
         InitializeComponent();

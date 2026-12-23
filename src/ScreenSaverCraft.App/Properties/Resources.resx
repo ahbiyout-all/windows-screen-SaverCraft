@@ -265,4 +265,46 @@
   <data name="옵션" xml:space="preserve">
     <value>옵션</value>
   </data>
+  <data name="ToolTip.RecordGif" xml:space="preserve">
+    <value>현재 미리보기를 GIF 파일로 녹화합니다</value>
+  </data>
+  <data name="Auto.ProjectName" xml:space="preserve">
+    <value>프로젝트 이름</value>
+  </data>
+  <data name="Auto.IdleSeconds" xml:space="preserve">
+    <value>대기(초)</value>
+  </data>
+  <data name="Auto.Language" xml:space="preserve">
+    <value>언어</value>
+  </data>
+  <data name="Auto.TemplateList" xml:space="preserve">
+    <value>템플릿 목록</value>
+  </data>
+  <data name="Auto.RandomizeOptions" xml:space="preserve">
+    <value>옵션 무작위</value>
+  </data>
+  <data name="Auto.ResetDefaults" xml:space="preserve">
+    <value>기본값으로 되돌리기</value>
+  </data>
+  <data name="RecordGif.Title" xml:space="preserve">
+    <value>미리보기를 GIF로 내보내기</value>
+  </data>
+  <data name="RecordGif.Filter" xml:space="preserve">
+    <value>애니메이션 GIF (*.gif)|*.gif|모든 파일 (*.*)|*.*</value>
+  </data>
+  <data name="RecordGif.Status.Start" xml:space="preserve">
+    <value>미리보기를 GIF로 녹화하는 중...</value>
+  </data>
+  <data name="RecordGif.Status.Done" xml:space="preserve">
+    <value>GIF 애니메이션이 저장되었습니다: {0}</value>
+  </data>
+  <data name="RecordGif.Error" xml:space="preserve">
+    <value>GIF 녹화에 실패했습니다: {0}</value>
+  </data>
+  <data name="Auto.RecordGif" xml:space="preserve">
+    <value>미리보기 GIF 녹화</value>
+  </data>
+  <data name="RecordGif" xml:space="preserve">
+    <value>GIF 녹화</value>
+  </data>
 </root>

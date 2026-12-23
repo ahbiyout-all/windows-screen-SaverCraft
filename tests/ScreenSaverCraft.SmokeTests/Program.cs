@@ -2212,6 +2212,40 @@ try
                 distinct.Add(gifBitmap.GetPixel(8, 8).ToString());
             }
             Check(distinct.Count == 3, "GIF 프레임별로 서로 다른 픽셀이 복원");
+
+    // 미리보기 녹화(GIF) 핵심 경로: 렌더 엔진 비트맵 -> RGBA 프레임 -> GIF 바이트.
+    {
+        var exportEngine = new ScreenSaverCraft.App.Rendering.RenderEngine();
+        try
+        {
+            var exportFrames = new List<GifFrame>();
+            var exportOptions = new SaverOptions { Template = "starfield", Count = 80, Speed = 1.2, PrimaryColor = "#7CFFB2" };
+            for (var i = 0; i < 6; i++)
+            {
+                using var bmp = exportEngine.RenderToBitmap(160, 90, exportOptions, i * 80);
+                var pixels = bmp.Bytes;
+                var rgba = new byte[pixels.Length];
+                for (var p = 0; p < pixels.Length; p += 4)
+                {
+                    rgba[p] = pixels[p + 2];
+                    rgba[p + 1] = pixels[p + 1];
+                    rgba[p + 2] = pixels[p];
+                    rgba[p + 3] = pixels[p + 3];
+                }
+                exportFrames.Add(new GifFrame(bmp.Width, bmp.Height, rgba, 0.08));
+            }
+            var exportGif = GifEncoder.Encode(exportFrames);
+            Check(exportGif.Length > 100 && exportGif[0] == (byte)'G' && exportGif[1] == (byte)'I' && exportGif[2] == (byte)'F',
+                "미리보기 GIF 내보내기용 렌더 프레임이 유효한 GIF로 인코딩됨");
+            using var exportCodec = SKCodec.Create(new SKMemoryStream(exportGif));
+            Check(exportCodec is not null && exportCodec.FrameCount == 6,
+                "미리보기 GIF 내보내기 프레임 수 보존");
+        }
+        finally
+        {
+            exportEngine.Dispose();
+        }
+    }
         }
     }
 
