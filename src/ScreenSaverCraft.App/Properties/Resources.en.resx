@@ -307,4 +307,154 @@
   <data name="RecordGif" xml:space="preserve">
     <value>Record GIF</value>
   </data>
+  <data name="Auto.Ai.Request" xml:space="preserve">
+    <value>Request</value>
+  </data>
+  <data name="Auto.Ai.Mood" xml:space="preserve">
+    <value>Mood</value>
+  </data>
+  <data name="Auto.Ai.Overlay" xml:space="preserve">
+    <value>On-screen text</value>
+  </data>
+  <data name="Auto.MediaKind" xml:space="preserve">
+    <value>Media type</value>
+  </data>
+  <data name="Auto.Ai.FreeSites" xml:space="preserve">
+    <value>Free AI site list</value>
+  </data>
+  <data name="Auto.Ai.ModelSearch" xml:space="preserve">
+    <value>Model search</value>
+  </data>
+  <data name="Auto.Ai.ModelSort" xml:space="preserve">
+    <value>Model sort</value>
+  </data>
+  <data name="Auto.Ai.History" xml:space="preserve">
+    <value>Auto check history</value>
+  </data>
+  <data name="Auto.ApiKeys.Registered" xml:space="preserve">
+    <value>Registered keys</value>
+  </data>
+  <data name="Auto.ApiKeys.Provider" xml:space="preserve">
+    <value>Provider</value>
+  </data>
+  <data name="Auto.Common.Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Auto.Common.ApiKey" xml:space="preserve">
+    <value>API key</value>
+  </data>
+  <data name="Auto.Common.Model" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="Auto.Common.Endpoint" xml:space="preserve">
+    <value>Endpoint</value>
+  </data>
+  <data name="Auto.ApiKeys.HttpMethod" xml:space="preserve">
+    <value>HTTP method</value>
+  </data>
+  <data name="Auto.Common.AuthMode" xml:space="preserve">
+    <value>Auth mode</value>
+  </data>
+  <data name="Auto.ApiKeys.ResponseFormat" xml:space="preserve">
+    <value>Response format</value>
+  </data>
+  <data name="Auto.ApiKeys.CustomKind" xml:space="preserve">
+    <value>Custom media type</value>
+  </data>
+  <data name="Auto.Color.Palette" xml:space="preserve">
+    <value>Color palette</value>
+  </data>
+  <data name="Auto.Color.Brightness" xml:space="preserve">
+    <value>Brightness</value>
+  </data>
+  <data name="Auto.Color.Quick" xml:space="preserve">
+    <value>Quick colors</value>
+  </data>
+  <data name="Auto.Color.Red" xml:space="preserve">
+    <value>Red</value>
+  </data>
+  <data name="Auto.Color.Green" xml:space="preserve">
+    <value>Green</value>
+  </data>
+  <data name="Auto.Color.Blue" xml:space="preserve">
+    <value>Blue</value>
+  </data>
+  <data name="Auto.Color.Hex" xml:space="preserve">
+    <value>Color code</value>
+  </data>
+  <data name="Auto.Media.Key" xml:space="preserve">
+    <value>Key to use</value>
+  </data>
+  <data name="Auto.Media.Prompt" xml:space="preserve">
+    <value>Prompt</value>
+  </data>
+  <data name="Auto.Media.Count" xml:space="preserve">
+    <value>Generation count</value>
+  </data>
+  <data name="Auto.Gif.Source" xml:space="preserve">
+    <value>GIF frame source</value>
+  </data>
+  <data name="Auto.Gif.FrameCount" xml:space="preserve">
+    <value>GIF frame count</value>
+  </data>
+  <data name="Auto.Gif.Size" xml:space="preserve">
+    <value>GIF size</value>
+  </data>
+  <data name="Auto.Media.Result" xml:space="preserve">
+    <value>Generation result</value>
+  </data>
+  <data name="Auto.Playlist.Interval" xml:space="preserve">
+    <value>Transition interval (sec)</value>
+  </data>
+  <data name="Auto.Playlist.Available" xml:space="preserve">
+    <value>Available templates</value>
+  </data>
+  <data name="Auto.Playlist.Order" xml:space="preserve">
+    <value>Playback order</value>
+  </data>
+  <data name="Auto.Registered.Search" xml:space="preserve">
+    <value>Search registered list</value>
+  </data>
+  <data name="Auto.Registered.Sort" xml:space="preserve">
+    <value>Sort by</value>
+  </data>
+  <data name="Auto.Register.Name" xml:space="preserve">
+    <value>Registration name</value>
+  </data>
+  <data name="Auto.Register.Cleanup" xml:space="preserve">
+    <value>Clean up previous registrations</value>
+  </data>
+  <data name="Auto.TextAi.EndpointUrl" xml:space="preserve">
+    <value>Endpoint URL</value>
+  </data>
+  <data name="Auto.TextAi.ModelName" xml:space="preserve">
+    <value>Model name</value>
+  </data>
+  <data name="Auto.TextAi.AuthHeader" xml:space="preserve">
+    <value>Auth header</value>
+  </data>
+  <data name="Auto.TextAi.Temperature" xml:space="preserve">
+    <value>Temperature</value>
+  </data>
+  <data name="Auto.TextAi.MaxTokens" xml:space="preserve">
+    <value>Max tokens</value>
+  </data>
+  <data name="Auto.Busy" xml:space="preserve">
+    <value>Busy</value>
+  </data>
+  <data name="Auto.Busy.Animation" xml:space="preserve">
+    <value>Busy animation</value>
+  </data>
+  <data name="Auto.AppTheme" xml:space="preserve">
+    <value>App theme</value>
+  </data>
+  <data name="Auto.TemplatePreset" xml:space="preserve">
+    <value>Template preset</value>
+  </data>
+  <data name="Auto.ColorTheme" xml:space="preserve">
+    <value>Color theme</value>
+  </data>
+  <data name="Auto.RandomExclude" xml:space="preserve">
+    <value>Random-exclude options</value>
+  </data>
 </root>

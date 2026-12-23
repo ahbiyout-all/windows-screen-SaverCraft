@@ -1,4 +1,4 @@
-<Window x:Class="ScreenSaverCraft.App.Windows.MediaGenerateWindow"
+<Window xmlns:loc="clr-namespace:ScreenSaverCraft.App.Resources" x:Class="ScreenSaverCraft.App.Windows.MediaGenerateWindow" FocusManager.FocusedElement="{Binding ElementName=PromptBox}"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:ScreenSaverCraft.App.Controls"
@@ -30,7 +30,7 @@
                 <TextBlock Text="미디어 종류" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" Margin="0,0,0,4" />
                 <ComboBox x:Name="KindCombo" Height="30" BorderBrush="{DynamicResource LineBrush}"
                           AutomationProperties.AutomationId="KindCombo"
-                          AutomationProperties.Name="미디어 종류">
+                          AutomationProperties.Name="{loc:Loc Auto.MediaKind}">
                     <ComboBoxItem Content="이미지" IsSelected="True" />
                     <ComboBoxItem Content="영상" />
                     <ComboBoxItem Content="GIF" />
@@ -39,7 +39,7 @@
                 <TextBlock Text="사용할 키" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" Margin="0,12,0,4" />
                 <ComboBox x:Name="KeyCombo" Height="30" BorderBrush="{DynamicResource LineBrush}"
                           AutomationProperties.AutomationId="KeyCombo"
-                          AutomationProperties.Name="사용할 키">
+                          AutomationProperties.Name="{loc:Loc Auto.Media.Key}">
                 </ComboBox>
                 <TextBlock Foreground="{DynamicResource MutedTextBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,4,0,0"
                            Text="'자동(모든 키)'은 성공 이력이 최근인 키부터 순서대로 시도합니다." />
@@ -48,19 +48,19 @@
                            Margin="0,12,0,4" />
                 <TextBox x:Name="ModelBox" Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}"
                          BorderBrush="{DynamicResource LineBrush}" Padding="6"
-                         AutomationProperties.AutomationId="ModelBox" AutomationProperties.Name="모델" />
+                         AutomationProperties.AutomationId="ModelBox" AutomationProperties.Name="{loc:Loc Auto.Common.Model}" />
 
                 <TextBlock Text="프롬프트" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" Margin="0,12,0,4" />
                 <TextBox x:Name="PromptBox" Height="110" AcceptsReturn="True" TextWrapping="Wrap"
                          VerticalScrollBarVisibility="Auto" Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}"
                          BorderBrush="{DynamicResource LineBrush}" Padding="8"
                          AutomationProperties.AutomationId="PromptBox"
-                         AutomationProperties.Name="프롬프트" />
+                         AutomationProperties.Name="{loc:Loc Auto.Media.Prompt}" />
 
                 <StackPanel x:Name="ImageOptions" Orientation="Horizontal" Margin="0,12,0,0">
                     <TextBlock Text="생성 개수" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
                     <ComboBox x:Name="CountCombo" Width="80" Height="28" BorderBrush="{DynamicResource LineBrush}"
-                              AutomationProperties.AutomationId="CountCombo" AutomationProperties.Name="생성 개수">
+                              AutomationProperties.AutomationId="CountCombo" AutomationProperties.Name="{loc:Loc Auto.Media.Count}">
                         <ComboBoxItem Content="1" IsSelected="True" />
                         <ComboBoxItem Content="2" />
                         <ComboBoxItem Content="3" />
@@ -79,7 +79,7 @@
                     <TextBlock Text="GIF 프레임 출처" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" Margin="0,0,0,4" />
                     <ComboBox x:Name="GifSourceCombo" Height="30" BorderBrush="{DynamicResource LineBrush}"
                               AutomationProperties.AutomationId="GifSourceCombo"
-                              AutomationProperties.Name="GIF 프레임 출처">
+                              AutomationProperties.Name="{loc:Loc Auto.Gif.Source}">
                         <ComboBoxItem Content="AI 이미지" IsSelected="True" />
                         <ComboBoxItem Content="생성 영상" />
                         <ComboBoxItem Content="사용자 사진" />
@@ -87,7 +87,7 @@
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                         <TextBlock Text="프레임 수" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
                         <ComboBox x:Name="GifFrameCombo" Width="70" Height="28" BorderBrush="{DynamicResource LineBrush}"
-                                  AutomationProperties.AutomationId="GifFrameCombo" AutomationProperties.Name="GIF 프레임 수">
+                                  AutomationProperties.AutomationId="GifFrameCombo" AutomationProperties.Name="{loc:Loc Auto.Gif.FrameCount}">
                             <ComboBoxItem Content="2" />
                             <ComboBoxItem Content="3" IsSelected="True" />
                             <ComboBoxItem Content="4" />
@@ -107,7 +107,7 @@
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                         <TextBlock Text="최대 크기" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
                         <ComboBox x:Name="GifSizeCombo" Width="120" Height="28" BorderBrush="{DynamicResource LineBrush}"
-                                  AutomationProperties.AutomationId="GifSizeCombo" AutomationProperties.Name="GIF 크기">
+                                  AutomationProperties.AutomationId="GifSizeCombo" AutomationProperties.Name="{loc:Loc Auto.Gif.Size}">
                             <ComboBoxItem Content="320 x 240" />
                             <ComboBoxItem Content="480 x 360" IsSelected="True" />
                             <ComboBoxItem Content="640 x 480" />
@@ -142,7 +142,7 @@
                         <ListBox x:Name="ResultList" Height="150" Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}"
                                  BorderBrush="{DynamicResource LineBrush}"
                                  AutomationProperties.AutomationId="ResultList"
-                                 AutomationProperties.Name="생성 결과">
+                                 AutomationProperties.Name="{loc:Loc Auto.Media.Result}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel Margin="4">

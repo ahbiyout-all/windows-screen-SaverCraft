@@ -1,4 +1,4 @@
-<Window x:Class="ScreenSaverCraft.App.Windows.RegisterScreensaverWindow"
+<Window xmlns:loc="clr-namespace:ScreenSaverCraft.App.Resources" x:Class="ScreenSaverCraft.App.Windows.RegisterScreensaverWindow" FocusManager.FocusedElement="{Binding ElementName=NameBox}"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="화면 보호기 등록" Height="360" Width="540" ResizeMode="NoResize"
@@ -29,14 +29,14 @@
                      Foreground="{DynamicResource TextBrush}" Background="{DynamicResource PanelBrush}"
                      BorderBrush="{DynamicResource AccentBrush}" CaretBrush="{DynamicResource TextBrush}"
                      AutomationProperties.AutomationId="RegisterNameInput"
-                     AutomationProperties.Name="등록 이름" />
+                     AutomationProperties.Name="{loc:Loc Auto.Register.Name}" />
             <TextBlock x:Name="PreviewText" Margin="0,8,0,0" FontWeight="SemiBold"
                        Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"
                        AutomationProperties.AutomationId="RegisterPreviewText" />
 
             <CheckBox x:Name="CleanupCheck" Margin="0,16,0,0" Visibility="Collapsed"
                       Foreground="{DynamicResource TextBrush}"
-                      AutomationProperties.AutomationId="RegisterCleanupCheck"  AutomationProperties.Name="이전 등록본 정리"/>
+                      AutomationProperties.AutomationId="RegisterCleanupCheck"  AutomationProperties.Name="{loc:Loc Auto.Register.Cleanup}"/>
             <TextBlock Margin="0,14,0,0" FontSize="12" TextWrapping="Wrap"
                        Foreground="{DynamicResource MutedTextBrush}"
                        Text="등록하려면 관리자 권한(UAC) 확인이 한 번 필요합니다. 취소하면 아무 것도 변경되지 않습니다." />

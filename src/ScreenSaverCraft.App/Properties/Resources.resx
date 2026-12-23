@@ -307,4 +307,154 @@
   <data name="RecordGif" xml:space="preserve">
     <value>GIF 녹화</value>
   </data>
+  <data name="Auto.Ai.Request" xml:space="preserve">
+    <value>요구 사항</value>
+  </data>
+  <data name="Auto.Ai.Mood" xml:space="preserve">
+    <value>분위기</value>
+  </data>
+  <data name="Auto.Ai.Overlay" xml:space="preserve">
+    <value>화면 문구</value>
+  </data>
+  <data name="Auto.MediaKind" xml:space="preserve">
+    <value>미디어 종류</value>
+  </data>
+  <data name="Auto.Ai.FreeSites" xml:space="preserve">
+    <value>무료 AI 사이트 목록</value>
+  </data>
+  <data name="Auto.Ai.ModelSearch" xml:space="preserve">
+    <value>모델 검색</value>
+  </data>
+  <data name="Auto.Ai.ModelSort" xml:space="preserve">
+    <value>모델 정렬</value>
+  </data>
+  <data name="Auto.Ai.History" xml:space="preserve">
+    <value>자동 점검 이력</value>
+  </data>
+  <data name="Auto.ApiKeys.Registered" xml:space="preserve">
+    <value>등록된 키</value>
+  </data>
+  <data name="Auto.ApiKeys.Provider" xml:space="preserve">
+    <value>제공자</value>
+  </data>
+  <data name="Auto.Common.Name" xml:space="preserve">
+    <value>이름</value>
+  </data>
+  <data name="Auto.Common.ApiKey" xml:space="preserve">
+    <value>API 키</value>
+  </data>
+  <data name="Auto.Common.Model" xml:space="preserve">
+    <value>모델</value>
+  </data>
+  <data name="Auto.Common.Endpoint" xml:space="preserve">
+    <value>엔드포인트</value>
+  </data>
+  <data name="Auto.ApiKeys.HttpMethod" xml:space="preserve">
+    <value>HTTP 메서드</value>
+  </data>
+  <data name="Auto.Common.AuthMode" xml:space="preserve">
+    <value>인증 방식</value>
+  </data>
+  <data name="Auto.ApiKeys.ResponseFormat" xml:space="preserve">
+    <value>응답 형식</value>
+  </data>
+  <data name="Auto.ApiKeys.CustomKind" xml:space="preserve">
+    <value>사용자 정의 미디어 종류</value>
+  </data>
+  <data name="Auto.Color.Palette" xml:space="preserve">
+    <value>원형 색상 팔레트</value>
+  </data>
+  <data name="Auto.Color.Brightness" xml:space="preserve">
+    <value>밝기</value>
+  </data>
+  <data name="Auto.Color.Quick" xml:space="preserve">
+    <value>원형 빠른 색상</value>
+  </data>
+  <data name="Auto.Color.Red" xml:space="preserve">
+    <value>빨강</value>
+  </data>
+  <data name="Auto.Color.Green" xml:space="preserve">
+    <value>초록</value>
+  </data>
+  <data name="Auto.Color.Blue" xml:space="preserve">
+    <value>파랑</value>
+  </data>
+  <data name="Auto.Color.Hex" xml:space="preserve">
+    <value>색상 코드</value>
+  </data>
+  <data name="Auto.Media.Key" xml:space="preserve">
+    <value>사용할 키</value>
+  </data>
+  <data name="Auto.Media.Prompt" xml:space="preserve">
+    <value>프롬프트</value>
+  </data>
+  <data name="Auto.Media.Count" xml:space="preserve">
+    <value>생성 개수</value>
+  </data>
+  <data name="Auto.Gif.Source" xml:space="preserve">
+    <value>GIF 프레임 출처</value>
+  </data>
+  <data name="Auto.Gif.FrameCount" xml:space="preserve">
+    <value>GIF 프레임 수</value>
+  </data>
+  <data name="Auto.Gif.Size" xml:space="preserve">
+    <value>GIF 크기</value>
+  </data>
+  <data name="Auto.Media.Result" xml:space="preserve">
+    <value>생성 결과</value>
+  </data>
+  <data name="Auto.Playlist.Interval" xml:space="preserve">
+    <value>전환 간격(초)</value>
+  </data>
+  <data name="Auto.Playlist.Available" xml:space="preserve">
+    <value>사용 가능한 템플릿</value>
+  </data>
+  <data name="Auto.Playlist.Order" xml:space="preserve">
+    <value>재생 순서</value>
+  </data>
+  <data name="Auto.Registered.Search" xml:space="preserve">
+    <value>등록 목록 검색</value>
+  </data>
+  <data name="Auto.Registered.Sort" xml:space="preserve">
+    <value>정렬 기준</value>
+  </data>
+  <data name="Auto.Register.Name" xml:space="preserve">
+    <value>등록 이름</value>
+  </data>
+  <data name="Auto.Register.Cleanup" xml:space="preserve">
+    <value>이전 등록본 정리</value>
+  </data>
+  <data name="Auto.TextAi.EndpointUrl" xml:space="preserve">
+    <value>엔드포인트 URL</value>
+  </data>
+  <data name="Auto.TextAi.ModelName" xml:space="preserve">
+    <value>모델 이름</value>
+  </data>
+  <data name="Auto.TextAi.AuthHeader" xml:space="preserve">
+    <value>인증 헤더</value>
+  </data>
+  <data name="Auto.TextAi.Temperature" xml:space="preserve">
+    <value>온도</value>
+  </data>
+  <data name="Auto.TextAi.MaxTokens" xml:space="preserve">
+    <value>최대 토큰</value>
+  </data>
+  <data name="Auto.Busy" xml:space="preserve">
+    <value>작업 중</value>
+  </data>
+  <data name="Auto.Busy.Animation" xml:space="preserve">
+    <value>작업 중 애니메이션</value>
+  </data>
+  <data name="Auto.AppTheme" xml:space="preserve">
+    <value>앱 테마</value>
+  </data>
+  <data name="Auto.TemplatePreset" xml:space="preserve">
+    <value>템플릿 프리셋</value>
+  </data>
+  <data name="Auto.ColorTheme" xml:space="preserve">
+    <value>색상 테마</value>
+  </data>
+  <data name="Auto.RandomExclude" xml:space="preserve">
+    <value>랜덤 제외 옵션</value>
+  </data>
 </root>

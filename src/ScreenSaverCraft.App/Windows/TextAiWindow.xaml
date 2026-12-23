@@ -1,4 +1,4 @@
-<Window x:Class="ScreenSaverCraft.App.Windows.TextAiWindow"
+<Window xmlns:loc="clr-namespace:ScreenSaverCraft.App.Resources" x:Class="ScreenSaverCraft.App.Windows.TextAiWindow" FocusManager.FocusedElement="{Binding ElementName=EndpointBox}"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="텍스트 AI 설정" Height="560" Width="620" MinHeight="480" MinWidth="540"
@@ -34,7 +34,7 @@
                          Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource LineBrush}"
                          CaretBrush="{DynamicResource TextBrush}"
                          AutomationProperties.AutomationId="TextAiEndpointBox"
-                         AutomationProperties.Name="엔드포인트 URL" />
+                         AutomationProperties.Name="{loc:Loc Auto.TextAi.EndpointUrl}" />
                 <TextBlock Text="예: https://api.example.com/v1/chat/completions" FontSize="10" Margin="0,4,0,0"
                            Foreground="{DynamicResource MutedTextBrush}" />
 
@@ -43,14 +43,14 @@
                          Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource LineBrush}"
                          CaretBrush="{DynamicResource TextBrush}"
                          AutomationProperties.AutomationId="TextAiModelBox"
-                         AutomationProperties.Name="모델 이름" />
+                         AutomationProperties.Name="{loc:Loc Auto.TextAi.ModelName}" />
 
                 <TextBlock Text="API 키" Margin="0,12,0,5" Foreground="{DynamicResource TextBrush}" />
                 <PasswordBox x:Name="KeyBox" Padding="8,6" Background="{DynamicResource PanelBrush}"
                              Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource LineBrush}"
                              CaretBrush="{DynamicResource TextBrush}"
                              AutomationProperties.AutomationId="TextAiKeyBox"
-                             AutomationProperties.Name="API 키" />
+                             AutomationProperties.Name="{loc:Loc Auto.Common.ApiKey}" />
                 <TextBlock x:Name="SavedKeyText" FontSize="10" Margin="0,4,0,0"
                            Foreground="{DynamicResource MutedTextBrush}"
                            AutomationProperties.AutomationId="TextAiSavedKeyText" />
@@ -66,14 +66,14 @@
                         <TextBox x:Name="AuthHeaderBox" Padding="8,6" Background="{DynamicResource PanelBrush}"
                                  Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource LineBrush}"
                                  CaretBrush="{DynamicResource TextBrush}"
-                                 AutomationProperties.AutomationId="TextAiAuthHeaderBox"  AutomationProperties.Name="인증 헤더"/>
+                                 AutomationProperties.AutomationId="TextAiAuthHeaderBox"  AutomationProperties.Name="{loc:Loc Auto.TextAi.AuthHeader}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2">
                         <TextBlock Text="인증 방식" Margin="0,0,0,5" Foreground="{DynamicResource TextBrush}" />
                         <TextBox x:Name="AuthSchemeBox" Padding="8,6" Background="{DynamicResource PanelBrush}"
                                  Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource LineBrush}"
                                  CaretBrush="{DynamicResource TextBrush}"
-                                 AutomationProperties.AutomationId="TextAiAuthSchemeBox"  AutomationProperties.Name="인증 방식"/>
+                                 AutomationProperties.AutomationId="TextAiAuthSchemeBox"  AutomationProperties.Name="{loc:Loc Auto.Common.AuthMode}"/>
                     </StackPanel>
                 </Grid>
                 <TextBlock Text="기본값은 Authorization + Bearer입니다. 헤더를 비우면 키를 붙이지 않습니다."
@@ -90,14 +90,14 @@
                         <TextBox x:Name="TemperatureBox" Padding="8,6" Background="{DynamicResource PanelBrush}"
                                  Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource LineBrush}"
                                  CaretBrush="{DynamicResource TextBrush}"
-                                 AutomationProperties.AutomationId="TextAiTemperatureBox"  AutomationProperties.Name="온도"/>
+                                 AutomationProperties.AutomationId="TextAiTemperatureBox"  AutomationProperties.Name="{loc:Loc Auto.TextAi.Temperature}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2">
                         <TextBlock Text="최대 토큰 (256~8192)" Margin="0,0,0,5" Foreground="{DynamicResource TextBrush}" />
                         <TextBox x:Name="MaxTokensBox" Padding="8,6" Background="{DynamicResource PanelBrush}"
                                  Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource LineBrush}"
                                  CaretBrush="{DynamicResource TextBrush}"
-                                 AutomationProperties.AutomationId="TextAiMaxTokensBox"  AutomationProperties.Name="최대 토큰"/>
+                                 AutomationProperties.AutomationId="TextAiMaxTokensBox"  AutomationProperties.Name="{loc:Loc Auto.TextAi.MaxTokens}"/>
                     </StackPanel>
                 </Grid>
 
