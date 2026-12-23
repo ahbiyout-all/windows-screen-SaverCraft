@@ -32,7 +32,7 @@
                        Foreground="{DynamicResource TextBrush}" FontSize="13" FontWeight="SemiBold" TextAlignment="Center"
                        TextWrapping="Wrap" MaxWidth="420"
                        AutomationProperties.AutomationId="BusyOverlayText"
-                       Text="작업 중입니다..." />
+                       Text="{loc:Loc Busy.Working}" />
         </StackPanel>
     </Grid>
 </UserControl>

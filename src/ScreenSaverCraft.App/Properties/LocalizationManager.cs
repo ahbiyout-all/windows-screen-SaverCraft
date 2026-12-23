@@ -19,7 +19,7 @@ namespace ScreenSaverCraft.App.Resources
             "ScreenSaverCraft.App.Properties.Resources",
             typeof(LocExtension).Assembly);
 
-        public string Key { get; set; }
+        public string Key { get; set; } = string.Empty;
 
         public LocExtension() { }
 
@@ -53,7 +53,7 @@ namespace ScreenSaverCraft.App.Resources
             "ScreenSaverCraft.App.Properties.Resources",
             typeof(LocalizationManager).Assembly);
 
-        public static event EventHandler CultureChanged;
+        public static event EventHandler? CultureChanged;
 
         public static CultureInfo CurrentCulture
         {

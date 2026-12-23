@@ -457,4 +457,721 @@
   <data name="Auto.RandomExclude" xml:space="preserve">
     <value>Random-exclude options</value>
   </data>
+  <data name="Window.About.Title" xml:space="preserve">
+    <value>About &amp; official channels</value>
+  </data>
+  <data name="Common.Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Common.Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Common.Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Common.Confirm" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="Common.Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Common.SelectAll" xml:space="preserve">
+    <value>Select all</value>
+  </data>
+  <data name="Common.Browse" xml:space="preserve">
+    <value>Browse</value>
+  </data>
+  <data name="Common.TestConnection" xml:space="preserve">
+    <value>Test connection</value>
+  </data>
+  <data name="Common.Testing" xml:space="preserve">
+    <value>Testing...</value>
+  </data>
+  <data name="Common.ClearSavedKey" xml:space="preserve">
+    <value>Clear saved key</value>
+  </data>
+  <data name="Common.Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Common.CopyPath" xml:space="preserve">
+    <value>Copy path</value>
+  </data>
+  <data name="Common.OpenFolder" xml:space="preserve">
+    <value>Open folder</value>
+  </data>
+  <data name="Common.OpenFile" xml:space="preserve">
+    <value>Open file</value>
+  </data>
+  <data name="Common.Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="Common.Up" xml:space="preserve">
+    <value>Up</value>
+  </data>
+  <data name="Common.Down" xml:space="preserve">
+    <value>Down</value>
+  </data>
+  <data name="Common.Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Common.Shuffle" xml:space="preserve">
+    <value>Shuffle</value>
+  </data>
+  <data name="Common.Apply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="Common.Preview" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Common.Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Common.Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Common.Default" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="Common.Pick" xml:space="preserve">
+    <value>Pick</value>
+  </data>
+  <data name="Common.NameOptional" xml:space="preserve">
+    <value>Name (optional)</value>
+  </data>
+  <data name="About.Heading" xml:space="preserve">
+    <value>Screen saver creation tool</value>
+  </data>
+  <data name="About.VersionMissing" xml:space="preserve">
+    <value>Version info unavailable</value>
+  </data>
+  <data name="About.AuthorCopyright" xml:space="preserve">
+    <value>Author · Copyright</value>
+  </data>
+  <data name="About.Company" xml:space="preserve">
+    <value>Company</value>
+  </data>
+  <data name="About.CompanyName" xml:space="preserve">
+    <value>CIS Co., Ltd. — </value>
+  </data>
+  <data name="About.OfficialChannel" xml:space="preserve">
+    <value>Official channels</value>
+  </data>
+  <data name="About.YoutubeChannel" xml:space="preserve">
+    <value>Official YouTube channel</value>
+  </data>
+  <data name="About.YoutubeChannelUrl" xml:space="preserve">
+    <value>youtube.com/@AhBiYouTube</value>
+  </data>
+  <data name="About.MadeWith" xml:space="preserve">
+    <value>Made with</value>
+  </data>
+  <data name="About.DotnetWpf" xml:space="preserve">
+    <value>· .NET 10 / WPF</value>
+  </data>
+  <data name="Register.Title" xml:space="preserve">
+    <value>Register screen saver</value>
+  </data>
+  <data name="Register.Action" xml:space="preserve">
+    <value>Register</value>
+  </data>
+  <data name="Register.Heading" xml:space="preserve">
+    <value>Register screen saver</value>
+  </data>
+  <data name="Register.Description" xml:space="preserve">
+    <value>Enter the name to show in the Windows screen saver list. If the name exists, a number is added automatically to avoid overwriting.</value>
+  </data>
+  <data name="Register.NameLabel" xml:space="preserve">
+    <value>Registration name</value>
+  </data>
+  <data name="Register.AdminNote" xml:space="preserve">
+    <value>Administrator permission (UAC) is required once to register. Canceling makes no changes.</value>
+  </data>
+  <data name="Register.Tooltip.Register" xml:space="preserve">
+    <value>Register to the Windows screen saver list with the entered name. Requires administrator permission.</value>
+  </data>
+  <data name="Register.DefaultName" xml:space="preserve">
+    <value>My screen saver</value>
+  </data>
+  <data name="Registered.Title" xml:space="preserve">
+    <value>Manage registered screen savers</value>
+  </data>
+  <data name="Registered.SelectAllTip" xml:space="preserve">
+    <value>Select or clear all items in the list.</value>
+  </data>
+  <data name="Registered.RefreshTip" xml:space="preserve">
+    <value>Reload the Windows screen saver list.</value>
+  </data>
+  <data name="Registered.ApplySelected" xml:space="preserve">
+    <value>Apply selected</value>
+  </data>
+  <data name="Registered.ApplySelectedTip" xml:space="preserve">
+    <value>Apply the checked screen saver in Windows. Double-click also applies.</value>
+  </data>
+  <data name="Registered.OpenWindowsSettings" xml:space="preserve">
+    <value>Windows settings</value>
+  </data>
+  <data name="Registered.OpenWindowsSettingsTip" xml:space="preserve">
+    <value>Open Windows screen saver settings.</value>
+  </data>
+  <data name="Registered.UnregisterSelected" xml:space="preserve">
+    <value>Unregister selected</value>
+  </data>
+  <data name="Registered.UnregisterSelectedTip" xml:space="preserve">
+    <value>Remove checked items from the list and delete their registration files.</value>
+  </data>
+  <data name="Registered.DeleteFileTip" xml:space="preserve">
+    <value>Send the selected .scr file to the Recycle Bin.</value>
+  </data>
+  <data name="Registered.CopyPathTip" xml:space="preserve">
+    <value>Copy the full path of the selected .scr file.</value>
+  </data>
+  <data name="Registered.OpenFolderTip" xml:space="preserve">
+    <value>Open the folder containing the selected .scr file.</value>
+  </data>
+  <data name="Registered.OpenFileTip" xml:space="preserve">
+    <value>Run the selected .scr file.</value>
+  </data>
+  <data name="Registered.Empty" xml:space="preserve">
+    <value>No registered screen savers.</value>
+  </data>
+  <data name="Registered.ScrPathHeader" xml:space="preserve">
+    <value> .scr path</value>
+  </data>
+  <data name="Registered.InstalledHeader" xml:space="preserve">
+    <value>Installed location</value>
+  </data>
+  <data name="Registered.Sort.NameAsc" xml:space="preserve">
+    <value>Name (A-Z)</value>
+  </data>
+  <data name="Registered.Sort.NameDesc" xml:space="preserve">
+    <value>Name (Z-A)</value>
+  </data>
+  <data name="Registered.Sort.PathAsc" xml:space="preserve">
+    <value>Path (A-Z)</value>
+  </data>
+  <data name="Registered.Sort.PathDesc" xml:space="preserve">
+    <value>Path (Z-A)</value>
+  </data>
+  <data name="Registered.Loading" xml:space="preserve">
+    <value>Loading registered screen savers...</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Playlist.Title" xml:space="preserve">
+    <value>Playlist</value>
+  </data>
+  <data name="Playlist.Heading" xml:space="preserve">
+    <value>Playlist</value>
+  </data>
+  <data name="Playlist.Description" xml:space="preserve">
+    <value>Rotate selected templates at a fixed interval. Each template plays with its last saved options.</value>
+  </data>
+  <data name="Playlist.Interval" xml:space="preserve">
+    <value>Transition interval (sec)</value>
+  </data>
+  <data name="Playlist.Shuffle" xml:space="preserve">
+    <value>Shuffle</value>
+  </data>
+  <data name="Playlist.Available" xml:space="preserve">
+    <value>Available templates</value>
+  </data>
+  <data name="Playlist.Current" xml:space="preserve">
+    <value>Playback order</value>
+  </data>
+  <data name="TextAi.Title" xml:space="preserve">
+    <value>Text AI settings</value>
+  </data>
+  <data name="TextAi.Heading" xml:space="preserve">
+    <value>Text AI settings</value>
+  </data>
+  <data name="TextAi.Description" xml:space="preserve">
+    <value>Register an OpenAI-compatible chat endpoint to use it before built-in free models. The API key is encrypted with Windows DPAPI for the current user on this PC.</value>
+  </data>
+  <data name="TextAi.Enable" xml:space="preserve">
+    <value>Use this text AI</value>
+  </data>
+  <data name="TextAi.EndpointUrl" xml:space="preserve">
+    <value>Endpoint URL</value>
+  </data>
+  <data name="TextAi.ModelName" xml:space="preserve">
+    <value>Model name</value>
+  </data>
+  <data name="TextAi.ApiKey" xml:space="preserve">
+    <value>API key</value>
+  </data>
+  <data name="TextAi.ApiKeySaved" xml:space="preserve">
+    <value>An API key is saved on this PC. Enter a new key to replace it.</value>
+  </data>
+  <data name="TextAi.AuthHeader" xml:space="preserve">
+    <value>Auth header</value>
+  </data>
+  <data name="TextAi.AuthScheme" xml:space="preserve">
+    <value>Auth scheme</value>
+  </data>
+  <data name="TextAi.Temperature" xml:space="preserve">
+    <value>Temperature</value>
+  </data>
+  <data name="TextAi.MaxTokens" xml:space="preserve">
+    <value>Max tokens</value>
+  </data>
+  <data name="TextAi.Note" xml:space="preserve">
+    <value>An OpenAI-compatible endpoint such as /v1/chat/completions is recommended. If no key is set and auth is not required, it is tested anonymously.</value>
+  </data>
+  <data name="ColorPicker.Title" xml:space="preserve">
+    <value>Color picker</value>
+  </data>
+  <data name="ColorPicker.Palette" xml:space="preserve">
+    <value>Color wheel</value>
+  </data>
+  <data name="ColorPicker.PaletteHelp" xml:space="preserve">
+    <value>Pick hue on the ring and saturation in the inner circle. Arrow keys also adjust it.</value>
+  </data>
+  <data name="ColorPicker.Brightness" xml:space="preserve">
+    <value>Brightness</value>
+  </data>
+  <data name="ColorPicker.Quick" xml:space="preserve">
+    <value>Quick colors</value>
+  </data>
+  <data name="ColorPicker.Selected" xml:space="preserve">
+    <value>Selected color</value>
+  </data>
+  <data name="ColorPicker.Red" xml:space="preserve">
+    <value>Red (R)</value>
+  </data>
+  <data name="ColorPicker.Green" xml:space="preserve">
+    <value>Green (G)</value>
+  </data>
+  <data name="ColorPicker.Blue" xml:space="preserve">
+    <value>Blue (B)</value>
+  </data>
+  <data name="ColorPicker.Hex" xml:space="preserve">
+    <value>Color code</value>
+  </data>
+  <data name="Busy.Working" xml:space="preserve">
+    <value>Working...</value>
+  </data>
+  <data name="Options.AppTheme" xml:space="preserve">
+    <value>App theme</value>
+  </data>
+  <data name="Options.AppThemeTip" xml:space="preserve">
+    <value>Changes the app layout color theme. The choice is kept for next launch.</value>
+  </data>
+  <data name="Options.Dark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="Options.Light" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="Options.OceanDeep" xml:space="preserve">
+    <value>Ocean Deep</value>
+  </data>
+  <data name="Options.Sepia" xml:space="preserve">
+    <value>Sepia</value>
+  </data>
+  <data name="Options.Preset" xml:space="preserve">
+    <value>Preset</value>
+  </data>
+  <data name="Options.PresetTip" xml:space="preserve">
+    <value>Selecting applies key options for this template at once.</value>
+  </data>
+  <data name="Options.ColorTheme" xml:space="preserve">
+    <value>Color theme</value>
+  </data>
+  <data name="Options.ColorThemeTip" xml:space="preserve">
+    <value>Selecting applies background, primary/secondary colors, and palette immediately.</value>
+  </data>
+  <data name="Options.ColorThemeHelp" xml:space="preserve">
+    <value>Choosing a theme applies background, primary/secondary colors, and palette immediately.</value>
+  </data>
+  <data name="Options.RandomExcludeHeader" xml:space="preserve">
+    <value>🎲 Random-exclude options</value>
+  </data>
+  <data name="Options.RandomExcludeHelp" xml:space="preserve">
+    <value>Checked options are not changed by 🎲 Random. Saved per template.</value>
+  </data>
+  <data name="About.GitHubRepo" xml:space="preserve">
+    <value>GitHub repository — </value>
+  </data>
+  <data name="About.GoogleBlog" xml:space="preserve">
+    <value>Official Google blog — </value>
+  </data>
+  <data name="About.License" xml:space="preserve">
+    <value>License</value>
+  </data>
+  <data name="About.LicenseBody" xml:space="preserve">
+    <value>The source and installer are covered by the MIT License. See the LICENSE file in the install folder for details.</value>
+  </data>
+  <data name="Playlist.SecondsSuffix" xml:space="preserve">
+    <value>sec</value>
+  </data>
+  <data name="ColorPicker.WheelHelp" xml:space="preserve">
+    <value>Inside is hue, center is saturation. Use arrow keys for fine adjustment.</value>
+  </data>
+  <data name="TextAi.EndpointPlaceholder" xml:space="preserve">
+    <value>e.g. https://api.example.com/v1/chat/completions</value>
+  </data>
+  <data name="TextAi.AuthHint" xml:space="preserve">
+    <value>Default is Authorization + Bearer. Leave header empty to omit it.</value>
+  </data>
+  <data name="TextAi.TemperatureLabel" xml:space="preserve">
+    <value>Temperature (0-2)</value>
+  </data>
+  <data name="TextAi.MaxTokensLabel" xml:space="preserve">
+    <value>Max tokens (256-8192)</value>
+  </data>
+  <data name="Playlist.AddArrow" xml:space="preserve">
+    <value>Add →</value>
+  </data>
+  <data name="Playlist.RemoveArrow" xml:space="preserve">
+    <value>← Remove</value>
+  </data>
+  <data name="Registered.Description" xml:space="preserve">
+    <value>Only items registered by this app are shown. Built-in Windows screen savers are not listed and are never deleted.</value>
+  </data>
+  <data name="Registered.SearchTip" xml:space="preserve">
+    <value>Search registered items by name or project name.</value>
+  </data>
+  <data name="Registered.Sort.Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Registered.Sort.Newest" xml:space="preserve">
+    <value>Newest</value>
+  </data>
+  <data name="Registered.Sort.Oldest" xml:space="preserve">
+    <value>Oldest</value>
+  </data>
+  <data name="Registered.Sort.Size" xml:space="preserve">
+    <value>Largest</value>
+  </data>
+  <data name="ApiKeys.Title" xml:space="preserve">
+    <value>API key management</value>
+  </data>
+  <data name="ApiKeys.RegisteredKeys" xml:space="preserve">
+    <value>Registered keys</value>
+  </data>
+  <data name="ApiKeys.DpapiNote" xml:space="preserve">
+    <value>Keys are encrypted with Windows DPAPI and can be read only by the current user on this PC.</value>
+  </data>
+  <data name="ApiKeys.RegisterEdit" xml:space="preserve">
+    <value>Register / edit key</value>
+  </data>
+  <data name="ApiKeys.Description" xml:space="preserve">
+    <value>Register a provider and key, then generate images/videos in &apos;AI Media Generation&apos;. Key values are masked/encrypted on screen and on disk.</value>
+  </data>
+  <data name="ApiKeys.ProviderLabel" xml:space="preserve">
+    <value>Provider</value>
+  </data>
+  <data name="ApiKeys.NameOptional" xml:space="preserve">
+    <value>Name (optional)</value>
+  </data>
+  <data name="ApiKeys.ApiKeyLabel" xml:space="preserve">
+    <value>API key</value>
+  </data>
+  <data name="ApiKeys.KeepExisting" xml:space="preserve">
+    <value>Leave blank when editing to keep the saved key.</value>
+  </data>
+  <data name="ApiKeys.ModelOptional" xml:space="preserve">
+    <value>Model (leave blank for default)</value>
+  </data>
+  <data name="ApiKeys.CustomEndpoint" xml:space="preserve">
+    <value>Custom endpoint</value>
+  </data>
+  <data name="ApiKeys.EndpointHint" xml:space="preserve">
+    <value>You can use {prompt} and {model} placeholders in the URL.</value>
+  </data>
+  <data name="ApiKeys.RequestMethod" xml:space="preserve">
+    <value>Request method</value>
+  </data>
+  <data name="ApiKeys.PostJson" xml:space="preserve">
+    <value>POST (JSON body)</value>
+  </data>
+  <data name="ApiKeys.AuthModeLabel" xml:space="preserve">
+    <value>Auth mode</value>
+  </data>
+  <data name="ApiKeys.AuthQueryKey" xml:space="preserve">
+    <value>Query key=</value>
+  </data>
+  <data name="ApiKeys.AuthCustomHeader" xml:space="preserve">
+    <value>Custom header</value>
+  </data>
+  <data name="ApiKeys.AuthNone" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="ApiKeys.AuthHeaderName" xml:space="preserve">
+    <value>Auth header name</value>
+  </data>
+  <data name="ApiKeys.ResponseFormat" xml:space="preserve">
+    <value>Response format</value>
+  </data>
+  <data name="ApiKeys.ResponseBytes" xml:space="preserve">
+    <value>Raw bytes</value>
+  </data>
+  <data name="ApiKeys.ResponsePath" xml:space="preserve">
+    <value>Response path</value>
+  </data>
+  <data name="ApiKeys.MediaKindLabel" xml:space="preserve">
+    <value>Generation type</value>
+  </data>
+  <data name="ApiKeys.KindImage" xml:space="preserve">
+    <value>Image</value>
+  </data>
+  <data name="ApiKeys.KindVideo" xml:space="preserve">
+    <value>Video</value>
+  </data>
+  <data name="ApiKeys.AddOrUpdate" xml:space="preserve">
+    <value>Add / Update</value>
+  </data>
+  <data name="ApiKeys.TestConnection" xml:space="preserve">
+    <value>Test connection</value>
+  </data>
+  <data name="ApiKeys.DeleteSelected" xml:space="preserve">
+    <value>Delete selected key</value>
+  </data>
+  <data name="AiGen.S1" xml:space="preserve">
+    <value>AI Auto Create</value>
+  </data>
+  <data name="AiGen.S2" xml:space="preserve">
+    <value>Model status</value>
+  </data>
+  <data name="AiGen.S3" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="AiGen.S4" xml:space="preserve">
+    <value>Apply to editor</value>
+  </data>
+  <data name="AiGen.S5" xml:space="preserve">
+    <value>Describe the mood you want in Korean. A free AI (no key/sign-up) suggests template, colors, speed, and text. You can also optionally create a real image or animated GIF without a key.</value>
+  </data>
+  <data name="AiGen.S6" xml:space="preserve">
+    <value>Requirements</value>
+  </data>
+  <data name="AiGen.S7" xml:space="preserve">
+    <value>Mood</value>
+  </data>
+  <data name="AiGen.S8" xml:space="preserve">
+    <value>On-screen text (optional)</value>
+  </data>
+  <data name="AiGen.S9" xml:space="preserve">
+    <value>Use free AI (off = rule-based preset)</value>
+  </data>
+  <data name="AiGen.S10" xml:space="preserve">
+    <value>Text AI settings</value>
+  </data>
+  <data name="AiGen.S11" xml:space="preserve">
+    <value>Register an OpenAI-compatible text AI endpoint/model/API key (key stored encrypted with DPAPI)</value>
+  </data>
+  <data name="AiGen.S12" xml:space="preserve">
+    <value>Auto-attach image/animated GIF (requests external service without key)</value>
+  </data>
+  <data name="AiGen.S13" xml:space="preserve">
+    <value>Static image</value>
+  </data>
+  <data name="AiGen.S14" xml:space="preserve">
+    <value>Animated GIF</value>
+  </data>
+  <data name="AiGen.S15" xml:space="preserve">
+    <value>Off by default. Uses a free service; if rate-limited, project creation continues and media is skipped.</value>
+  </data>
+  <data name="AiGen.S16" xml:space="preserve">
+    <value>Excluded or temporarily avoided models</value>
+  </data>
+  <data name="AiGen.S17" xml:space="preserve">
+    <value>Generate with AI</value>
+  </data>
+  <data name="AiGen.S18" xml:space="preserve">
+    <value>미리보기는 생성된 옵션을 복사해 표시합니다. 적용 전에도 실제 렌더 결과를 확인하세요.</value>
+  </data>
+  <data name="AiGen.S19" xml:space="preserve">
+    <value>Project name</value>
+  </data>
+  <data name="AiGen.S20" xml:space="preserve">
+    <value>선택된 템플릿</value>
+  </data>
+  <data name="AiGen.S21" xml:space="preserve">
+    <value>Reason</value>
+  </data>
+  <data name="AiGen.S22" xml:space="preserve">
+    <value>적용할 옵션</value>
+  </data>
+  <data name="AiGen.S23" xml:space="preserve">
+    <value>변경·보정 내역</value>
+  </data>
+  <data name="AiGen.S24" xml:space="preserve">
+    <value>Revert to previous result</value>
+  </data>
+  <data name="AiStatusWin.S1" xml:space="preserve">
+    <value>Free AI model status</value>
+  </data>
+  <data name="AiStatusWin.S2" xml:space="preserve">
+    <value>Models usable without key/sign-up. Temperature/token limits/prompts vary by role; full check sends a minimal request to each model to refresh status.</value>
+  </data>
+  <data name="AiStatusWin.S3" xml:space="preserve">
+    <value>Auto check: preparing</value>
+  </data>
+  <data name="AiStatusWin.S4" xml:space="preserve">
+    <value>Check interval (min)</value>
+  </data>
+  <data name="AiStatusWin.S5" xml:space="preserve">
+    <value>Auto-register new free models</value>
+  </data>
+  <data name="AiStatusWin.S6" xml:space="preserve">
+    <value>Max registrations</value>
+  </data>
+  <data name="AiStatusWin.S7" xml:space="preserve">
+    <value>Apply settings</value>
+  </data>
+  <data name="AiStatusWin.S8" xml:space="preserve">
+    <value>설정: 자동 점검 서비스 준비 중</value>
+  </data>
+  <data name="AiStatusWin.S9" xml:space="preserve">
+    <value>🔗 키 없는 무료 AI 사이트·접근 방법</value>
+  </data>
+  <data name="AiStatusWin.S10" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="AiStatusWin.S11" xml:space="preserve">
+    <value>Sort</value>
+  </data>
+  <data name="AiStatusWin.S12" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="AiStatusWin.S13" xml:space="preserve">
+    <value>Health</value>
+  </data>
+  <data name="AiStatusWin.S14" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="AiStatusWin.S15" xml:space="preserve">
+    <value>Hide blocked models</value>
+  </data>
+  <data name="AiStatusWin.S16" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="AiStatusWin.S17" xml:space="preserve">
+    <value>Check all connections</value>
+  </data>
+  <data name="AiStatusWin.S18" xml:space="preserve">
+    <value>Run auto check</value>
+  </data>
+  <data name="AiStatusWin.S19" xml:space="preserve">
+    <value>Export diagnostics</value>
+  </data>
+  <data name="AiStatusWin.S20" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="AiStatusWin.S21" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="AiStatusWin.S22" xml:space="preserve">
+    <value>역할</value>
+  </data>
+  <data name="AiStatusWin.S23" xml:space="preserve">
+    <value>Model ID</value>
+  </data>
+  <data name="AiStatusWin.S24" xml:space="preserve">
+    <value>Response</value>
+  </data>
+  <data name="AiStatusWin.S25" xml:space="preserve">
+    <value>Checked at</value>
+  </data>
+  <data name="AiStatusWin.S26" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="AiStatusWin.S27" xml:space="preserve">
+    <value>Pin</value>
+  </data>
+  <data name="AiStatusWin.S28" xml:space="preserve">
+    <value>Manage</value>
+  </data>
+  <data name="AiStatusWin.S29" xml:space="preserve">
+    <value>최근 자동 수집 이력</value>
+  </data>
+  <data name="MediaGen.S1" xml:space="preserve">
+    <value>AI media generation</value>
+  </data>
+  <data name="MediaGen.S2" xml:space="preserve">
+    <value>Manage API keys</value>
+  </data>
+  <data name="MediaGen.S3" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="MediaGen.S4" xml:space="preserve">
+    <value>Add to editor</value>
+  </data>
+  <data name="MediaGen.S5" xml:space="preserve">
+    <value>Generate images/videos/animated GIFs with your registered API keys. On failure it falls back to the next key/provider. Results are stored only as app-managed assets.</value>
+  </data>
+  <data name="MediaGen.S6" xml:space="preserve">
+    <value>Media type</value>
+  </data>
+  <data name="MediaGen.S7" xml:space="preserve">
+    <value>Image</value>
+  </data>
+  <data name="MediaGen.S8" xml:space="preserve">
+    <value>Video</value>
+  </data>
+  <data name="MediaGen.S9" xml:space="preserve">
+    <value>Key to use</value>
+  </data>
+  <data name="MediaGen.S10" xml:space="preserve">
+    <value>'자동(모든 키)'은 성공 이력이 최근인 키부터 순서대로 시도합니다.</value>
+  </data>
+  <data name="MediaGen.S11" xml:space="preserve">
+    <value>Model (blank = key default)</value>
+  </data>
+  <data name="MediaGen.S12" xml:space="preserve">
+    <value>Prompt</value>
+  </data>
+  <data name="MediaGen.S13" xml:space="preserve">
+    <value>Generation count</value>
+  </data>
+  <data name="MediaGen.S14" xml:space="preserve">
+    <value>Video length (sec)</value>
+  </data>
+  <data name="MediaGen.S15" xml:space="preserve">
+    <value>GIF frame source</value>
+  </data>
+  <data name="MediaGen.S16" xml:space="preserve">
+    <value>AI image</value>
+  </data>
+  <data name="MediaGen.S17" xml:space="preserve">
+    <value>Generated video</value>
+  </data>
+  <data name="MediaGen.S18" xml:space="preserve">
+    <value>User photos</value>
+  </data>
+  <data name="MediaGen.S19" xml:space="preserve">
+    <value>Frame count</value>
+  </data>
+  <data name="MediaGen.S20" xml:space="preserve">
+    <value>Interval (sec)</value>
+  </data>
+  <data name="MediaGen.S21" xml:space="preserve">
+    <value>Max size</value>
+  </data>
+  <data name="MediaGen.S22" xml:space="preserve">
+    <value>Select photos</value>
+  </data>
+  <data name="MediaGen.S23" xml:space="preserve">
+    <value>선택된 사진 없음</value>
+  </data>
+  <data name="MediaGen.S24" xml:space="preserve">
+    <value>AI 이미지는 프레임 수만큼 순서대로 생성한 뒤 합칩니다. 생성 영상은 프레임을 추출하고, 사용자 사진은 선택한 순서대로 재생됩니다. 중간 이미지·영상은 GIF 한 파일로 합친 뒤 정리됩니다.</value>
+  </data>
+  <data name="MediaGen.S25" xml:space="preserve">
+    <value>Generate media</value>
+  </data>
+  <data name="MediaGen.S26" xml:space="preserve">
+    <value>Progress</value>
+  </data>
+  <data name="MediaGen.S27" xml:space="preserve">
+    <value>Auto-fallback log</value>
+  </data>
+  <data name="MediaGen.S28" xml:space="preserve">
+    <value>Generation result</value>
+  </data>
+  <data name="MediaGen.S29" xml:space="preserve">
+    <value>생성된 자산은 '편집기에 추가'를 누를 때 프로젝트의 미디어 목록에 들어갑니다. 저장 또는 .scr 내보내기는 편집기에서 계속 진행합니다.</value>
+  </data>
 </root>
