@@ -2,10 +2,10 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{loc:Loc Window.About.Title}" Height="470" Width="540" ResizeMode="NoResize"
-        WindowStartupLocation="CenterOwner" Background="{DynamicResource AppBackgroundBrush}">
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource AppBackgroundBrush}" KeyboardNavigation.TabNavigation="Cycle" FocusManager.FocusedElement="{Binding ElementName=CloseButton}">
     <DockPanel>
         <Border DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}" Padding="0,12,20,12">
-            <Button Content="{loc:Loc Common.Close}" Width="88" HorizontalAlignment="Right" Click="Close_Click" AutomationProperties.AutomationId="CloseButton" />
+            <Button x:Name="CloseButton" Content="{loc:Loc Common.Close}" Width="88" HorizontalAlignment="Right" Click="Close_Click" AutomationProperties.AutomationId="CloseButton" />
         </Border>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="24,22">

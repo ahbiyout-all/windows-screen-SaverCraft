@@ -53,6 +53,10 @@ internal sealed record AppTheme(
         ["HighlightTextBrush"] = HighlightText,
         ["WarningBrush"] = Warning,
         ["SuccessBrush"] = Success,
+        // 채색 버튼의 기본 글자색. 시스템 고대비 모드에서는 OS 글자색으로 대체된다.
+        ["SaturatedButtonTextBrush"] = "#FFFFFF",
+        // 시스템 고대비 모드에서만 채색 버튼의 임의 배경을 덮는 브러시(평상시에는 투명).
+        ["HighContrastFillBrush"] = "Transparent",
         // 작업 중 오버레이용 반투명 배경은 앱 배경색에서 만든다(아래 BuildDictionary에서 알파 적용).
         ["OverlayBrush"] = AppBackground
     };
@@ -62,6 +66,7 @@ internal sealed record AppTheme(
 internal static class AppThemeCatalog
 {
     public const string DarkId = "dark";
+    public const string HighContrastId = "highcontrast";
 
     public static readonly IReadOnlyList<AppTheme> All =
     [
@@ -83,7 +88,14 @@ internal static class AppThemeCatalog
             "#9A3412", "#2E7D32")
     ];
 
+    /// <summary>사용자가 선택한 앱 테마 ID(시스템 고대비 모드여도 선택값은 유지된다).</summary>
     public static string CurrentId { get; private set; } = DarkId;
+
+    /// <summary>실제로 적용된 리소스 사전의 ID. 고대비 모드에서는 <see cref="HighContrastId"/>가 된다.</summary>
+    public static string EffectiveId { get; private set; } = DarkId;
+
+    /// <summary>Windows 시스템 고대비 모드가 켜져 있는지 여부.</summary>
+    public static bool IsHighContrastEnabled => SystemParameters.HighContrast;
 
     public static AppTheme Find(string? id) =>
         All.FirstOrDefault(theme => string.Equals(theme.Id, id, StringComparison.OrdinalIgnoreCase))
@@ -93,7 +105,8 @@ internal static class AppThemeCatalog
     public static void Apply(string? id)
     {
         var theme = Find(id);
-        var dictionary = BuildDictionary(theme);
+        var highContrast = IsHighContrastEnabled;
+        var dictionary = highContrast ? BuildHighContrastDictionary() : BuildDictionary(theme);
         var resources = Application.Current.Resources;
         var merged = resources.MergedDictionaries;
         for (var i = merged.Count - 1; i >= 0; i--)
@@ -102,6 +115,7 @@ internal static class AppThemeCatalog
         }
         merged.Add(dictionary);
         CurrentId = theme.Id;
+        EffectiveId = highContrast ? HighContrastId : theme.Id;
     }
 
     public static ResourceDictionary BuildDictionary(AppTheme theme)
@@ -109,7 +123,7 @@ internal static class AppThemeCatalog
         var dictionary = new ResourceDictionary { ["__AppThemeId"] = theme.Id };
         foreach (var (key, hex) in theme.Brushes)
         {
-            var color = ToColor(hex);
+            var color = ParseBrushColor(hex);
             // 부유 창(작업 중 오버레이) 배경은 앱 배경을 반투명하게 쓴다.
             if (key == "OverlayBrush") color.A = 217;
             dictionary[key] = FrozenBrush(color);
@@ -129,7 +143,80 @@ internal static class AppThemeCatalog
         return dictionary;
     }
 
+    /// <summary>
+    /// Windows 고대비 테마용 리소스 사전. 시스템 색을 그대로 사용해 OS가 정한 대비를 유지하며,
+    /// SystemColors.* 키는 덮어쓰지 않는다(기본 WPF 컨트롤도 고대비 색을 그대로 쓰게 한다).
+    /// </summary>
+    public static ResourceDictionary BuildHighContrastDictionary()
+    {
+        var window = BrushColor(SystemColors.WindowBrush);
+        var windowText = BrushColor(SystemColors.WindowTextBrush);
+        var controlText = BrushColor(SystemColors.ControlTextBrush);
+        var hotTrack = BrushColor(SystemColors.HotTrackBrush);
+        var highlight = BrushColor(SystemColors.HighlightBrush);
+        var line = BrushColor(SystemColors.ControlDarkBrush);
+
+        // 고대비 테마마다 HotTrack/Highlight 대비가 다를 수 있으므로 OS 색 후보 중 가장 대비가 큰 색을 고른다.
+        var accent = ContrastRatio(hotTrack, window) >= 4.5 ? hotTrack : windowText;
+        var lineColor = ContrastRatio(line, window) >= 3.0 ? line : windowText;
+        var highlightText = new[] { BrushColor(SystemColors.HighlightTextBrush), windowText, controlText }
+            .OrderByDescending(candidate => ContrastRatio(candidate, highlight))
+            .First();
+
+        var overlay = window;
+        overlay.A = 235;
+
+        var dictionary = new ResourceDictionary { ["__AppThemeId"] = HighContrastId };
+        void Set(string key, Brush brush)
+        {
+            dictionary[key] = brush is SolidColorBrush solid ? FrozenBrush(solid.Color) : brush;
+        }
+
+        Set("AppBackgroundBrush", SystemColors.WindowBrush);
+        Set("PanelBrush", SystemColors.ControlBrush);
+        Set("CardBrush", SystemColors.ControlBrush);
+        Set("SurfaceBrush", SystemColors.WindowBrush);
+        dictionary["LineBrush"] = FrozenBrush(lineColor);
+        Set("ButtonBrush", SystemColors.ControlBrush);
+        Set("ButtonTextBrush", SystemColors.ControlTextBrush);
+        Set("DisabledTextBrush", SystemColors.GrayTextBrush);
+        Set("TextBrush", SystemColors.WindowTextBrush);
+        Set("SecondaryTextBrush", SystemColors.WindowTextBrush);
+        Set("MutedTextBrush", SystemColors.WindowTextBrush);
+        dictionary["AccentBrush"] = FrozenBrush(accent);
+        Set("SelectedBrush", SystemColors.HighlightBrush);
+        Set("HighlightBrush", SystemColors.HighlightBrush);
+        dictionary["SelectedTextBrush"] = FrozenBrush(highlightText);
+        dictionary["HighlightTextBrush"] = FrozenBrush(highlightText);
+        Set("WarningBrush", SystemColors.WindowTextBrush);
+        Set("SuccessBrush", SystemColors.WindowTextBrush);
+        Set("SaturatedButtonTextBrush", SystemColors.ControlTextBrush);
+        Set("HighContrastFillBrush", SystemColors.ControlBrush);
+        dictionary["OverlayBrush"] = FrozenBrush(overlay);
+        return dictionary;
+    }
+
+    private static Color ParseBrushColor(string value) =>
+        value.Equals("Transparent", StringComparison.OrdinalIgnoreCase) ? Colors.Transparent : ToColor(value);
+
+    private static Color BrushColor(Brush brush) =>
+        brush is SolidColorBrush solid ? solid.Color : Colors.Black;
+
     private static Color ToColor(string hex) => (Color)ColorConverter.ConvertFromString(hex);
+
+    /// <summary>두 색상의 대비비(WCAG 상대 휘도 기준).</summary>
+    public static double ContrastRatio(Color foreground, Color background) =>
+        ContrastRatio(Luminance(foreground), Luminance(background));
+
+    private static double Luminance(Color color)
+    {
+        double Channel(byte value)
+        {
+            var c = value / 255.0;
+            return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * Channel(color.R) + 0.7152 * Channel(color.G) + 0.0722 * Channel(color.B);
+    }
 
     private static SolidColorBrush FrozenBrush(Color color)
     {
@@ -139,21 +226,10 @@ internal static class AppThemeCatalog
     }
 
     /// <summary>두 색상의 대비비(WCAG 상대 휘도 기준).</summary>
-    public static double ContrastRatio(string foreground, string background)
-    {
-        static double Luminance(string hex)
-        {
-            var color = (Color)ColorConverter.ConvertFromString(hex);
-            double Channel(byte value)
-            {
-                var c = value / 255.0;
-                return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
-            }
-            return 0.2126 * Channel(color.R) + 0.7152 * Channel(color.G) + 0.0722 * Channel(color.B);
-        }
+    public static double ContrastRatio(string foreground, string background) =>
+        ContrastRatio(ToColor(foreground), ToColor(background));
 
-        var a = Luminance(foreground);
-        var b = Luminance(background);
-        return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
-    }
+    private static double ContrastRatio(double foregroundLuminance, double backgroundLuminance) =>
+        (Math.Max(foregroundLuminance, backgroundLuminance) + 0.05) /
+        (Math.Min(foregroundLuminance, backgroundLuminance) + 0.05);
 }

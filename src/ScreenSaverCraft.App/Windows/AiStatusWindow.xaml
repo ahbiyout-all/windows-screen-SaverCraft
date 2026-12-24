@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:ScreenSaverCraft.App.Controls"
         Title="{loc:Loc AiStatusWin.S1}" Height="720" Width="1060" MinWidth="780" MinHeight="560"
-        Background="{DynamicResource AppBackgroundBrush}" WindowStartupLocation="CenterOwner">
+        Background="{DynamicResource AppBackgroundBrush}" WindowStartupLocation="CenterOwner" KeyboardNavigation.TabNavigation="Cycle" FocusManager.FocusedElement="{Binding ElementName=IntervalBox}">
     <Grid>
     <DockPanel>
         <StackPanel DockPanel.Dock="Top" Margin="20,14,20,10">

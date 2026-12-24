@@ -29,7 +29,13 @@
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
                                     CornerRadius="3" />
+                            <!-- 시스템 고대비 모드에서만 채색 버튼의 임의 배경을 OS 컨트롤 색으로 덮는다. -->
+                            <Border x:Name="HighContrastFill"
+                                    Background="{DynamicResource HighContrastFillBrush}" CornerRadius="3" />
                             <Border x:Name="StateOverlay" Background="#FFFFFFFF" Opacity="0" CornerRadius="3" />
+                            <!-- 키보드 포커스는 레이아웃을 밀지 않는 별도 테두리로 또렷하게 표시한다. -->
+                            <Border x:Name="FocusRing" BorderBrush="{DynamicResource AccentBrush}"
+                                    BorderThickness="2" Opacity="0" CornerRadius="3" />
                             <ContentPresenter Margin="{TemplateBinding Padding}"
                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
@@ -46,6 +52,7 @@
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="FocusRing" Property="Opacity" Value="1" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <!-- 배경만 흐리게 하고 글자는 테마의 비활성 글자색으로 또렷하게 남긴다. -->
@@ -65,7 +72,7 @@
 
         <!-- 채색 버튼(녹색·보라색 등)은 테마와 무관하게 흰 글자를 쓰되 비활성 때는 흐리게 한다. -->
         <Style x:Key="SaturatedButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Foreground" Value="{DynamicResource SaturatedButtonTextBrush}" />
             <Style.Triggers>
                 <Trigger Property="IsEnabled" Value="False">
                     <Setter Property="Foreground" Value="{DynamicResource DisabledTextBrush}" />
@@ -205,14 +212,17 @@
             <Setter Property="Template" Value="{StaticResource ThemedListItemTemplate}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-            <Setter Property="BorderThickness" Value="0" />
+            <!-- 포커스 링을 위해 항상 2px를 확보하되 평상시에는 투명으로 두어 이동이 없다. -->
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="Transparent" />
         </Style>
 
         <Style TargetType="ListViewItem">
             <Setter Property="Template" Value="{StaticResource ThemedListItemTemplate}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>

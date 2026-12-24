@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:ScreenSaverCraft.App.Controls"
         Title="{loc:Loc AiGen.S1}" Height="700" Width="600" MinWidth="480" MinHeight="540"
-        Background="{DynamicResource AppBackgroundBrush}" WindowStartupLocation="CenterOwner">
+        Background="{DynamicResource AppBackgroundBrush}" WindowStartupLocation="CenterOwner" KeyboardNavigation.TabNavigation="Cycle">
     <Grid>
     <DockPanel>
         <Border DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}" Padding="12" BorderBrush="{DynamicResource ButtonBrush}" BorderThickness="0,1,0,0">

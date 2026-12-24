@@ -14,6 +14,7 @@ public partial class App : Application
 {
     private bool _runtime;
     private AiDirectoryMonitor? _aiDirectoryMonitor;
+    private static bool _highContrastWatcherAttached;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -59,6 +60,9 @@ public partial class App : Application
             LogError(ex);
             try { AppThemeCatalog.Apply(AppThemeCatalog.DarkId); } catch { /* 무시 */ }
         }
+
+        // 실행 중 Windows 고대비 모드가 켜지거나 꺼지면 선택한 테마를 기준으로 리소스를 다시 적용한다.
+        AttachHighContrastWatcher();
 
         // 저장된 UI 언어를 적용한다. 기본은 한국어.
         try { LocalizationManager.CurrentCulture = new CultureInfo(AppLanguageStore.LoadId() ?? "ko-KR"); }
@@ -193,10 +197,38 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        if (_highContrastWatcherAttached)
+        {
+            SystemParameters.StaticPropertyChanged -= OnSystemParametersChanged;
+            _highContrastWatcherAttached = false;
+        }
         _aiDirectoryMonitor?.Stop();
         AiDirectoryMonitor.Current = null;
         AiProviderCatalog.Current = null;
         base.OnExit(e);
+    }
+
+    private static void AttachHighContrastWatcher()
+    {
+        if (_highContrastWatcherAttached) return;
+        SystemParameters.StaticPropertyChanged += OnSystemParametersChanged;
+        _highContrastWatcherAttached = true;
+    }
+
+    private static void OnSystemParametersChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (!string.Equals(e.PropertyName, nameof(SystemParameters.HighContrast), StringComparison.Ordinal)) return;
+        var app = Application.Current;
+        if (app is null) return;
+        try
+        {
+            if (app.Dispatcher.CheckAccess()) AppThemeCatalog.Apply(AppThemeCatalog.CurrentId);
+            else app.Dispatcher.Invoke(() => AppThemeCatalog.Apply(AppThemeCatalog.CurrentId));
+        }
+        catch (Exception ex)
+        {
+            LogError(ex);
+        }
     }
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)

@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{loc:Loc Register.Title}" Height="360" Width="540" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" Background="{DynamicResource AppBackgroundBrush}"
-        AutomationProperties.AutomationId="RegisterScreensaverWindow">
+        AutomationProperties.AutomationId="RegisterScreensaverWindow" KeyboardNavigation.TabNavigation="Cycle">
     <DockPanel>
         <Border DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}" Padding="20,12">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">

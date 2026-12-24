@@ -3087,6 +3087,62 @@ try
     });
     Check(themeSystemBrushesOk, "앱 테마가 목록 선택·비활성 글자 시스템 브러시까지 덮음");
 
+    // 시스템 고대비: OS 시스템 색으로 모든 앱 브러시를 다시 매핑하고 SystemColors.* 키는 덮어쓰지 않는다.
+    var highContrastIdOk = AppThemeCatalog.HighContrastId == "highcontrast";
+    _ = AppThemeCatalog.IsHighContrastEnabled;
+    var hc = AppThemeCatalog.BuildHighContrastDictionary();
+    var hcKeysOk = AppThemeCatalog.All[0].Brushes.Keys.All(key => hc.Contains(key)) &&
+                   hc.Contains("SaturatedButtonTextBrush") && hc.Contains("HighContrastFillBrush") &&
+                   !hc.Contains(System.Windows.SystemColors.HighlightBrushKey) &&
+                   !hc.Contains(System.Windows.SystemColors.GrayTextBrushKey);
+    System.Windows.Media.Color HcColor(string key) => ((System.Windows.Media.SolidColorBrush)hc[key]).Color;
+    var hcContrastOk =
+        AppThemeCatalog.ContrastRatio(HcColor("TextBrush"), HcColor("AppBackgroundBrush")) >= 4.5 &&
+        AppThemeCatalog.ContrastRatio(HcColor("TextBrush"), HcColor("PanelBrush")) >= 4.5 &&
+        AppThemeCatalog.ContrastRatio(HcColor("ButtonTextBrush"), HcColor("ButtonBrush")) >= 4.5 &&
+        AppThemeCatalog.ContrastRatio(HcColor("SaturatedButtonTextBrush"), HcColor("HighContrastFillBrush")) >= 4.5 &&
+        AppThemeCatalog.ContrastRatio(HcColor("SelectedTextBrush"), HcColor("SelectedBrush")) >= 4.5 &&
+        AppThemeCatalog.ContrastRatio(HcColor("HighlightTextBrush"), HcColor("HighlightBrush")) >= 4.5 &&
+        AppThemeCatalog.ContrastRatio(HcColor("AccentBrush"), HcColor("AppBackgroundBrush")) >= 4.5;
+    Check(highContrastIdOk && hcKeysOk && hcContrastOk, "시스템 고대비 리소스가 OS 색을 유지하며 가독성 대비를 만족");
+    var normalThemeOverridesOk = AppThemeCatalog.All.All(theme =>
+    {
+        var dict = AppThemeCatalog.BuildDictionary(theme);
+        return dict.Contains("SaturatedButtonTextBrush") && dict.Contains("HighContrastFillBrush") &&
+               ((System.Windows.Media.SolidColorBrush)dict["SaturatedButtonTextBrush"]).Color == System.Windows.Media.Colors.White &&
+               ((System.Windows.Media.SolidColorBrush)dict["HighContrastFillBrush"]).Color == System.Windows.Media.Colors.Transparent;
+    });
+    Check(normalThemeOverridesOk, "일반 테마는 채색 버튼 글자/고대비 덮개 색을 기본값으로 유지");
+
+    // 모달 창의 키보드 접근성: 탭 순환과 초기 포커스 요소가 지정되어 있다.
+    string[] modalDialogs =
+    [
+        "AboutWindow.xaml", "AiGenerateWindow.xaml", "AiStatusWindow.xaml", "ApiKeysWindow.xaml",
+        "ColorPickerWindow.xaml", "MediaGenerateWindow.xaml", "PlaylistWindow.xaml",
+        "RegisterScreensaverWindow.xaml", "RegisteredScreensaversWindow.xaml", "TextAiWindow.xaml"
+    ];
+    var dialogFocusOk = modalDialogs.All(name =>
+    {
+        var path = Path.Combine("src", "ScreenSaverCraft.App", "Windows", name);
+        if (!File.Exists(path)) return false;
+        var xaml = File.ReadAllText(path);
+        var head = xaml.Split(new[] { ">\n", ">\r\n" }, StringSplitOptions.None)[0];
+        return head.Contains("KeyboardNavigation.TabNavigation=\"Cycle\"") &&
+               head.Contains("FocusManager.FocusedElement=");
+    });
+    Check(dialogFocusOk, "모달 창 10종이 탭 순환과 초기 포커스를 지정");
+    var appStylesA11yOk = true;
+    {
+        var appXaml = File.ReadAllText(Path.Combine("src", "ScreenSaverCraft.App", "App.xaml"));
+        appStylesA11yOk &= appXaml.Contains("x:Name=\"FocusRing\"") &&
+                           appXaml.Contains("x:Name=\"HighContrastFill\"") &&
+                           appXaml.Contains("{DynamicResource SaturatedButtonTextBrush}") &&
+                           appXaml.Contains("{DynamicResource HighContrastFillBrush}") &&
+                           appXaml.Contains("TargetType=\"ListBoxItem\"") &&
+                           appXaml.Contains("TargetType=\"ListViewItem\"");
+    }
+    Check(appStylesA11yOk, "버튼·목록에 키보드 포커스 링과 고대비 대체 브러시 적용");
+
     // 워터마크는 화면 위에 마지막으로 얹는 요소이므로 옵션 목록에서도 항상 맨 끝이어야 한다.
     var watermarkKeys = OptionSchema.For(Templates.Starfield)
         .Where(field => field.Key.StartsWith("Watermark", StringComparison.Ordinal))

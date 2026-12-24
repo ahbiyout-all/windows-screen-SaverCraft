@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:ScreenSaverCraft.App.Controls"
         Title="{loc:Loc ColorPicker.Title}" Height="580" Width="470" ResizeMode="NoResize"
-        WindowStartupLocation="CenterOwner" Background="{DynamicResource PanelBrush}">
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource PanelBrush}" KeyboardNavigation.TabNavigation="Cycle">
     <Window.Resources>
         <Style x:Key="RoundSwatch" TargetType="Button">
             <Setter Property="Template">
