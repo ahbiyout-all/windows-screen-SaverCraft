@@ -2,6 +2,17 @@
 
 이 프로젝트의 모든 버전은 [Semantic Versioning 2.0.0](VERSIONING.md)을 따릅니다. 항목 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 참고했습니다. 최신 버전이 맨 위에 있습니다.
 
+## [1.42.2] - 2026-12-26
+
+### 검증 보강
+
+- **릴리스 워크플로 회귀 검증:** `if:` 조건에 `secrets.*`를 직접 쓰지 않고 job `env`를 사용하는지 스모크 테스트에 추가했습니다(v1.42.0 워크플로 검증 실패 재발 방지).
+- **MP4 내보내기 UI/리소스 검증:** `RecordMp4Button`·`RecordMp4_Click`·`Mp4Encoder.Encode` 호출 및 KO/EN 리소스 키 연결을 스모크 테스트에 추가했습니다.
+
+### 참고
+
+- 앱 기능/렌더/옵션/프로젝트 포맷 변경 없음. 기존 `.ssproj`/`.scr` 호환성 유지.
+
 ## [1.42.1] - 2026-12-26
 
 ### 수정됨

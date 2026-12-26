@@ -3169,6 +3169,40 @@ try
     }
     Check(appStylesA11yOk, "버튼·목록에 키보드 포커스 링과 고대비 대체 브러시 적용");
 
+    // 릴리스 워크플로: GitHub Actions는 if 조건에서 secrets.* 직접 참조를 금지하므로 job env로 전달해야 한다.
+    var workflowOk = false;
+    {
+        var path = Path.Combine(".github", "workflows", "release.yml");
+        if (File.Exists(path))
+        {
+            var yml = File.ReadAllText(path);
+            var ifLines = yml.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None)
+                .Where(line => line.TrimStart().StartsWith("if:", StringComparison.Ordinal))
+                .ToArray();
+            workflowOk = yml.Contains("WINDOWS_CERT_BASE64: ${{ secrets.WINDOWS_CERT_BASE64 }}")
+                         && yml.Contains("WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}")
+                         && yml.Contains("if: ${{ env.WINDOWS_CERT_BASE64 != '' && env.WINDOWS_CERT_PASSWORD != '' }}")
+                         && ifLines.All(line => !line.Contains("secrets."));
+        }
+    }
+    Check(workflowOk, "릴리스 워크플로의 조건부 코드 서명이 secrets 대신 job env를 사용");
+
+    // 미리보기 MP4/GFI 내보내기 UI와 KO/EN 리소스 키가 모두 연결되어 있다.
+    var mp4UiOk = false;
+    {
+        var editorXaml = File.ReadAllText(Path.Combine("src", "ScreenSaverCraft.App", "Windows", "EditorWindow.xaml"));
+        var editorCs = File.ReadAllText(Path.Combine("src", "ScreenSaverCraft.App", "Windows", "EditorWindow.xaml.cs"));
+        var ko = File.ReadAllText(Path.Combine("src", "ScreenSaverCraft.App", "Properties", "Resources.resx"));
+        var en = File.ReadAllText(Path.Combine("src", "ScreenSaverCraft.App", "Properties", "Resources.en.resx"));
+        var keys = new[] { "ToolTip.RecordMp4", "RecordMp4.Title", "RecordMp4.Filter", "RecordMp4.Status.Start", "RecordMp4.Status.Done", "RecordMp4.Error", "Auto.RecordMp4" };
+        mp4UiOk = editorXaml.Contains("x:Name=\"RecordMp4Button\"")
+                  && editorXaml.Contains("Click=\"RecordMp4_Click\"")
+                  && editorCs.Contains("private async void RecordMp4_Click")
+                  && editorCs.Contains("Mp4Encoder.Encode(")
+                  && keys.All(k => ko.Contains($"name=\"{k}\"") && en.Contains($"name=\"{k}\""));
+    }
+    Check(mp4UiOk, "미리보기 MP4 내보내기 버튼·핸들러·KO/EN 리소스 연결");
+
     // 워터마크는 화면 위에 마지막으로 얹는 요소이므로 옵션 목록에서도 항상 맨 끝이어야 한다.
     var watermarkKeys = OptionSchema.For(Templates.Starfield)
         .Where(field => field.Key.StartsWith("Watermark", StringComparison.Ordinal))
