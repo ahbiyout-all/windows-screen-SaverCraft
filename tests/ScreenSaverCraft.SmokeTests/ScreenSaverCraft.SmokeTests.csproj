@@ -22,6 +22,7 @@
     <Compile Include="..\..\src\ScreenSaverCraft.App\MediaAi\MediaProjectApplier.cs" Link="MediaAi\MediaProjectApplier.cs" />
     <Compile Include="..\..\src\ScreenSaverCraft.App\MediaAi\GifModels.cs" Link="MediaAi\GifModels.cs" />
     <Compile Include="..\..\src\ScreenSaverCraft.App\MediaAi\GifEncoder.cs" Link="MediaAi\GifEncoder.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\MediaAi\Mp4Encoder.cs" Link="MediaAi\Mp4Encoder.cs" />
     <Compile Include="..\..\src\ScreenSaverCraft.App\MediaAi\GifFrameLoader.cs" Link="MediaAi\GifFrameLoader.cs" />
     <Compile Include="..\..\src\ScreenSaverCraft.App\MediaAi\GifGenerationService.cs" Link="MediaAi\GifGenerationService.cs" />
   </ItemGroup>

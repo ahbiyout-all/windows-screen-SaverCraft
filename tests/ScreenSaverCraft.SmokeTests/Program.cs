@@ -2391,6 +2391,32 @@ try
             "한 장의 이미지에서 서로 다른 애니메이션 프레임 생성");
     }
 
+    // 12b. MP4 인코더: RGBA 프레임을 H.264 MP4로 인코딩한다(Windows MF 사용, 외부 의존성 없음).
+    // 일부 Windows 환경(N/서버 코어 등 H.264 MFT 미설치)에서는 인코더가 없을 수 있으므로
+    // 그 경우에는 '지원 불가' 예외가 명확히 나오는지만 확인한다.
+    var mp4Frames = TestGifFrames(6);
+    var mp4Ok = false;
+    var mp4HasFtyp = false;
+    var mp4Unsupported = false;
+    string? mp4Error = null;
+    try
+    {
+        var mp4Bytes = Mp4Encoder.Encode(mp4Frames, fps: 30, bitrate: 1_000_000);
+        mp4Ok = mp4Bytes.Length > 64;
+        // MP4는 보통 [size][ftyp] 박스로 시작한다.
+        mp4HasFtyp = mp4Bytes.Length > 12 && mp4Bytes[4] == (byte)'f' && mp4Bytes[5] == (byte)'t' && mp4Bytes[6] == (byte)'y' && mp4Bytes[7] == (byte)'p';
+    }
+    catch (Exception ex)
+    {
+        mp4Error = ex.GetType().Name + ": " + ex.Message;
+        var msg = ex.ToString();
+        mp4Unsupported = msg.Contains("0xC00D36B4", StringComparison.OrdinalIgnoreCase)
+            || msg.Contains("0xC00D5212", StringComparison.OrdinalIgnoreCase)
+            || msg.Contains("지원되는 MP4 입력 형식", StringComparison.Ordinal);
+    }
+    Check((mp4Ok && mp4HasFtyp) || (mp4Unsupported && mp4Error is not null),
+        "MP4 인코더가 RGBA 프레임을 H.264 MP4(ftyp)로 인코딩" + (mp4Unsupported ? " (이 환경은 H.264 인코더 미지원으로 건너뜀: " + mp4Error + ")" : (mp4Error is null ? "" : " (" + mp4Error + ")")));
+
     var beforeMotionCount = Directory.GetFiles(ProjectStore.MediaDirectory, "*.png").Length;
     var motionHandler = new FakeMediaHandler((_, _) => (mediaPng, "image/png", HttpStatusCode.OK));
     var motionResult = await new GifGenerationService(

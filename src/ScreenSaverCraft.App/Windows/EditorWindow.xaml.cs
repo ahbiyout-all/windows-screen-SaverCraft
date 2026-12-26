@@ -734,6 +734,75 @@ public partial class EditorWindow : Window
         }
     }
 
+
+    private async void RecordMp4_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Filter = LocalizationManager.GetString("RecordMp4.Filter"),
+            FileName = SafeFileName(_project.Name) + "-preview.mp4",
+            Title = LocalizationManager.GetString("RecordMp4.Title")
+        };
+        if (dialog.ShowDialog() != true) return;
+
+        try
+        {
+            UpdateStatus(LocalizationManager.GetString("RecordMp4.Status.Start"));
+            RecordMp4Button.IsEnabled = false;
+            RecordGifButton.IsEnabled = false;
+
+            var options = _project.Options;
+            var outputPath = dialog.FileName;
+            var mp4Bytes = await Task.Run(() =>
+            {
+                var frames = new List<GifFrame>();
+                const int frameCount = 90; // 약 3초 분량
+                const int frameIntervalMs = 33; // 약 30fps
+                var engine = new RenderEngine();
+
+                try
+                {
+                    for (var i = 0; i < frameCount; i++)
+                    {
+                        using var bmp = engine.RenderToBitmap(640, 360, options, i * frameIntervalMs);
+                        var pixels = bmp.Bytes;
+                        // SkiaSharp BGRA8888 -> RGBA
+                        var rgba = new byte[pixels.Length];
+                        for (var p = 0; p < pixels.Length; p += 4)
+                        {
+                            rgba[p] = pixels[p + 2];     // R
+                            rgba[p + 1] = pixels[p + 1]; // G
+                            rgba[p + 2] = pixels[p];     // B
+                            rgba[p + 3] = pixels[p + 3]; // A
+                        }
+                        frames.Add(new GifFrame(bmp.Width, bmp.Height, rgba, frameIntervalMs / 1000.0));
+                    }
+                }
+                finally
+                {
+                    engine.Dispose();
+                }
+
+                return Mp4Encoder.Encode(frames, fps: 30, bitrate: 2_000_000);
+            });
+
+            File.WriteAllBytes(outputPath, mp4Bytes);
+            UpdateStatus(string.Format(CultureInfo.CurrentCulture,
+                LocalizationManager.GetString("RecordMp4.Status.Done"),
+                System.IO.Path.GetFileName(outputPath)));
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(string.Format(CultureInfo.CurrentCulture,
+                    LocalizationManager.GetString("RecordMp4.Error"), ex.Message),
+                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            RecordMp4Button.IsEnabled = true;
+            RecordGifButton.IsEnabled = true;
+        }
+    }
     private void Playlist_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new PlaylistWindow(_project) { Owner = this };

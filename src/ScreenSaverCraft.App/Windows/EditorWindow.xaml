@@ -105,6 +105,10 @@
                             AutomationProperties.AutomationId="RecordGifButton"
                             AutomationProperties.Name="{loc:Loc Auto.RecordGif}"
                             ToolTip="{loc:Loc ToolTip.RecordGif}" />
+                    <Button x:Name="RecordMp4Button" Content="🎬" Click="RecordMp4_Click" Background="{DynamicResource ButtonBrush}" Padding="9,2" Margin="0,0,4,0"
+                            AutomationProperties.AutomationId="RecordMp4Button"
+                            AutomationProperties.Name="{loc:Loc Auto.RecordMp4}"
+                            ToolTip="{loc:Loc ToolTip.RecordMp4}" />
                     <TextBlock x:Name="DraftText" Margin="0,0,8,0" VerticalAlignment="Center" Visibility="Collapsed"
                                Foreground="{DynamicResource AccentBrush}" Cursor="Hand"
                                MouseLeftButtonUp="DraftText_Click"

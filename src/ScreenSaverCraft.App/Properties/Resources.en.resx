@@ -1174,4 +1174,28 @@
   <data name="MediaGen.S29" xml:space="preserve">
     <value>Generated assets are added to this project's media list only when you click 'Add to editor'. Save or .scr export remains available in the editor.</value>
   </data>
+  <data name="ToolTip.RecordMp4" xml:space="preserve">
+    <value>Export the current preview as an MP4 video</value>
+  </data>
+  <data name="RecordMp4.Title" xml:space="preserve">
+    <value>Export preview as MP4</value>
+  </data>
+  <data name="RecordMp4.Filter" xml:space="preserve">
+    <value>MP4 Video (*.mp4)|*.mp4|All files (*.*)|*.*</value>
+  </data>
+  <data name="RecordMp4.Status.Start" xml:space="preserve">
+    <value>Recording preview as MP4...</value>
+  </data>
+  <data name="RecordMp4.Status.Done" xml:space="preserve">
+    <value>MP4 video saved: {0}</value>
+  </data>
+  <data name="RecordMp4.Error" xml:space="preserve">
+    <value>MP4 export failed: {0}</value>
+  </data>
+  <data name="Auto.RecordMp4" xml:space="preserve">
+    <value>Export preview as MP4</value>
+  </data>
+  <data name="RecordMp4" xml:space="preserve">
+    <value>Export MP4</value>
+  </data>
 </root>

@@ -1174,4 +1174,28 @@
   <data name="MediaGen.S29" xml:space="preserve">
     <value>생성된 자산은 '편집기에 추가'를 누를 때 프로젝트의 미디어 목록에 들어갑니다. 저장 또는 .scr 내보내기는 편집기에서 계속 진행합니다.</value>
   </data>
+  <data name="ToolTip.RecordMp4" xml:space="preserve">
+    <value>현재 미리보기를 MP4 영상으로 내보냅니다</value>
+  </data>
+  <data name="RecordMp4.Title" xml:space="preserve">
+    <value>미리보기를 MP4로 내보내기</value>
+  </data>
+  <data name="RecordMp4.Filter" xml:space="preserve">
+    <value>MP4 비디오 (*.mp4)|*.mp4|모든 파일 (*.*)|*.*</value>
+  </data>
+  <data name="RecordMp4.Status.Start" xml:space="preserve">
+    <value>미리보기를 MP4로 녹화하는 중...</value>
+  </data>
+  <data name="RecordMp4.Status.Done" xml:space="preserve">
+    <value>MP4 영상이 저장되었습니다: {0}</value>
+  </data>
+  <data name="RecordMp4.Error" xml:space="preserve">
+    <value>MP4 내보내기에 실패했습니다: {0}</value>
+  </data>
+  <data name="Auto.RecordMp4" xml:space="preserve">
+    <value>미리보기 MP4 내보내기</value>
+  </data>
+  <data name="RecordMp4" xml:space="preserve">
+    <value>MP4 내보내기</value>
+  </data>
 </root>
