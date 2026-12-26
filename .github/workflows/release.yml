@@ -10,6 +10,10 @@ permissions:
 jobs:
   release:
     runs-on: windows-latest
+    env:
+      WINDOWS_CERT_BASE64: ${{ secrets.WINDOWS_CERT_BASE64 }}
+      WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+      WINDOWS_CERT_SHA1: ${{ secrets.WINDOWS_CERT_SHA1 }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,12 +31,8 @@ jobs:
         run: build-installer.bat
 
       - name: Code sign (optional)
-        if: ${{ secrets.WINDOWS_CERT_BASE64 != '' && secrets.WINDOWS_CERT_PASSWORD != '' }}
+        if: ${{ env.WINDOWS_CERT_BASE64 != '' && env.WINDOWS_CERT_PASSWORD != '' }}
         shell: pwsh
-        env:
-          WINDOWS_CERT_BASE64: ${{ secrets.WINDOWS_CERT_BASE64 }}
-          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
-          WINDOWS_CERT_SHA1: ${{ secrets.WINDOWS_CERT_SHA1 }}
         run: |
           $ErrorActionPreference = 'Stop'
           $certPath = Join-Path $env:RUNNER_TEMP 'codesign.pfx'
@@ -48,10 +48,10 @@ jobs:
             ) | Where-Object { Test-Path $_ }
             if ($targets.Count -eq 0) { throw 'No files to sign.' }
             foreach ($f in $targets) {
-              $args = @('sign','/fd','SHA256','/tr','http://timestamp.digicert.com','/td','SHA256','/f',$certPath,'/p',$env:WINDOWS_CERT_PASSWORD)
-              if ($env:WINDOWS_CERT_SHA1) { $args = @('sign','/fd','SHA256','/tr','http://timestamp.digicert.com','/td','SHA256','/sha1',$env:WINDOWS_CERT_SHA1,'/f',$certPath,'/p',$env:WINDOWS_CERT_PASSWORD) }
-              $args += $f
-              & $signtool @args
+              $signArgs = @('sign','/fd','SHA256','/tr','http://timestamp.digicert.com','/td','SHA256','/f',$certPath,'/p',$env:WINDOWS_CERT_PASSWORD)
+              if ($env:WINDOWS_CERT_SHA1) { $signArgs = @('sign','/fd','SHA256','/tr','http://timestamp.digicert.com','/td','SHA256','/sha1',$env:WINDOWS_CERT_SHA1,'/f',$certPath,'/p',$env:WINDOWS_CERT_PASSWORD) }
+              $signArgs += $f
+              & $signtool @signArgs
               if ($LASTEXITCODE -ne 0) { throw "signtool failed for $f" }
             }
           }
