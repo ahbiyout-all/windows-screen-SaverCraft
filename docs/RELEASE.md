@@ -67,6 +67,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File tests\realuse\Verify-Uninstall.ps1
 - [ ] 실사용 검증이 실패하면 로그에 실패 항목 이름이 남아 자동 점검 요청 같은 외부 요인과 구분할 수 있음
 - [ ] 설치 프로그램(AppId 동일)이 이전 버전 위에 업그레이드 설치되고 제거 시 `/u`가 한 번만 호출됨(`RunOnceId`)
 - [ ] Inno Setup 6.3 이상으로 컴파일되고 `.iss`가 UTF-8 BOM으로 저장되어 설치 UI 한글이 깨지지 않음
+- [ ] (선택) 코드 서명: `WINDOWS_CERT_BASE64`/`WINDOWS_CERT_PASSWORD` 시크릿 설정 시 Release 워크플로의 `Code sign (optional)` 단계가 실행되어 EXE/SCR/Setup이 서명됨 (미설정 시 건너뜀)
 
 ## 5. 호환성 주의
 

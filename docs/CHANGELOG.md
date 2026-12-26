@@ -2,6 +2,18 @@
 
 이 프로젝트의 모든 버전은 [Semantic Versioning 2.0.0](VERSIONING.md)을 따릅니다. 항목 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 참고했습니다. 최신 버전이 맨 위에 있습니다.
 
+## [1.42.0] - 2026-12-26
+
+### 추가됨
+
+- **코드 서명 CI 조건부 단계(선택):** 릴리스 워크플로(`.github/workflows/release.yml`)에 `Code sign (optional)` 단계를 추가했습니다. `WINDOWS_CERT_BASE64`/`WINDOWS_CERT_PASSWORD` 시크릿이 모두 설정된 경우에만 실행되어 `publish/Windows Screen SaverCraft.exe`, `.scr`, 설치 프로그램을 SHA-256 + 타임스탬프로 서명합니다. 시크릿이 없으면 기존과 동일하게 무서명으로 빌드/릴리스됩니다.
+- **코드 서명 문서:** `docs/CODE_SIGNING.md`에 시크릿 이름, Base64 준비 방법, 로컬 서명 예시, 보안 주의를 정리했습니다.
+
+### 참고
+
+- 실제 코드 서명은 인증서/CI 시크릿 제공 시에만 활성화됩니다(저장소에 인증서/비밀값 없음).
+- 앱 기능/렌더/옵션/프로젝트 포맷 변경 없음. 기존 `.ssproj`/`.scr` 호환성 유지.
+
 ## [1.41.0] - 2026-12-24
 
 ### 추가됨
