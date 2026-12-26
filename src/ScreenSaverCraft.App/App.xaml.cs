@@ -73,9 +73,10 @@ public partial class App : Application
         }
 
         // /s는 부모 창 핸들을 받지 않는다. 두 번째 인자가 숫자여도 전체화면으로 실행해야 한다.
+        // 연결된 모니터마다 개별 템플릿/옵션을 적용해 띄운다.
         if (first.Equals("/s", StringComparison.OrdinalIgnoreCase))
         {
-            new RuntimeWindow().Show();
+            new RuntimeSession(shutdownOnClose: true, allowLock: true).Start();
             return;
         }
         // /p는 부모 창 핸들이 있을 때만 축소 미리보기를 띄운다.

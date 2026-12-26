@@ -4,6 +4,7 @@ using ScreenSaverCraft.App.MediaAi;
 using ScreenSaverCraft.App.Options;
 using ScreenSaverCraft.App.Themes;
 using ScreenSaverCraft.App.Update;
+using ScreenSaverCraft.App.Windows;
 using ScreenSaverCraft.Core;
 using SkiaSharp;
 using Microsoft.Win32;
@@ -3382,6 +3383,122 @@ try
     panSlide.TransitionDuration = 0.15;
     panSlide.Transition = "fadezoom";
     Check(CountRenderedColors(panSlide, 30) > 3, "슬라이드 Ken Burns 이동·배경 블러 렌더 출력");
+
+    // 다중 모니터 개별 템플릿/옵션: 표시 장치 조회, 모델, 저장·패키징, 보정, UI·런타임 배선
+    var monitors = DisplayMonitors.Current();
+    Check(monitors.Count >= 1 && monitors.All(m => !string.IsNullOrWhiteSpace(m.Key) &&
+            !string.IsNullOrWhiteSpace(m.Label) && m.Width > 0 && m.Height > 0),
+        "연결된 모니터 목록 조회(표시 장치 이름·영역)");
+
+    var monitorProject = ScreenSaverProject.CreateDefault(Templates.Starfield);
+    monitorProject.Options.MaxFps = 30;
+    monitorProject.Options.LockOnExit = true;
+    var monitorAsset = Import(CreateTestImage(work, "monitor-only.png", SKColors.DeepSkyBlue));
+    var perMonitorOptions = new SaverOptions
+    {
+        Template = Templates.ClockText,
+        Text = "보조 모니터 시계",
+        MediaFiles = [monitorAsset],
+        WatermarkImage = monitorAsset
+    };
+    Check(monitorProject.SetMonitorOptions(@"\\.\DISPLAY2", perMonitorOptions) &&
+          monitorProject.SetMonitorOptions(@"\\.\DISPLAY3", new SaverOptions { Template = Templates.Planet }),
+        "모니터별 개별 템플릿·옵션 등록");
+    Check(monitorProject.HasMonitorOptions(@"\\.\DISPLAY2") &&
+          !monitorProject.HasMonitorOptions(@"\\.\DISPLAY1") &&
+          !monitorProject.HasMonitorOptions(string.Empty) &&
+          !monitorProject.HasMonitorOptions("   "),
+        "개별 설정 보유 여부 판정");
+    var clockForMonitor = monitorProject.GetMonitorOptions(@"\\.\DISPLAY2");
+    Check(clockForMonitor.Template == Templates.ClockText &&
+          clockForMonitor.Text == "보조 모니터 시계" &&
+          clockForMonitor.MaxFps == 30 && clockForMonitor.LockOnExit &&
+          clockForMonitor.MediaFiles.Contains(monitorAsset),
+        "모니터별 설정 조회 및 전역 잠금·FPS 상속");
+    clockForMonitor.Text = "수정됨";
+    Check(monitorProject.GetMonitorOptions(@"\\.\DISPLAY2").Text == "보조 모니터 시계" &&
+          monitorProject.GetMonitorOptions(@"\\.\DISPLAY9").Template == Templates.Starfield,
+        "모니터별 설정 복사본 반환 및 미지정 모니터는 공통 설정 사용");
+    Check(monitorProject.RemoveMonitorOptions(@"\\.\DISPLAY3") &&
+          !monitorProject.HasMonitorOptions(@"\\.\DISPLAY3") &&
+          monitorProject.GetMonitorOptions(@"\\.\DISPLAY3").Template == Templates.Starfield,
+        "모니터 개별 설정 해제 후 공통 설정 복귀");
+    Check(monitorProject.AllMediaFiles().Contains(monitorAsset),
+        "모니터별 설정의 미디어·워터마크 자산 수집");
+
+    var monitorPath = Path.Combine(work, "monitor.ssproj");
+    ProjectStore.Save(monitorProject, monitorPath);
+    var monitorLoaded = ProjectStore.Load(monitorPath);
+    Check(monitorLoaded.HasMonitorOptions(@"\\.\DISPLAY2") &&
+          monitorLoaded.GetMonitorOptions(@"\\.\DISPLAY2").Template == Templates.ClockText &&
+          monitorLoaded.GetMonitorOptions(@"\\.\DISPLAY2").Text == "보조 모니터 시계" &&
+          monitorLoaded.GetMonitorOptions(@"\\.\DISPLAY2").WatermarkImage == monitorAsset &&
+          ProjectStore.ResolveMedia(monitorAsset) is not null,
+        ".ssproj 저장·로드에서 모니터별 설정과 자산 왕복");
+    var monitorEmbedded = ProjectStore.LoadFromPackage(ProjectStore.CreatePackage(monitorLoaded));
+    Check(monitorEmbedded.GetMonitorOptions(@"\\.\DISPLAY2").Template == Templates.ClockText &&
+          monitorEmbedded.GetMonitorOptions(@"\\.\DISPLAY2").MediaFiles.Contains(monitorAsset),
+        "내장 .scr 패키지에서 모니터별 설정 왕복");
+
+    var hostileMonitorPath = Path.Combine(work, "hostile-monitor.ssproj");
+    WriteConfigZip(hostileMonitorPath, """
+        {
+          "Name": "모니터 보정",
+          "Options": { "Template": "Starfield", "MaxFps": 30 },
+          "MonitorOptions": {
+            "": { "Template": "ClockText" },
+            "  \\.\DISPLAY2  ": {
+              "Template": "unknown-template",
+              "MaxFps": 1e999,
+              "MediaFiles": ["", "../escape.png"],
+              "WatermarkImage": "sub/evil.png"
+            }
+          }
+        }
+        """);
+    var hostileMonitor = ProjectStore.Load(hostileMonitorPath);
+    var hostileOptions = hostileMonitor.GetMonitorOptions(@"\\.\DISPLAY2");
+    Check(hostileMonitor.MonitorOptions.Count == 1 &&
+          hostileMonitor.HasMonitorOptions(@"\\.\DISPLAY2") &&
+          hostileOptions.Template == Templates.Starfield &&
+          double.IsFinite(hostileOptions.MaxFps) &&
+          hostileOptions.MediaFiles.Count == 0 &&
+          hostileOptions.WatermarkImage == string.Empty,
+        "신뢰할 수 없는 모니터별 설정 보정(빈 키·잘못된 템플릿·비정상 숫자·경로)");
+
+    Check(SceneFingerprint(monitorProject.Options) !=
+          SceneFingerprint(monitorProject.GetMonitorOptions(@"\\.\DISPLAY2")),
+        "모니터별 개별 템플릿이 서로 다른 장면을 렌더링");
+
+    var monitorUiOk = false;
+    {
+        var appDir = Path.Combine("src", "ScreenSaverCraft.App");
+        var xaml = File.ReadAllText(Path.Combine(appDir, "Windows", "EditorWindow.xaml"));
+        var editorCs = File.ReadAllText(Path.Combine(appDir, "Windows", "EditorWindow.xaml.cs"));
+        var appCs = File.ReadAllText(Path.Combine(appDir, "App.xaml.cs"));
+        var sessionCs = File.ReadAllText(Path.Combine(appDir, "Windows", "RuntimeSession.cs"));
+        var runtimeCs = File.ReadAllText(Path.Combine(appDir, "Windows", "RuntimeWindow.xaml.cs"));
+        var ko = File.ReadAllText(Path.Combine(appDir, "Properties", "Resources.resx"));
+        var en = File.ReadAllText(Path.Combine(appDir, "Properties", "Resources.en.resx"));
+        var keys = new[] { "Monitor", "MonitorCommon", "MonitorReset", "Auto.Monitor",
+            "ToolTip.Monitor", "ToolTip.MonitorReset", "MonitorItem", "MonitorPrimary" };
+        monitorUiOk =
+            xaml.Contains("x:Name=\"MonitorCombo\"") &&
+            xaml.Contains("SelectionChanged=\"Monitor_SelectionChanged\"") &&
+            xaml.Contains("x:Name=\"MonitorResetButton\"") &&
+            editorCs.Contains("CommitActiveOptions()") &&
+            editorCs.Contains("WithCommittedProject(") &&
+            editorCs.Contains("DisplayMonitors.Current()") &&
+            editorCs.Contains("new RuntimeSession(") &&
+            appCs.Contains("new RuntimeSession(shutdownOnClose: true, allowLock: true).Start()") &&
+            sessionCs.Contains("DisplayMonitors.Current()") &&
+            sessionCs.Contains("_project.GetMonitorOptions(monitor.Key)") &&
+            sessionCs.Contains("LockWorkStation()") &&
+            runtimeCs.Contains("HasMonitorOptions(_monitorKey)") &&
+            runtimeCs.Contains("CloseSilently()") &&
+            keys.All(k => ko.Contains($"name=\"{k}\"") && en.Contains($"name=\"{k}\""));
+    }
+    Check(monitorUiOk, "모니터별 설정 UI·KO/EN 리소스·다중 모니터 런타임 배선");
 
     Console.WriteLine(failures.Count == 0 ? "\n모든 스모크 테스트 통과" : $"\n실패: {string.Join(", ", failures)}");
     return failures.Count == 0 ? 0 : 1;

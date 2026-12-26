@@ -1198,4 +1198,28 @@
   <data name="RecordMp4" xml:space="preserve">
     <value>Export MP4</value>
   </data>
+  <data name="Monitor" xml:space="preserve">
+    <value>Monitor</value>
+  </data>
+  <data name="MonitorCommon" xml:space="preserve">
+    <value>Common (Default)</value>
+  </data>
+  <data name="MonitorReset" xml:space="preserve">
+    <value>Clear Override</value>
+  </data>
+  <data name="Auto.Monitor" xml:space="preserve">
+    <value>Monitor selection</value>
+  </data>
+  <data name="ToolTip.Monitor" xml:space="preserve">
+    <value>Assign a different template and options to each connected monitor. Common (Default) applies to monitors without an individual setting.</value>
+  </data>
+  <data name="ToolTip.MonitorReset" xml:space="preserve">
+    <value>Remove the selected monitor's individual setting and fall back to the common setting.</value>
+  </data>
+  <data name="MonitorItem" xml:space="preserve">
+    <value>Monitor {0}</value>
+  </data>
+  <data name="MonitorPrimary" xml:space="preserve">
+    <value>Primary</value>
+  </data>
 </root>

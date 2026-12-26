@@ -13,6 +13,8 @@ public partial class RuntimeWindow : Window
     private SaverOptions _options;
     private readonly bool _allowLock;
     private readonly bool _lockOnExit;
+    private readonly string? _monitorKey;
+    private readonly RuntimeSession? _session;
     private readonly DispatcherTimer? _rotationTimer;
     private PlaylistRotation? _rotation;
     // 생성자에서 미디어를 푸는 동안 유예 시간이 흐르지 않도록 창이 보인 뒤에 시작 시각을 잡는다.
@@ -23,16 +25,22 @@ public partial class RuntimeWindow : Window
 
     /// <param name="shutdownOnClose">/s 단독 실행일 때만 true. 편집기의 테스트 창은 false여야 닫아도 편집기가 유지된다.</param>
     /// <param name="allowLock">종료 시 잠금을 실제로 수행할지 여부. 편집기 테스트 창은 false.</param>
+    /// <param name="monitorKey">개별 설정을 적용할 모니터의 표시 장치 이름. null이면 공통 설정을 쓴다.</param>
+    /// <param name="session">다중 모니터 실행 세션. 지정하면 종료와 표시 변경을 세션이 조율한다.</param>
     public RuntimeWindow(SaverOptions? options = null, bool shutdownOnClose = true, bool allowLock = true,
-        ScreenSaverProject? playlistSource = null)
+        ScreenSaverProject? playlistSource = null, string? monitorKey = null, RuntimeSession? session = null)
     {
         InitializeComponent();
         _allowLock = allowLock;
+        _monitorKey = monitorKey;
+        _session = session;
         var project = playlistSource ?? (options is null ? RuntimeProjectLoader.Load() : null);
         _options = options ?? project!.Options;
         _lockOnExit = allowLock && _options.LockOnExit;
         View.Options = _options;
-        if (project is { } playlist && playlist.PlaylistTemplates.Count > 1)
+        // 모니터에 개별 템플릿이 지정돼 있으면 재생목록 순환 없이 그 템플릿을 유지한다.
+        if (project is { } playlist && playlist.PlaylistTemplates.Count > 1 &&
+            (monitorKey is null || !playlist.HasMonitorOptions(monitorKey)))
         {
             _rotation = new PlaylistRotation(playlist.PlaylistTemplates, playlist.PlaylistShuffle);
             _rotationTimer = new DispatcherTimer
@@ -44,13 +52,12 @@ public partial class RuntimeWindow : Window
             Closed += (_, _) => _rotationTimer.Stop();
         }
 
-        Left = SystemParameters.VirtualScreenLeft;
-        Top = SystemParameters.VirtualScreenTop;
-        Width = SystemParameters.VirtualScreenWidth;
-        Height = SystemParameters.VirtualScreenHeight;
+        if (session is null)
+            SetBounds(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
+                SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
         Cursor = Cursors.None;
 
-        // 실행 중 모니터 추가/제거나 배율 변경이 있어도 가상 화면 전체를 계속 덮는다.
+        // 실행 중 모니터 추가/제거나 배율 변경이 있어도 화면 전체를 계속 덮는다.
         SourceInitialized += (_, _) =>
         {
             var source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
@@ -70,12 +77,23 @@ public partial class RuntimeWindow : Window
         Deactivated += (_, _) =>
         {
             if (_closing) return;
+            // 같은 세션의 다른 모니터 창이 방금 활성화된 경우는 종료 의도가 아니다.
+            if (_session is not null && _session.HasOtherActiveWindow(this)) return;
             // 입력 유예(900ms)는 오클릭 방지용이고 포커스 상실은 명시적인 종료 의도다.
             // 렌더 전에 포커스를 잃으면 표시된 뒤 즉시 종료해 Topmost 잔존을 막는다.
             if (_started is null)
             {
                 _lostFocusBeforeRender = true;
                 Topmost = false;
+                return;
+            }
+            if (_session is not null)
+            {
+                // 형제 창 활성화가 Deactivated보다 늦게 반영될 수 있으므로 한 틱 뒤에 다시 확인한다.
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (!_closing && !_session.HasOtherActiveWindow(this)) _session.Exit();
+                }));
                 return;
             }
             Exit();
@@ -85,12 +103,26 @@ public partial class RuntimeWindow : Window
         if (shutdownOnClose) Closed += (_, _) => Application.Current.Shutdown();
     }
 
+    /// <summary>이 창이 덮을 화면 영역을 지정한다.</summary>
+    public void SetBounds(double left, double top, double width, double height)
+    {
+        if (width <= 0 || height <= 0) return;
+        Left = left;
+        Top = top;
+        Width = width;
+        Height = height;
+    }
+
+    /// <summary>세션이 관리하지 않는 단독 창은 닫힐 때 다시 열지 않고, 세션 창은 배치를 갱신한다.</summary>
     private void UpdateVirtualScreenBounds()
     {
-        Left = SystemParameters.VirtualScreenLeft;
-        Top = SystemParameters.VirtualScreenTop;
-        Width = SystemParameters.VirtualScreenWidth;
-        Height = SystemParameters.VirtualScreenHeight;
+        if (_session is not null)
+        {
+            _session.OnDisplayChanged();
+            return;
+        }
+        SetBounds(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
+            SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
     }
 
     protected override void OnContentRendered(EventArgs e)
@@ -116,6 +148,11 @@ public partial class RuntimeWindow : Window
     {
         // Closing/Deactivated가 겹쳐 중복 Close되면 "창을 닫는 중" 예외가 나고 앱 전체가 종료될 수 있다.
         if (_closing) return;
+        if (_session is not null)
+        {
+            _session.Exit();
+            return;
+        }
         _closing = true;
         if (_lockOnExit)
         {
@@ -124,10 +161,19 @@ public partial class RuntimeWindow : Window
         try { Close(); } catch { /* 이미 닫히는 중이면 무시 */ }
     }
 
+    /// <summary>다른 창의 종료 요청으로 닫힐 때 잠금을 중복 수행하지 않고 닫는다.</summary>
+    public void CloseSilently()
+    {
+        if (_closing) return;
+        _closing = true;
+        try { Close(); } catch { /* 이미 닫히는 중이면 무시 */ }
+    }
+
     /// <summary>재생목록의 다음 템플릿으로 전환한다. 저장된 템플릿 옵션이 없으면 기본값을 쓴다.</summary>
     private void RotateTemplate(ScreenSaverProject project)
     {
         if (_closing || _rotation is null) return;
+        if (_monitorKey is not null && project.HasMonitorOptions(_monitorKey)) return;
         var template = _rotation.Next();
         if (template is null) return;
         var next = project.GetTemplateOptions(template);

@@ -21,6 +21,13 @@ public sealed class ScreenSaverProject
     public Dictionary<string, SaverOptions> TemplateOptions { get; set; } =
         new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// 모니터별 개별 템플릿·옵션. 키는 Windows 표시 장치 이름(예: \\.\DISPLAY1)이다.
+    /// 이 사전에 항목이 없는 모니터는 공통 설정(<see cref="Options"/>)을 사용한다.
+    /// </summary>
+    public Dictionary<string, SaverOptions> MonitorOptions { get; set; } =
+        new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>화면보호기가 순환 표시할 템플릿 ID 목록. 비어 있으면 현재 템플릿만 표시한다.</summary>
     public List<string> PlaylistTemplates { get; set; } = [];
 
@@ -105,7 +112,58 @@ public sealed class ScreenSaverProject
         return true;
     }
 
-    /// <summary>현재 템플릿과 모든 템플릿 스냅샷에 들어 있는 미디어·워터마크 자산 이름을 돌려준다.</summary>
+    /// <summary>지정한 모니터에 개별 설정이 있는지 여부.</summary>
+    public bool HasMonitorOptions(string? monitorKey)
+    {
+        var key = NormalizeMonitorKey(monitorKey);
+        return key is not null && MonitorOptions is not null &&
+               MonitorOptions.TryGetValue(key, out var stored) && stored is not null;
+    }
+
+    /// <summary>
+    /// 모니터별 설정의 복사본을 돌려준다. 개별 설정이 없으면 공통 설정의 복사본을 쓴다.
+    /// 종료 시 잠금과 최대 FPS는 모니터별 시각 옵션이 아니라 프로젝트 전역 설정으로 유지한다.
+    /// </summary>
+    public SaverOptions GetMonitorOptions(string? monitorKey)
+    {
+        var key = NormalizeMonitorKey(monitorKey);
+        if (key is not null && MonitorOptions is not null &&
+            MonitorOptions.TryGetValue(key, out var stored) && stored is not null)
+        {
+            var result = stored.Clone();
+            result.Template = CanonicalTemplate(result.Template) ?? Options?.Template ?? Templates.Starfield;
+            result.MediaFiles ??= [];
+            if (Options is not null)
+            {
+                result.LockOnExit = Options.LockOnExit;
+                result.MaxFps = Options.MaxFps;
+            }
+            return result;
+        }
+        return Options?.Clone() ?? new SaverOptions();
+    }
+
+    /// <summary>모니터별 개별 설정을 저장한다. 기존 공통 설정은 그대로 둔다.</summary>
+    public bool SetMonitorOptions(string? monitorKey, SaverOptions options)
+    {
+        var key = NormalizeMonitorKey(monitorKey);
+        if (key is null || options is null) return false;
+        MonitorOptions ??= new Dictionary<string, SaverOptions>(StringComparer.OrdinalIgnoreCase);
+        var clone = options.Clone();
+        clone.Template = CanonicalTemplate(clone.Template) ?? Options?.Template ?? Templates.Starfield;
+        clone.MediaFiles ??= [];
+        MonitorOptions[key] = clone;
+        return true;
+    }
+
+    /// <summary>모니터별 개별 설정을 제거해 공통 설정을 쓰도록 되돌린다.</summary>
+    public bool RemoveMonitorOptions(string? monitorKey)
+    {
+        var key = NormalizeMonitorKey(monitorKey);
+        return key is not null && MonitorOptions is not null && MonitorOptions.Remove(key);
+    }
+
+    /// <summary>현재 템플릿·모든 템플릿 스냅샷·모니터별 설정에 들어 있는 미디어·워터마크 자산 이름을 돌려준다.</summary>
     public IEnumerable<string> AllMediaFiles()
     {
         if (Options?.MediaFiles is { } current)
@@ -113,14 +171,29 @@ public sealed class ScreenSaverProject
         if (!string.IsNullOrWhiteSpace(Options?.WatermarkImage))
             yield return Options.WatermarkImage;
 
-        if (TemplateOptions is null) yield break;
-        foreach (var snapshot in TemplateOptions.Values)
-        {
-            if (snapshot?.MediaFiles is { } files)
-                foreach (var asset in files) yield return asset;
-            if (!string.IsNullOrWhiteSpace(snapshot?.WatermarkImage))
-                yield return snapshot.WatermarkImage;
-        }
+        if (TemplateOptions is not null)
+            foreach (var snapshot in TemplateOptions.Values)
+            {
+                if (snapshot?.MediaFiles is { } files)
+                    foreach (var asset in files) yield return asset;
+                if (!string.IsNullOrWhiteSpace(snapshot?.WatermarkImage))
+                    yield return snapshot.WatermarkImage;
+            }
+
+        if (MonitorOptions is not null)
+            foreach (var snapshot in MonitorOptions.Values)
+            {
+                if (snapshot?.MediaFiles is { } files)
+                    foreach (var asset in files) yield return asset;
+                if (!string.IsNullOrWhiteSpace(snapshot?.WatermarkImage))
+                    yield return snapshot.WatermarkImage;
+            }
+    }
+
+    private static string? NormalizeMonitorKey(string? key)
+    {
+        var trimmed = key?.Trim();
+        return string.IsNullOrEmpty(trimmed) || trimmed.Length > 128 ? null : trimmed;
     }
 
     private static string? CanonicalTemplate(string? template) =>

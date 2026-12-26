@@ -30,6 +30,10 @@ public partial class EditorWindow : Window
     private bool _loading = true;
     private bool _idleUpdating;
     private bool _idleInvalid;
+    private bool _monitorUpdating;
+    // 선택한 모니터의 개별 설정을 편집할 때 공통 설정(Options)은 _commonOptions에 보관한다.
+    private string? _activeMonitorKey;
+    private SaverOptions _commonOptions;
     private DispatcherTimer? _autoSaveTimer;
     private static readonly HttpClient UpdateClient = new() { Timeout = TimeSpan.FromSeconds(30) };
     private UpdateInfo? _availableUpdate;
@@ -41,6 +45,8 @@ public partial class EditorWindow : Window
         InitializeComponent();
         TemplateList.ItemsSource = TemplateCatalog.Items;
         IdleBox.ItemsSource = IdlePresets;
+        _commonOptions = _project.Options;
+        RebuildMonitorCombo(null);
         PreviewView.Options = _project.Options;
         OptionsPane.SetOptions(_project.Options);
         OptionsPane.OptionsChanged += MarkProjectChanged;
@@ -110,8 +116,11 @@ public partial class EditorWindow : Window
         if (!_dirty) return;
         try
         {
-            _project.CaptureCurrentTemplateOptions();
-            DraftStore.Save(_project);
+            WithCommittedProject(project =>
+            {
+                project.CaptureCurrentTemplateOptions();
+                DraftStore.Save(project);
+            });
         }
         catch
         {
@@ -122,6 +131,7 @@ public partial class EditorWindow : Window
     private void LoadProjectIntoEditor(ScreenSaverProject project, string? path, string status, bool dirty)
     {
         _project = project;
+        ResetActiveMonitor();
         _currentFilePath = path;
         _exportedPath = null;
         var index = TemplateCatalog.Items.ToList().FindIndex(item => item.Id == _project.Options.Template);
@@ -215,10 +225,145 @@ public partial class EditorWindow : Window
     /// <summary>프로젝트가 바뀌면 이전에 내보낸 .scr은 더 이상 현재 설정과 일치하지 않는다.</summary>
     private void MarkProjectChanged()
     {
+        CommitActiveOptions();
         _dirty = true;
         _exportedPath = null;
         // 렌더 엔진이 옵션 시그니처를 직접 감지하므로 매 입력마다 리셋하지 않는다.
         // 리셋은 프로젝트를 통째로 바꾸는 적용 지점에서 한 번만 수행한다.
+    }
+
+    /// <summary>현재 편집 중인 옵션을 선택한 모니터의 개별 설정으로 반영한다.</summary>
+    private void CommitActiveOptions()
+    {
+        if (_activeMonitorKey is null) return;
+        var clone = _project.Options.Clone();
+        clone.LockOnExit = _commonOptions.LockOnExit;
+        clone.MaxFps = _commonOptions.MaxFps;
+        _project.SetMonitorOptions(_activeMonitorKey, clone);
+    }
+
+    /// <summary>저장·내보내기·테스트 직전에 편집 중인 모니터 설정을 확정하고 공통 설정이 담긴 프로젝트로 작업한다.</summary>
+    private T WithCommittedProject<T>(Func<ScreenSaverProject, T> action)
+    {
+        CommitActiveOptions();
+        if (_activeMonitorKey is null) return action(_project);
+        var active = _project.Options;
+        _project.Options = _commonOptions;
+        try { return action(_project); }
+        finally { _project.Options = active; }
+    }
+
+    private void WithCommittedProject(Action<ScreenSaverProject> action) =>
+        WithCommittedProject(project => { action(project); return 0; });
+
+    private void RebuildMonitorCombo(string? selectedKey)
+    {
+        _monitorUpdating = true;
+        try
+        {
+            MonitorCombo.Items.Clear();
+            MonitorCombo.Items.Add(new ComboBoxItem
+            {
+                Content = LocalizationManager.GetString("MonitorCommon"),
+                Tag = null
+            });
+            var index = 0;
+            foreach (var monitor in DisplayMonitors.Current())
+            {
+                var customized = _project.HasMonitorOptions(monitor.Key);
+                var displayName = string.Format(CultureInfo.CurrentCulture,
+                    LocalizationManager.GetString("MonitorItem"), index + 1) +
+                    $" ({monitor.Label})" +
+                    (monitor.IsPrimary ? " · " + LocalizationManager.GetString("MonitorPrimary") : string.Empty);
+                MonitorCombo.Items.Add(new ComboBoxItem
+                {
+                    Content = customized ? displayName + " ★" : displayName,
+                    Tag = monitor.Key
+                });
+                index++;
+            }
+            var selectedIndex = 0;
+            if (selectedKey is not null)
+            {
+                for (var i = 1; i < MonitorCombo.Items.Count; i++)
+                {
+                    if (string.Equals((MonitorCombo.Items[i] as ComboBoxItem)?.Tag as string,
+                            selectedKey, StringComparison.OrdinalIgnoreCase))
+                    {
+                        selectedIndex = i;
+                        break;
+                    }
+                }
+            }
+            MonitorCombo.SelectedIndex = selectedIndex;
+        }
+        finally { _monitorUpdating = false; }
+    }
+
+    private void ResetActiveMonitor()
+    {
+        _activeMonitorKey = null;
+        _commonOptions = _project.Options;
+        RebuildMonitorCombo(null);
+    }
+
+    private void ApplyActiveOptionsToEditor()
+    {
+        _loading = true;
+        try
+        {
+            var index = TemplateCatalog.Items.ToList().FindIndex(t => t.Id == _project.Options.Template);
+            if (index >= 0) TemplateList.SelectedIndex = index;
+            OptionsPane.SetOptions(_project.Options);
+            PreviewView.Options = _project.Options;
+        }
+        finally { _loading = false; }
+        PreviewView.Refresh();
+    }
+
+    private void Monitor_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || _monitorUpdating) return;
+        CommitActiveOptions();
+        var key = (MonitorCombo.SelectedItem as ComboBoxItem)?.Tag as string;
+        if (string.IsNullOrEmpty(key))
+        {
+            if (_activeMonitorKey is null) { RebuildMonitorCombo(null); return; }
+            _activeMonitorKey = null;
+            _project.Options = _commonOptions;
+        }
+        else
+        {
+            if (string.Equals(_activeMonitorKey, key, StringComparison.OrdinalIgnoreCase))
+            {
+                RebuildMonitorCombo(key);
+                return;
+            }
+            if (_activeMonitorKey is null) _commonOptions = _project.Options;
+            _activeMonitorKey = key;
+            _project.Options = _project.GetMonitorOptions(key);
+        }
+        ApplyActiveOptionsToEditor();
+        RebuildMonitorCombo(_activeMonitorKey);
+        UpdateStatus(_activeMonitorKey is null
+            ? "공통 설정을 편집합니다. 모든 모니터의 기본값으로 사용됩니다."
+            : $"모니터 개별 설정을 편집합니다: {key}");
+    }
+
+    private void MonitorReset_Click(object sender, RoutedEventArgs e)
+    {
+        if (_activeMonitorKey is null)
+        {
+            UpdateStatus("공통 설정을 편집하고 있습니다. 모니터를 선택하면 개별 설정을 지정할 수 있습니다.");
+            return;
+        }
+        _project.RemoveMonitorOptions(_activeMonitorKey);
+        _activeMonitorKey = null;
+        _project.Options = _commonOptions;
+        ApplyActiveOptionsToEditor();
+        RebuildMonitorCombo(null);
+        MarkProjectChanged();
+        UpdateStatus("모니터 개별 설정을 해제하고 공통 설정으로 되돌렸습니다.");
     }
 
     private void SetIdleText(int seconds)
@@ -242,7 +387,26 @@ public partial class EditorWindow : Window
     {
         if (_loading || TemplateList.SelectedItem is not TemplateInfo info) return;
         // 이전 템플릿 값은 스냅샷으로 저장하고, 대상 템플릿의 저장본(없으면 기본값)을 적용한다.
-        if (!_project.ApplyTemplateOptions(info.Id)) return;
+        // 모니터 개별 설정을 편집 중이라면 공통 설정의 템플릿 스냅샷을 바탕으로 가져온 뒤
+        // 그 결과만 해당 모니터의 개별 설정에 저장해 공통 스냅샷을 오염시키지 않는다.
+        if (_activeMonitorKey is null)
+        {
+            if (!_project.ApplyTemplateOptions(info.Id)) return;
+        }
+        else
+        {
+            var active = _project.Options;
+            SaverOptions applied;
+            _project.Options = _commonOptions;
+            try
+            {
+                if (!_project.ApplyTemplateOptions(info.Id)) return;
+                applied = _project.Options.Clone();
+            }
+            finally { _project.Options = active; }
+            _project.Options = applied;
+            CommitActiveOptions();
+        }
         OptionsPane.SetOptions(_project.Options);
         PreviewView.Options = _project.Options;
         PreviewView.Refresh();
@@ -327,6 +491,7 @@ public partial class EditorWindow : Window
         {
             LocalizationManager.CurrentCulture = new CultureInfo(cultureName);
             AppLanguageStore.SaveId(cultureName);
+            RebuildMonitorCombo(_activeMonitorKey);
             UpdateStatus($"언어가 변경되었습니다: {cultureName}");
         }
         catch { /* 언어 변경 실패는 무시한다. */ }
@@ -337,6 +502,7 @@ public partial class EditorWindow : Window
         if (!ConfirmDiscard("새 프로젝트로 바꾸시겠습니까?")) return;
         DraftStore.Clear();
         _project = ScreenSaverProject.CreateDefault();
+        ResetActiveMonitor();
         _currentFilePath = null;
         _exportedPath = null;
         NameBox.Text = _project.Name;
@@ -359,6 +525,7 @@ public partial class EditorWindow : Window
         try
         {
             _project = ProjectStore.Load(dialog.FileName);
+            ResetActiveMonitor();
             _currentFilePath = dialog.FileName;
             _exportedPath = null;
             var index = TemplateCatalog.Items.ToList().FindIndex(t => t.Id == _project.Options.Template);
@@ -402,7 +569,7 @@ public partial class EditorWindow : Window
         }
         try
         {
-            ProjectStore.Save(_project, path);
+            WithCommittedProject(project => ProjectStore.Save(project, path));
             _currentFilePath = path;
             _dirty = false;
             DraftStore.Clear();
@@ -459,6 +626,7 @@ public partial class EditorWindow : Window
         }
 
         _project = project;
+        ResetActiveMonitor();
         _project.CaptureCurrentTemplateOptions();
         _currentFilePath = null;
         _exportedPath = null;
@@ -819,8 +987,9 @@ public partial class EditorWindow : Window
     private void Test_Click(object sender, RoutedEventArgs e)
     {
         // 전체화면 테스트에서는 실제 작업 세션을 잠그지 않는다.
-        new RuntimeWindow(_project.Options.Clone(), shutdownOnClose: false, allowLock: false,
-            playlistSource: _project).Show();
+        // 연결된 모니터마다 개별 템플릿/옵션을 적용해 띄운다.
+        WithCommittedProject(project =>
+            new RuntimeSession(project, shutdownOnClose: false, allowLock: false).Start());
     }
 
     private void Export_Click(object sender, RoutedEventArgs e)
@@ -850,7 +1019,7 @@ public partial class EditorWindow : Window
 
         try
         {
-            var package = ProjectStore.CreatePackage(_project);
+            var package = WithCommittedProject(ProjectStore.CreatePackage);
             ScrPacker.Pack(runtime, package, dialog.FileName);
             _exportedPath = dialog.FileName;
             UpdateStatus($"'{Path.GetFileName(dialog.FileName)}'로 내보냈습니다.");
@@ -930,7 +1099,7 @@ public partial class EditorWindow : Window
         var staging = Path.Combine(Path.GetTempPath(), $"wssc-register-{Guid.NewGuid():N}.scr");
         try
         {
-            ScrPacker.Pack(runtime, ProjectStore.CreatePackage(_project), staging);
+            ScrPacker.Pack(runtime, WithCommittedProject(ProjectStore.CreatePackage), staging);
             if (!ScreensaverElevation.TryRegister(staging, fileName, cleanup, out var error))
             {
                 MessageBox.Show($"화면 보호기 목록에 등록하지 못했습니다.\n\n{error}",

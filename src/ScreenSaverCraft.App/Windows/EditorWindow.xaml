@@ -49,6 +49,17 @@
                           ToolTip="{loc:Loc ToolTip.IdleBox}">
                 </ComboBox>
                 <Separator />
+                <TextBlock Text="{loc:Loc Monitor}" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="6,0,3,0" />
+                <ComboBox x:Name="MonitorCombo" Width="210" IsEditable="False"
+                          SelectionChanged="Monitor_SelectionChanged"
+                          AutomationProperties.AutomationId="MonitorCombo"
+                          AutomationProperties.Name="{loc:Loc Auto.Monitor}"
+                          ToolTip="{loc:Loc ToolTip.Monitor}" />
+                <Button x:Name="MonitorResetButton" Content="{loc:Loc MonitorReset}" Click="MonitorReset_Click"
+                        Background="{DynamicResource ButtonBrush}" Padding="9,2" Margin="4,0,0,0"
+                        AutomationProperties.AutomationId="MonitorResetButton"
+                        ToolTip="{loc:Loc ToolTip.MonitorReset}" />
+                <Separator />
                 <TextBlock Text="{loc:Loc Language}" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="6,0,3,0" />
                 <ComboBox x:Name="LanguageCombo" Width="70" IsEditable="False"
                           SelectionChanged="Language_SelectionChanged" LostFocus="Language_LostFocus"

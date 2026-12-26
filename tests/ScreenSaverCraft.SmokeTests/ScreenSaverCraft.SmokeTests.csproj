@@ -49,6 +49,7 @@
     <Compile Include="..\..\src\ScreenSaverCraft.App\Themes\AppTheme.cs" Link="Themes\AppTheme.cs" />
     <!-- 원형 팔레트의 HSV 변환은 WPF와 무관하므로 같은 구현을 링크해 검증한다. -->
     <Compile Include="..\..\src\ScreenSaverCraft.App\Controls\HsvColorConverter.cs" Link="Controls\HsvColorConverter.cs" />
+    <Compile Include="..\..\src\ScreenSaverCraft.App\Windows\DisplayMonitors.cs" Link="Windows\DisplayMonitors.cs" />
   </ItemGroup>
 
   <ItemGroup>

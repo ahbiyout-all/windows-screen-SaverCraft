@@ -1198,4 +1198,28 @@
   <data name="RecordMp4" xml:space="preserve">
     <value>MP4 내보내기</value>
   </data>
+  <data name="Monitor" xml:space="preserve">
+    <value>모니터</value>
+  </data>
+  <data name="MonitorCommon" xml:space="preserve">
+    <value>공통(기본)</value>
+  </data>
+  <data name="MonitorReset" xml:space="preserve">
+    <value>개별 해제</value>
+  </data>
+  <data name="Auto.Monitor" xml:space="preserve">
+    <value>모니터 선택</value>
+  </data>
+  <data name="ToolTip.Monitor" xml:space="preserve">
+    <value>연결된 모니터마다 다른 템플릿과 옵션을 지정합니다. 공통(기본)은 개별 설정이 없는 모니터에 적용됩니다.</value>
+  </data>
+  <data name="ToolTip.MonitorReset" xml:space="preserve">
+    <value>선택한 모니터의 개별 설정을 해제하고 공통 설정으로 되돌립니다.</value>
+  </data>
+  <data name="MonitorItem" xml:space="preserve">
+    <value>모니터 {0}</value>
+  </data>
+  <data name="MonitorPrimary" xml:space="preserve">
+    <value>기본</value>
+  </data>
 </root>

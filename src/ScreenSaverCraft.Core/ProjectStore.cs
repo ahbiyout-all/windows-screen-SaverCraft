@@ -84,9 +84,36 @@ public static class ProjectStore
             project.Options.Template = Templates.Starfield;
         SanitizeNumbers(project.Options);
         NormalizeTemplateOptions(project);
+        NormalizeMonitorOptions(project);
         NormalizePlaylist(project);
         project.CaptureCurrentTemplateOptions();
         return project;
+    }
+
+    /// <summary>모니터별 설정의 키와 옵션 값을 신뢰할 수 없는 입력에서도 안전하게 보정한다.</summary>
+    private static void NormalizeMonitorOptions(ScreenSaverProject project)
+    {
+        project.MonitorOptions ??= new Dictionary<string, SaverOptions>(StringComparer.OrdinalIgnoreCase);
+        var cleaned = new Dictionary<string, SaverOptions>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in project.MonitorOptions.Take(16))
+        {
+            var key = pair.Key?.Trim();
+            if (string.IsNullOrEmpty(key) || key.Length > 128) continue;
+            var options = pair.Value?.Clone() ?? new SaverOptions();
+            options.Template = Templates.All.FirstOrDefault(t =>
+                string.Equals(t, options.Template, StringComparison.OrdinalIgnoreCase))
+                ?? project.Options.Template;
+            options.MediaFiles ??= [];
+            options.MediaFiles = options.MediaFiles
+                .Where(name => !string.IsNullOrWhiteSpace(name)).ToList();
+            SanitizeWatermarkImage(options);
+            SanitizeRandomExcludedKeys(options);
+            SanitizeNumbers(options);
+            options.LockOnExit = project.Options.LockOnExit;
+            options.MaxFps = project.Options.MaxFps;
+            cleaned[key] = options;
+        }
+        project.MonitorOptions = cleaned;
     }
 
     private static void NormalizeTemplateOptions(ScreenSaverProject project)
