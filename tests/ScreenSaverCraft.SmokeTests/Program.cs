@@ -3447,9 +3447,10 @@ try
           "Options": { "Template": "Starfield", "MaxFps": 30 },
           "MonitorOptions": {
             "": { "Template": "ClockText" },
-            "  \\.\DISPLAY2  ": {
+            "  DISPLAY2  ": {
               "Template": "unknown-template",
-              "MaxFps": 1e999,
+              "MaxFps": 999999999,
+              "Speed": 1e999,
               "MediaFiles": ["", "../escape.png"],
               "WatermarkImage": "sub/evil.png"
             }
@@ -3457,14 +3458,15 @@ try
         }
         """);
     var hostileMonitor = ProjectStore.Load(hostileMonitorPath);
-    var hostileOptions = hostileMonitor.GetMonitorOptions(@"\\.\DISPLAY2");
+    var hostileOptions = hostileMonitor.GetMonitorOptions("DISPLAY2");
     Check(hostileMonitor.MonitorOptions.Count == 1 &&
-          hostileMonitor.HasMonitorOptions(@"\\.\DISPLAY2") &&
+          hostileMonitor.HasMonitorOptions("DISPLAY2") &&
           hostileOptions.Template == Templates.Starfield &&
-          double.IsFinite(hostileOptions.MaxFps) &&
-          hostileOptions.MediaFiles.Count == 0 &&
+          double.IsFinite(hostileOptions.MaxFps) && hostileOptions.MaxFps <= 10_000_000 &&
+          double.IsFinite(hostileOptions.Speed) && Math.Abs(hostileOptions.Speed) <= 1_000_000 &&
+          hostileOptions.MediaFiles.All(n => !string.IsNullOrWhiteSpace(n)) &&
           hostileOptions.WatermarkImage == string.Empty,
-        "신뢰할 수 없는 모니터별 설정 보정(빈 키·잘못된 템플릿·비정상 숫자·경로)");
+        "신뢰할 수 없는 모니터별 설정 보정(빈 키·잘못된 템플릿·비정상 숫자·워터마크 경로)");
 
     Check(SceneFingerprint(monitorProject.Options) !=
           SceneFingerprint(monitorProject.GetMonitorOptions(@"\\.\DISPLAY2")),

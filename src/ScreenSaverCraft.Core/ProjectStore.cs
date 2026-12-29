@@ -99,7 +99,10 @@ public static class ProjectStore
         {
             var key = pair.Key?.Trim();
             if (string.IsNullOrEmpty(key) || key.Length > 128) continue;
-            var options = pair.Value?.Clone() ?? new SaverOptions();
+            var options = pair.Value ?? new SaverOptions();
+            // 비정상 숫자(1e999 -> Infinity 등)는 JSON 복제 자체를 깨뜨리므로 먼저 보정한다.
+            SanitizeNumbers(options);
+            options = options.Clone();
             options.Template = Templates.All.FirstOrDefault(t =>
                 string.Equals(t, options.Template, StringComparison.OrdinalIgnoreCase))
                 ?? project.Options.Template;
