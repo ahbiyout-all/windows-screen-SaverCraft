@@ -158,13 +158,13 @@ public partial class RegisteredScreensaversWindow : Window
     {
         if (items.Count == 0)
         {
-            MessageBox.Show("적용할 화면 보호기를 먼저 체크해 주세요.", "Windows Screen SaverCraft",
+            MessageBox.Show("적용할 화면 보호기를 먼저 체크해 주세요.", "AhBiYout Screen SaverCraft",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         if (items.Count > 1)
         {
-            MessageBox.Show("한 번에 하나의 화면 보호기만 적용할 수 있습니다.", "Windows Screen SaverCraft",
+            MessageBox.Show("한 번에 하나의 화면 보호기만 적용할 수 있습니다.", "AhBiYout Screen SaverCraft",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -174,7 +174,7 @@ public partial class RegisteredScreensaversWindow : Window
         {
             LoadItems();
             MessageBox.Show($"'{item.FileName}' 파일을 찾을 수 없습니다. 목록을 새로 고쳤습니다.",
-                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -185,11 +185,11 @@ public partial class RegisteredScreensaversWindow : Window
             MessageBox.Show(
                 $"'{item.FileName}'을(를) 화면 보호기로 적용했습니다. 대기 시간은 {item.IdleSeconds}초입니다.\n\n" +
                 "Windows 설정 > 개인 설정 > 잠금 화면 > 화면 보호기에서 확인할 수 있습니다.",
-                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Information);
+                "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"화면 보호기를 적용하지 못했습니다.\n\n{ex.Message}", "Windows Screen SaverCraft",
+            MessageBox.Show($"화면 보호기를 적용하지 못했습니다.\n\n{ex.Message}", "AhBiYout Screen SaverCraft",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -206,7 +206,7 @@ public partial class RegisteredScreensaversWindow : Window
         catch (Exception ex)
         {
             MessageBox.Show($"Windows 화면 보호기 설정을 열지 못했습니다.\n\n{ex.Message}",
-                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -215,7 +215,7 @@ public partial class RegisteredScreensaversWindow : Window
         var selected = _allItems.Where(item => item.IsSelected).ToList();
         if (selected.Count == 0)
         {
-            MessageBox.Show("제거할 화면 보호기를 먼저 체크해 주세요.", "Windows Screen SaverCraft",
+            MessageBox.Show("제거할 화면 보호기를 먼저 체크해 주세요.", "AhBiYout Screen SaverCraft",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -226,7 +226,7 @@ public partial class RegisteredScreensaversWindow : Window
             : $"선택한 {selected.Count}개 항목을 Windows 화면 보호기 목록에서 제거할까요?\n등록된 파일도 함께 삭제됩니다.";
         if (appliedSelected)
             message += "\n현재 적용 중인 화면보호기라면 화면보호기 설정도 함께 해제됩니다.";
-        if (MessageBox.Show(message, "Windows Screen SaverCraft",
+        if (MessageBox.Show(message, "AhBiYout Screen SaverCraft",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
 
@@ -235,7 +235,7 @@ public partial class RegisteredScreensaversWindow : Window
         {
             // 일부만 지워졌을 수 있으므로 목록을 다시 읽어 실제 상태를 보여준다.
             LoadItems();
-            MessageBox.Show($"화면 보호기를 제거하지 못했습니다.\n\n{error}", "Windows Screen SaverCraft",
+            MessageBox.Show($"화면 보호기를 제거하지 못했습니다.\n\n{error}", "AhBiYout Screen SaverCraft",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
@@ -244,7 +244,7 @@ public partial class RegisteredScreensaversWindow : Window
         if (appliedSelected) ScreensaverInstaller.Remove();
         LoadItems();
         MessageBox.Show($"{selected.Count}개 항목을 Windows 화면 보호기 목록에서 제거했습니다.",
-            "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Information);
+            "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private void Item_PropertyChanged(object? sender, PropertyChangedEventArgs e)

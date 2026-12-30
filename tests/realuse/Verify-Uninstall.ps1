@@ -29,9 +29,11 @@ public static class WsscUninstallNative
 }
 '@
 
-$installDir = Join-Path $env:LOCALAPPDATA 'Programs\Windows Screen SaverCraft'
-$exe = Join-Path $installDir 'Windows Screen SaverCraft.exe'
-$scr = Join-Path $installDir 'Windows Screen SaverCraft.scr'
+$uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{A7D4E1C3-5B82-4F19-9C6D-3E8B1A2F7C40}_is1'
+$installLoc = if (Test-Path $uninstallKey) { (Get-ItemProperty -Path $uninstallKey -Name InstallLocation -ErrorAction SilentlyContinue).InstallLocation } else { $null }
+$installDir = if ($installLoc) { ([string]$installLoc).TrimEnd('\') } else { Join-Path $env:LOCALAPPDATA 'Programs\AhBiYout Screen SaverCraft' }
+$exe = Join-Path $installDir 'AhBiYout Screen SaverCraft.exe'
+$scr = Join-Path $installDir 'AhBiYout Screen SaverCraft.scr'
 $valueNames = @('ScreenSaveActive', 'SCRNSAVE.EXE', 'ScreenSaveTimeOut')
 
 $snapshot = @{}
@@ -54,7 +56,7 @@ try {
     Check (Test-Path $scr) '설치된 화면보호기 존재'
 
     # 설치 프로그램이 제거 직전에 /u를 호출하도록 연결돼 있는지 확인한다.
-    $iss = Join-Path $PSScriptRoot '..\..\installer\Windows Screen SaverCraft.iss'
+    $iss = Join-Path $PSScriptRoot '..\..\installer\AhBiYout Screen SaverCraft.iss'
     $issText = if (Test-Path $iss) { Get-Content $iss -Raw } else { '' }
     # 다음 섹션 헤더 전까지만 찾아 다른 섹션의 /u가 오탐되지 않게 한다.
     $uninstallRun = [regex]::Match($issText,

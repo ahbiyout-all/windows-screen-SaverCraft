@@ -42,9 +42,9 @@ jobs:
               Sort-Object FullName -Descending | Select-Object -First 1).FullName
             if (-not $signtool) { throw 'signtool.exe not found on runner.' }
             $targets = @(
-              'publish\Windows Screen SaverCraft.exe',
-              'publish\Windows Screen SaverCraft.scr',
-              'installer\output\Windows Screen SaverCraft Setup.exe'
+              'publish\AhBiYout Screen SaverCraft.exe',
+              'publish\AhBiYout Screen SaverCraft.scr',
+              'installer\output\AhBiYout Screen SaverCraft Setup.exe'
             ) | Where-Object { Test-Path $_ }
             if ($targets.Count -eq 0) { throw 'No files to sign.' }
             foreach ($f in $targets) {
@@ -64,10 +64,10 @@ jobs:
         run: |
           $version = (Get-Content VERSION -Raw).Trim()
           $output = 'installer/output'
-          Copy-Item "$output/Windows Screen SaverCraft Setup.exe" "$output/ScreenSaverCraft-Setup-$version.exe" -Force
-          Compress-Archive -Path 'publish/Windows Screen SaverCraft.exe',
-            'publish/Windows Screen SaverCraft.scr',
-            'publish/Windows Screen SaverCraft.ico',
+          Copy-Item "$output/AhBiYout Screen SaverCraft Setup.exe" "$output/ScreenSaverCraft-Setup-$version.exe" -Force
+          Compress-Archive -Path 'publish/AhBiYout Screen SaverCraft.exe',
+            'publish/AhBiYout Screen SaverCraft.scr',
+            'publish/AhBiYout Screen SaverCraft.ico',
             'publish/LICENSE',
             'publish/samples' `
             -DestinationPath "$output/ScreenSaverCraft-Portable-$version-win-x64.zip" -CompressionLevel Optimal
@@ -75,7 +75,7 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: Windows Screen SaverCraft ${{ github.ref_name }}
+          name: AhBiYout Screen SaverCraft ${{ github.ref_name }}
           body_path: docs/releases/${{ github.ref_name }}.md
           draft: true
           fail_on_unmatched_files: true

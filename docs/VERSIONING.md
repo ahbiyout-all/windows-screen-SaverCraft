@@ -55,7 +55,7 @@ VERSION  (예: 1.1.0)
 ```
 
 - **버전을 바꿀 때는 `VERSION` 파일만 수정합니다.** 다른 파일에 같은 버전을 직접 입력하지 않습니다.
-- `installer\Windows Screen SaverCraft.iss`에는 버전 기본값을 두지 않습니다. `#ifndef MyAppVersion`에서 값이 없으면 컴파일을 중단하므로 직접 ISCC를 실행할 때도 반드시 `/D"MyAppVersion=..."`를 전달하거나 `build-installer.bat`를 사용합니다. 옛 버전이 조용히 굳는 것을 막기 위한 장치입니다.
+- `installer\AhBiYout Screen SaverCraft.iss`에는 버전 기본값을 두지 않습니다. `#ifndef MyAppVersion`에서 값이 없으면 컴파일을 중단하므로 직접 ISCC를 실행할 때도 반드시 `/D"MyAppVersion=..."`를 전달하거나 `build-installer.bat`를 사용합니다. 옛 버전이 조용히 굳는 것을 막기 위한 장치입니다.
 - .NET `AssemblyVersion` / `FileVersion`은 숫자 4구성만 허용하므로 SemVer의 핵심 3자리에 `.0`을 붙여 자동 생성합니다. 사전공개·빌드 메타데이터는 `InformationalVersion`에 그대로 표시됩니다.
 
 ## 5. 버전 변경 절차

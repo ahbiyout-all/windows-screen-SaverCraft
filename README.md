@@ -1,8 +1,8 @@
-# Windows Screen SaverCraft
+# AhBiYout Screen SaverCraft
 
 Windows 화면보호기(`.scr`)를 만들고 등록하는 데스크톱 앱입니다. 템플릿을 선택하고 옵션을 조정한 뒤, 설정이 내장된 독립 실행형 `.scr` 파일로 내보낼 수 있습니다.
 
-- **현재 버전:** 1.43.1 ([Semantic Versioning 2.0.0](docs/VERSIONING.md) 준수)
+- **현재 버전:** 1.44.0 ([Semantic Versioning 2.0.0](docs/VERSIONING.md) 준수)
 - **문서:** [문서 목차](docs/README.md) · [변경 로그 / 패치노트](docs/CHANGELOG.md) · [릴리스 절차](docs/RELEASE.md)
 - 버전의 유일한 원본은 저장소 루트의 `VERSION` 파일입니다.
 
@@ -41,7 +41,7 @@ Windows 화면보호기(`.scr`)를 만들고 등록하는 데스크톱 앱입니
 
 ```powershell
 # 전체 빌드
-dotnet build "Windows Screen SaverCraft.slnx" -c Release
+dotnet build "AhBiYout Screen SaverCraft.slnx" -c Release
 
 # 검증
 dotnet run --project tests/ScreenSaverCraft.SmokeTests -c Release
@@ -49,7 +49,7 @@ dotnet run --project tests/ScreenSaverCraft.SmokeTests -c Release
 # 성능 프로파일링 (1080p/4K 효과 + 템플릿별 프레임 시간·할당량)
 dotnet run --project tests/ScreenSaverCraft.SmokeTests -c Release -- --bench-render 60
 
-# 단일 파일 .scr 게시 → publish\Windows Screen SaverCraft.scr
+# 단일 파일 .scr 게시 → publish\AhBiYout Screen SaverCraft.scr
 powershell -ExecutionPolicy Bypass -File .\publish.ps1
 
 # 데스크톱 독립형 앱 + Inno Setup 설치 프로그램 자동 빌드
@@ -58,9 +58,9 @@ build-installer.bat
 
 `.github/workflows/ci.yml`은 푸시·PR마다 빌드와 스모크 테스트를 실행하고, `release.yml`은 `v*` 태그에서 설치 프로그램과 포터블 ZIP을 만들어 릴리스 초안을 올립니다. 저장소에 포함되는 `.github` 폴더는 로컬 빌드에는 영향을 주지 않습니다.
 
-`build-installer.bat` 한 번으로 게시 → exe/scr 복제 → 아이콘 생성 → 샘플 복사 → Inno Setup 컴파일까지 수행하며, 결과물은 `installer\output\Windows Screen SaverCraft Setup.exe`입니다.
+`build-installer.bat` 한 번으로 게시 → exe/scr 복제 → 아이콘 생성 → 샘플 복사 → Inno Setup 컴파일까지 수행하며, 결과물은 `installer\output\AhBiYout Screen SaverCraft Setup.exe`입니다.
 
-게시 결과 `publish\Windows Screen SaverCraft.scr`은 편집기 겸 기본 런타임입니다. 편집기에서 **내보내기**를 하면 이 파일을 복사하고 프로젝트 설정을 임베드한 새 `.scr`을 만듭니다. 설치 프로그램은 같은 실행 파일을 `Windows Screen SaverCraft.exe`(바탕화면/시작메뉴 실행용)와 `Windows Screen SaverCraft.scr`(화면보호기 등록용)로 함께 설치하며, 사용자 단위(`%LOCALAPPDATA%\Programs`)에 설치되므로 관리자 권한이 필요하지 않습니다.
+게시 결과 `publish\AhBiYout Screen SaverCraft.scr`은 편집기 겸 기본 런타임입니다. 편집기에서 **내보내기**를 하면 이 파일을 복사하고 프로젝트 설정을 임베드한 새 `.scr`을 만듭니다. 설치 프로그램은 같은 실행 파일을 `AhBiYout Screen SaverCraft.exe`(바탕화면/시작메뉴 실행용)와 `AhBiYout Screen SaverCraft.scr`(화면보호기 등록용)로 함께 설치하며, 사용자 단위(`%LOCALAPPDATA%\Programs`)에 설치되므로 관리자 권한이 필요하지 않습니다.
 
 ### 실사용 검증
 
@@ -157,13 +157,13 @@ dotnet run --project tests/ScreenSaverCraft.SmokeTests -c Release -- --check-gif
 - **제공자**: Pollinations, OpenAI, Google Gemini, Runway, 사용자 정의 엔드포인트. 기본 모델은 각각 `black-forest-labs/flux.1-schnell`·`google/veo-3.1-fast`, `gpt-image-2.5-sunburst`, `gemini-nano-banana-2.1`, `seedance2_5`이며 창에서 직접 바꿀 수 있습니다.
 - **사용자 정의 엔드포인트**: `{prompt}`/`{model}` 자리표시자, GET/POST, Bearer·쿼리·헤더·없음 인증, Base64·URL·원본 응답과 `data.0.b64_json` 같은 응답 경로를 설정할 수 있습니다.
 - **자동 전환**: 최근 성공 키부터 시도하고, 실패하면 다음 키·제공자로 넘어갑니다. 오류 메시지의 API 키는 `***`로 마스킹하며, 연결 확인으로 성공하면 즉시 다시 사용합니다.
-- **키 보관**: `%LOCALAPPDATA%\Windows Screen SaverCraft\media-keys.bin`에 Windows DPAPI(`CurrentUser`)로 암호화해 저장합니다. 평문 키는 디스크에 쓰지 않고, 목록·오류·결과 UI에는 마스킹된 값만 표시합니다.
+- **키 보관**: `%LOCALAPPDATA%\AhBiYout Screen SaverCraft\media-keys.bin`에 Windows DPAPI(`CurrentUser`)로 암호화해 저장합니다. 평문 키는 디스크에 쓰지 않고, 목록·오류·결과 UI에는 마스킹된 값만 표시합니다.
 - **안전장치**: 서버가 돌려준 경로는 절대 쓰지 않습니다. 앱이 받은 바이트만 PNG/JPEG/GIF/WebP/BMP/MP4/WebM 시그니처와 용량(이미지 32MB, 영상 300MB)으로 검사한 뒤 임시 파일에 기록하고 `ProjectStore.ImportMedia`를 통해 GUID 이름의 내부 자산으로 추가합니다. `file://` 등 http/https가 아닌 다운로드 URL은 거부합니다.
 - **프로젝트 적용**: 이미지 결과는 **사진 슬라이드**, 영상 결과는 **영상 / GIF** 템플릿으로 전환하고 미디어 목록에 추가합니다. 이후 저장·`.scr` 내보내기·Windows 적용은 기존 흐름과 같으며 생성 자산은 프로젝트와 `.scr` 안에 포함됩니다.
 
 ## 사용 흐름
 
-1. 편집기(`Windows Screen SaverCraft.scr` 더블클릭 또는 인자 없이 실행)를 엽니다.
+1. 편집기(`AhBiYout Screen SaverCraft.scr` 더블클릭 또는 인자 없이 실행)를 엽니다.
 2. 왼쪽에서 템플릿을 선택하고 오른쪽에서 색상·속도·개수 등의 옵션을 조정합니다. 색상은 **선택** 버튼에서 원형 팔레트(색조 고리 + 채도 원 + 밝기)를 사용하거나 HEX를 직접 입력할 수 있습니다. 또는 **AI 자동 제작**으로 초안을 생성한 뒤 **편집기에 적용**합니다. 실제 이미지·영상이 필요하면 **API 키 관리**에서 키를 등록한 뒤 **AI 미디어 생성**을 사용합니다. 상단 **대기(초)**는 목록에서 클릭해 선택하거나 60~86400 사이의 숫자를 직접 입력할 수 있습니다.
 3. 가운데 미리보기에서 결과를 확인하고 **전체화면 테스트**로 실제 환경을 점검합니다.
 4. **저장**으로 `*.ssproj` 프로젝트를 보관합니다.
@@ -175,7 +175,7 @@ dotnet run --project tests/ScreenSaverCraft.SmokeTests -c Release -- --check-gif
 
 ### 문제 해결
 
-실행 중 오류로 종료되면 편집기 화면에 오류 메시지가 표시되고, 상세 내용은 `%LOCALAPPDATA%\Windows Screen SaverCraft\error.log`에 기록됩니다. 설치본을 사용 중이라면 새 설치 프로그램을 다시 실행해 설치 파일을 갱신해야 합니다.
+실행 중 오류로 종료되면 편집기 화면에 오류 메시지가 표시되고, 상세 내용은 `%LOCALAPPDATA%\AhBiYout Screen SaverCraft\error.log`에 기록됩니다. 설치본을 사용 중이라면 새 설치 프로그램을 다시 실행해 설치 파일을 갱신해야 합니다.
 
 ## 구조
 

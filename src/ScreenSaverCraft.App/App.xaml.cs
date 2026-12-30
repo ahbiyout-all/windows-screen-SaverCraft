@@ -50,6 +50,10 @@ public partial class App : Application
             return;
         }
 
+        // 구 명칭(Windows Screen SaverCraft) 데이터 폴더의 설정·미디어를 새 폴더로 비파괴 복사한다.
+        // 테마·언어·활성 프로젝트를 읽기 전에 실행해야 기존 설정이 그대로 적용된다.
+        ProjectStore.EnsureLegacyDataMigrated();
+
         _runtime = first.Equals("/s", StringComparison.OrdinalIgnoreCase) ||
                    first.Equals("/p", StringComparison.OrdinalIgnoreCase);
 
@@ -238,7 +242,7 @@ public partial class App : Application
         if (!_runtime)
         {
             MessageBox.Show($"오류가 발생했습니다.\n\n{e.Exception.Message}\n\n로그 파일: {LogPath}",
-                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Error);
+                "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         e.Handled = true;
         Shutdown();

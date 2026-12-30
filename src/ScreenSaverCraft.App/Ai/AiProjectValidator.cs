@@ -45,7 +45,7 @@ internal static partial class AiProjectValidator
         var project = ScreenSaverProject.CreateDefault(template);
         var recorded = new List<OptionChange>();
         project.Name = NormalizeName(generated?.Name) ?? "AI 생성 화면보호기";
-        project.Options.Text = "Windows Screen SaverCraft";
+        project.Options.Text = "AhBiYout Screen SaverCraft";
 
         if (generated?.Options is { Count: > 0 } options)
         {
@@ -308,7 +308,7 @@ internal static partial class AiProjectValidator
         }
         if (options.AiArtShowText && string.IsNullOrWhiteSpace(options.Text))
         {
-            options.Text = "Windows Screen SaverCraft";
+            options.Text = "AhBiYout Screen SaverCraft";
             Record("Text", "화면 문구", "-", options.Text, "문구를 표시하려면 값이 필요합니다.");
         }
         if (options.MaxFps > 60)

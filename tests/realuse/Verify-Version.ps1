@@ -75,8 +75,11 @@ function Find-ByName($parent, [string]$name, $type) {
 
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $versionFile = Join-Path $repoRoot 'VERSION'
-$installedExe = Join-Path $env:LOCALAPPDATA 'Programs\Windows Screen SaverCraft\Windows Screen SaverCraft.exe'
-$logPath = Join-Path $env:LOCALAPPDATA 'Windows Screen SaverCraft\error.log'
+$uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{A7D4E1C3-5B82-4F19-9C6D-3E8B1A2F7C40}_is1'
+$installLoc = if (Test-Path $uninstallKey) { (Get-ItemProperty -Path $uninstallKey -Name InstallLocation -ErrorAction SilentlyContinue).InstallLocation } else { $null }
+$installDir = if ($installLoc) { ([string]$installLoc).TrimEnd('\') } else { Join-Path $env:LOCALAPPDATA 'Programs\AhBiYout Screen SaverCraft' }
+$installedExe = Join-Path $installDir 'AhBiYout Screen SaverCraft.exe'
+$logPath = Join-Path $env:LOCALAPPDATA 'AhBiYout Screen SaverCraft\error.log'
 $logBefore = if (Test-Path $logPath) { (Get-Item $logPath).LastWriteTime } else { $null }
 
 $semVerPattern = '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$'
@@ -108,7 +111,7 @@ try {
     Check ($props -match 'ReadAllText.*VERSION' -and $props -match '\$\(SemVer\)') `
         'Directory.Build.props가 VERSION을 읽어 어셈블리에 전파'
 
-    $iss = Get-Content (Join-Path $repoRoot 'installer\Windows Screen SaverCraft.iss') -Raw
+    $iss = Get-Content (Join-Path $repoRoot 'installer\AhBiYout Screen SaverCraft.iss') -Raw
     Check ($iss -match '#ifndef MyAppVersion' -and $iss -match '#error MyAppVersion') `
         '설치 스크립트가 /D 버전 누락 시 중단'
 
@@ -137,7 +140,7 @@ try {
         finally {
             if ($icon) { $icon.Dispose() }
         }
-        $installedIco = Join-Path (Split-Path -Parent $installedExe) 'Windows Screen SaverCraft.ico'
+        $installedIco = Join-Path (Split-Path -Parent $installedExe) 'AhBiYout Screen SaverCraft.ico'
         Check ((Test-Path $installedIco) -and (Get-Item $installedIco).Length -gt 1024) `
             '설치 폴더에 앱 아이콘 파일 포함'
     }

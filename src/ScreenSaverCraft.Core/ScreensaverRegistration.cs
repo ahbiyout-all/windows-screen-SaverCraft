@@ -15,11 +15,11 @@ public sealed record RegisteredScreensaver(string FileName, string FullPath, lon
 /// </summary>
 public static class ScreensaverRegistration
 {
-    /// <summary>1.31.0까지 사용하던 기본 등록 이름. 기존 등록본도 목록에서 인식한다.</summary>
-    public const string FileName = "Windows Screen SaverCraft.scr";
+    /// <summary>기본 등록 파일 이름. 구 명칭 등록본도 패키지 표식으로 함께 인식한다.</summary>
+    public const string FileName = "AhBiYout Screen SaverCraft.scr";
 
     private const string Extension = ".scr";
-    private const string DefaultBaseName = "Screen SaverCraft";
+    private const string DefaultBaseName = "AhBiYout Screen SaverCraft";
     private const int MaxBaseNameLength = 60;
 
     // Windows에 기본 포함된 화면보호기. 목록에 표시하거나 제거 대상으로 삼지 않는다.
@@ -38,7 +38,7 @@ public static class ScreensaverRegistration
 
     public static string SystemDirectory => Environment.SystemDirectory;
 
-    /// <summary>1.31.0까지 사용하던 고정 등록 경로.</summary>
+    /// <summary>기본 이름 등록본의 시스템 폴더 경로.</summary>
     public static string SystemTargetPath => Path.Combine(SystemDirectory, FileName);
 
     /// <summary>Windows 기본 화면보호기 이름인지 확인한다.</summary>

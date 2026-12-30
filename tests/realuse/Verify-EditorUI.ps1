@@ -38,11 +38,13 @@ public static class WsscNative
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SystemParametersInfo(uint action, uint param, IntPtr value, uint flags);
 
-    public static IntPtr Find(uint targetPid, string title)
+    public static IntPtr Find(uint targetPid, string title) => FindExcept(targetPid, title, IntPtr.Zero);
+    public static IntPtr FindExcept(uint targetPid, string title, IntPtr excludeHandle)
     {
         IntPtr found = IntPtr.Zero;
         EnumWindows((h, _) =>
         {
+            if (h == excludeHandle) return true;
             uint pid;
             GetWindowThreadProcessId(h, out pid);
             if (pid == targetPid)
@@ -80,6 +82,26 @@ function Find-ById($parent, [string]$id, $controlType = $null) {
             [System.Windows.Automation.PropertyCondition]::new(
                 [System.Windows.Automation.AutomationElement]::ControlTypeProperty, $controlType))
     }
+    $found = $parent.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+    if ($found) { return $found }
+    # ToolBar 오버플로(좁은 창/높은 DPI)로 접힌 컨트롤은 팝업을 열어야 UIA 트리에 나타난다.
+    try {
+        $overflowCond = [System.Windows.Automation.AndCondition]::new(
+            [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'OverflowButton'),
+            [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button))
+        $overflow = $parent.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $overflowCond)
+        if ($overflow) {
+            $toggle = $overflow.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+            if ($toggle.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::On) {
+                $toggle.Toggle()
+                Start-Sleep -Milliseconds 150
+            }
+            $found = $parent.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+            if ($found) { return $found }
+        }
+    } catch { }
     return $parent.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
 }
 function Invoke-Required($parent, [string]$id, [string]$description) {
@@ -137,9 +159,12 @@ if (-not ($snapshot['ScreenSaveActive'].Exists -and $snapshot['ScreenSaveTimeOut
     throw '화면보호기 레지스트리 스냅샷을 만들 수 없어 검증을 중단합니다.'
 }
 
-$logPath = Join-Path $env:LOCALAPPDATA 'Windows Screen SaverCraft\error.log'
+$logPath = Join-Path $env:LOCALAPPDATA 'AhBiYout Screen SaverCraft\error.log'
 $logBefore = if (Test-Path $logPath) { (Get-Item $logPath).LastWriteTime } else { $null }
-$exe = Join-Path $env:LOCALAPPDATA 'Programs\Windows Screen SaverCraft\Windows Screen SaverCraft.exe'
+$uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{A7D4E1C3-5B82-4F19-9C6D-3E8B1A2F7C40}_is1'
+$installLoc = if (Test-Path $uninstallKey) { (Get-ItemProperty -Path $uninstallKey -Name InstallLocation -ErrorAction SilentlyContinue).InstallLocation } else { $null }
+$installDir = if ($installLoc) { ([string]$installLoc).TrimEnd('\') } else { Join-Path $env:LOCALAPPDATA 'Programs\AhBiYout Screen SaverCraft' }
+$exe = Join-Path $installDir 'AhBiYout Screen SaverCraft.exe'
 $proc = $null
 
 try {
@@ -155,6 +180,8 @@ try {
     } 15000
     Check ($null -ne $win) '편집기 창 표시'
     if ($null -eq $win) { throw '편집기 창이 표시되지 않았습니다.' }
+    $editorHandleValue = [int64]$win.Current.NativeWindowHandle
+    $editorHandle = [IntPtr]$editorHandleValue
 
     # 0. 창 하단 푸터에 제작자·공식 채널·소속사 정보가 항상 보여야 한다.
     $footerText = Find-ById $win 'DeveloperFooterText' ([System.Windows.Automation.ControlType]::Text)
@@ -182,7 +209,7 @@ try {
     $registerButton = Find-ById $win 'RegisterButton' ([System.Windows.Automation.ControlType]::Button)
     $unregisterButton = Find-ById $win 'UnregisterButton' ([System.Windows.Automation.ControlType]::Button)
     Check ($null -ne $registerButton -and $null -ne $unregisterButton -and
-        $registerButton.Current.Name -match '등록' -and $unregisterButton.Current.Name -match '제거') `
+        $registerButton.Current.Name -match '등록|Register' -and $unregisterButton.Current.Name -match '제거|해제|Unregister') `
         '화면 보호기 목록 등록·제거 버튼 표시'
 
     # 0-2. 등록 제거는 목록 창에서 항목을 골라 지운다. 실제 등록은 관리자 권한이 필요하므로
@@ -730,18 +757,18 @@ try {
     }
 
     # 1-2. 전체화면 테스트 창을 닫아도 편집기가 함께 종료되지 않는지 확인
-    # RuntimeWindow 제목은 'Windows Screen SaverCraft', 편집기는 'Windows Screen SaverCraft - 화면보호기 제작'이다.
-    # 전체화면 창이 늦게 뜨거나 첫 클릭이 씹히는 세션이 있어 짧게 재시도한다.
+    # RuntimeWindow와 편집기 창 모두 AppTitle('AhBiYout Screen SaverCraft')을 제목으로 쓰므로
+    # 편집기 핸들을 제외하고 테스트 창만 찾는다. 늦게 뜨는 세션을 고려해 짧게 재시도한다.
     $testWindow = $null
     for ($attempt = 0; $attempt -lt 3 -and $null -eq $testWindow; $attempt++) {
         if ($attempt -eq 0) { Invoke-Required $win 'TestButton' '전체화면 테스트' }
         else { Invoke-Required $win 'TestButton' '전체화면 테스트 재시도' }
         $testWindow = Wait-For {
         $windows = @($root.FindAll([System.Windows.Automation.TreeScope]::Children, $pidCond))
-        $found = $windows | Where-Object { $_.Current.Name -eq 'Windows Screen SaverCraft' } | Select-Object -First 1
+        $found = $windows | Where-Object { $_.Current.Name -eq 'AhBiYout Screen SaverCraft' -and [int64]$_.Current.NativeWindowHandle -ne $editorHandleValue } | Select-Object -First 1
         if ($found) { return $found }
         # 전체화면 창은 UIA 컨트롤 뷰 최상위 목록에 잡히지 않는 세션이 있다. Win32 핸들로 찾아 element를 만든다.
-        $handle = [WsscNative]::Find([uint32]$proc.Id, 'Windows Screen SaverCraft')
+        $handle = [WsscNative]::FindExcept([uint32]$proc.Id, 'AhBiYout Screen SaverCraft', $editorHandle)
         if ($handle -ne [IntPtr]::Zero) {
             try { return [System.Windows.Automation.AutomationElement]::FromHandle($handle) } catch { }
         }
@@ -754,13 +781,13 @@ try {
     $testClosed = $false
     for ($attempt = 0; $null -ne $testWindow -and $attempt -lt 25 -and -not $testClosed; $attempt++) {
         $windows = @($root.FindAll([System.Windows.Automation.TreeScope]::Children, $pidCond))
-        $runtime = $windows | Where-Object { $_.Current.Name -eq 'Windows Screen SaverCraft' } | Select-Object -First 1
+        $runtime = $windows | Where-Object { $_.Current.Name -eq 'AhBiYout Screen SaverCraft' -and [int64]$_.Current.NativeWindowHandle -ne $editorHandleValue } | Select-Object -First 1
         if ($null -eq $runtime) { $testClosed = $true; break }
         if ($attempt -eq 0) {
             try { $runtime.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close() }
             catch { }
         } else {
-            $handle = [WsscNative]::Find([uint32]$proc.Id, 'Windows Screen SaverCraft')
+            $handle = [WsscNative]::FindExcept([uint32]$proc.Id, 'AhBiYout Screen SaverCraft', $editorHandle)
             if ($handle -ne [IntPtr]::Zero) {
                 [void][WsscNative]::PostMessage($handle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
             }

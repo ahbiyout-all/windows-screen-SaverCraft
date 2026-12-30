@@ -72,8 +72,11 @@ function Get-Hex($dialog) {
     return Get-Value (Find-ById $dialog 'HexBox' ([System.Windows.Automation.ControlType]::Edit))
 }
 
-$exe = Join-Path $env:LOCALAPPDATA 'Programs\Windows Screen SaverCraft\Windows Screen SaverCraft.exe'
-$logPath = Join-Path $env:LOCALAPPDATA 'Windows Screen SaverCraft\error.log'
+$uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{A7D4E1C3-5B82-4F19-9C6D-3E8B1A2F7C40}_is1'
+$installLoc = if (Test-Path $uninstallKey) { (Get-ItemProperty -Path $uninstallKey -Name InstallLocation -ErrorAction SilentlyContinue).InstallLocation } else { $null }
+$installDir = if ($installLoc) { ([string]$installLoc).TrimEnd('\') } else { Join-Path $env:LOCALAPPDATA 'Programs\AhBiYout Screen SaverCraft' }
+$exe = Join-Path $installDir 'AhBiYout Screen SaverCraft.exe'
+$logPath = Join-Path $env:LOCALAPPDATA 'AhBiYout Screen SaverCraft\error.log'
 $logBefore = if (Test-Path $logPath) { (Get-Item $logPath).LastWriteTime } else { $null }
 $proc = $null
 

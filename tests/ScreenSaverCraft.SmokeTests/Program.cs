@@ -1530,7 +1530,7 @@ try
     Check(ScreensaverRegistration.CreateUniqueFileName(registrationDir, "별빛") == "별빛.scr" &&
           ScreensaverRegistration.CreateUniqueFileName(registrationDir, "별빛/밤:하늘") == "별빛_밤_하늘.scr" &&
           ScreensaverRegistration.CreateUniqueFileName(registrationDir, "별빛.scr") == "별빛.scr" &&
-          ScreensaverRegistration.CreateUniqueFileName(registrationDir, "  ") == "Screen SaverCraft.scr",
+          ScreensaverRegistration.CreateUniqueFileName(registrationDir, "  ") == "AhBiYout Screen SaverCraft.scr",
         "등록할 새 화면 보호기 이름 생성·정리");
 
     File.WriteAllBytes(registrationSource, BuildRegisteredScr(7));
@@ -1592,12 +1592,21 @@ try
           File.Exists(secondPath),
         "삭제 후 남은 등록본 유지");
 
-    // 1.31.0까지 쓰던 고정 이름 등록본도 계속 인식한다.
-    var legacyPath = Path.Combine(registrationDir, ScreensaverRegistration.FileName);
-    File.WriteAllBytes(legacyPath, BuildRegisteredScr(11));
-    Check(ScreensaverRegistration.GetRegisteredFiles(registrationDir)
-            .Any(file => string.Equals(file.FileName, ScreensaverRegistration.FileName, StringComparison.Ordinal)),
-        "이전 버전의 고정 이름 등록본도 목록에 표시");
+    // 고정 이름 시절·구 명칭으로 등록된 .scr도 파일 이름과 무관하게 패키지 표식으로 인식한다.
+    string[] legacyFixedNames =
+    [
+        ScreensaverRegistration.FileName,
+        "Windows Screen SaverCraft.scr",
+        "Screen SaverCraft.scr"
+    ];
+    foreach (var legacyFixedName in legacyFixedNames)
+        File.WriteAllBytes(Path.Combine(registrationDir, legacyFixedName), BuildRegisteredScr(11));
+    Check(legacyFixedNames.All(name =>
+            ScreensaverRegistration.GetRegisteredFiles(registrationDir)
+                .Any(file => string.Equals(file.FileName, name, StringComparison.OrdinalIgnoreCase)) &&
+            ScreensaverRegistration.IsRegisteredPath(
+                Path.Combine(registrationDir, name), registrationDir)),
+        "이전 버전의 고정 이름·구 명칭 등록본도 목록에 표시");
 
     // 같은 프로젝트의 이전 등록본만 찾아 정리할 수 있도록 프로젝트 식별자로 구분한다.
     var projectA = ScreenSaverProject.CreateDefault();
@@ -3502,6 +3511,162 @@ try
     }
     Check(monitorUiOk, "모니터별 설정 UI·KO/EN 리소스·다중 모니터 런타임 배선");
 
+    // 31. 제품 공식 명칭(AhBiYout Screen SaverCraft) 일괄 적용과 구 명칭 데이터·식별자 호환
+    const string brand = "AhBiYout Screen SaverCraft";
+    static string ResxValue(string path, string key)
+    {
+        var doc = System.Xml.Linq.XDocument.Load(path);
+        return doc.Root?.Elements("data")
+            .FirstOrDefault(e => (string?)e.Attribute("name") == key)?.Element("value")?.Value ?? string.Empty;
+    }
+
+    var resxDir = Path.Combine("src", "ScreenSaverCraft.App", "Properties");
+    var appCsproj = File.ReadAllText(Path.Combine("src", "ScreenSaverCraft.App", "ScreenSaverCraft.App.csproj"));
+    var runtimeXaml = File.ReadAllText(Path.Combine("src", "ScreenSaverCraft.App", "Windows", "RuntimeWindow.xaml"));
+    Check(ResxValue(Path.Combine(resxDir, "Resources.resx"), "AppTitle") == brand &&
+          ResxValue(Path.Combine(resxDir, "Resources.en.resx"), "AppTitle") == brand &&
+          appCsproj.Contains($"<Product>{brand}</Product>") &&
+          appCsproj.Contains($"<AssemblyTitle>{brand}</AssemblyTitle>") &&
+          new SaverOptions().Text == brand &&
+          ScreensaverRegistration.FileName == brand + ".scr" &&
+          runtimeXaml.Contains($"Title=\"{brand}\""),
+        "제품 명칭 AppTitle·Product·AssemblyTitle·기본 문구·SCR 파일명 일괄 변경");
+
+    Check(File.Exists(brand + ".slnx") && !File.Exists("Windows Screen SaverCraft.slnx") &&
+          File.Exists(Path.Combine("installer", brand + ".iss")) &&
+          !File.Exists(Path.Combine("installer", "Windows Screen SaverCraft.iss")),
+        "솔루션·설치 스크립트 파일명 변경 및 구 파일 제거");
+
+    var issText = File.ReadAllText(Path.Combine("installer", brand + ".iss"));
+    Check(issText.Contains("AppId={{A7D4E1C3-5B82-4F19-9C6D-3E8B1A2F7C40}") &&
+          issText.Contains("UsePreviousGroup=no") &&
+          issText.Contains("UsePreviousAppDir=yes") &&
+          issText.Contains("[InstallDelete]") &&
+          issText.Contains("{app}\\Windows Screen SaverCraft.scr") &&
+          issText.Contains("{userprograms}\\Windows Screen SaverCraft") &&
+          issText.Contains("SCRNSAVE.EXE") &&
+          issText.Contains("OutputBaseFilename=" + brand + " Setup") &&
+          issText.Contains("Parameters: \"/u\"") &&
+          issText.Contains("RunOnceId: UninstallScreensaver"),
+        "설치 스크립트 AppId 유지·구 바로가기/파일 정리·SCRNSAVE 경로 이전");
+
+    var releaseYml = File.ReadAllText(Path.Combine(".github", "workflows", "release.yml"));
+    var ciYml = File.ReadAllText(Path.Combine(".github", "workflows", "ci.yml"));
+    Check(releaseYml.Contains("ScreenSaverCraft-Setup-$version.exe") &&
+          releaseYml.Contains("ScreenSaverCraft-Portable-$version-win-x64.zip") &&
+          releaseYml.Contains("publish/" + brand + ".exe") &&
+          releaseYml.Contains("publish/" + brand + ".scr") &&
+          releaseYml.Contains("$output = 'installer/output'") &&
+          releaseYml.Contains("\"$output/" + brand + " Setup.exe\"") &&
+          releaseYml.Contains("body_path: docs/releases/${{ github.ref_name }}.md") &&
+          releaseYml.Contains("fail_on_unmatched_files: true") &&
+          !releaseYml.Contains("if: ${{ secrets.") &&
+          ciYml.Contains(brand + ".slnx"),
+        "CI·릴리스 워크플로 새 산출물 경로·기존 업데이트 자산 접두사·조건부 서명 유지");
+
+    Check(UpdateService.Owner == "ahbiyout-all" &&
+          UpdateService.Repository == "windows-screen-SaverCraft" &&
+          UpdateService.SetupAssetPrefix == "ScreenSaverCraft-Setup-" &&
+          UpdateService.LatestReleaseApi == "https://api.github.com/repos/ahbiyout-all/windows-screen-SaverCraft/releases/latest" &&
+          Encoding.ASCII.GetString(ScrPacker.Magic) == "WSSCRAFT" &&
+          typeof(ScrPacker).GetField("LegacyMagic",
+              System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?
+              .GetValue(null) is byte[] legacyMagic && Encoding.ASCII.GetString(legacyMagic) == "ABYSFPRJ",
+        "자동 업데이트 저장소·자산 접두사·.scr 패키지 매직 호환 유지");
+
+    // DPAPI entropy를 그대로 써야 구 버전이 저장한 API 키·AI 키를 그대로 복호화할 수 있다.
+    var legacyMediaKeyPath = Path.Combine(work, "legacy-media-keys.bin");
+    var legacyMediaKeyPlain = JsonSerializer.SerializeToUtf8Bytes(new List<ApiKeyEntry>
+    {
+        new() { Label = "legacy", Key = "legacy-secret-key" }
+    });
+    File.WriteAllBytes(legacyMediaKeyPath, ProtectedData.Protect(legacyMediaKeyPlain,
+        Encoding.UTF8.GetBytes("WindowsScreenSaverCraft.MediaKeys.v1"), DataProtectionScope.CurrentUser));
+    var loadedLegacyKeys = new ApiKeyStore(legacyMediaKeyPath).Load(out var mediaKeyWarning);
+    var legacyTextAiPath = Path.Combine(work, "legacy-text-ai.bin");
+    File.WriteAllBytes(legacyTextAiPath, ProtectedData.Protect(
+        JsonSerializer.SerializeToUtf8Bytes(new TextAiSettings { ApiKey = "legacy-text-secret", Model = "m1" }),
+        Encoding.UTF8.GetBytes("WindowsScreenSaverCraft.TextAi.v1"), DataProtectionScope.CurrentUser));
+    var (loadedLegacyTextAi, legacyTextAiWarning) = TextAiSettingsStore.Load(legacyTextAiPath);
+    Check(loadedLegacyKeys.Count == 1 && loadedLegacyKeys[0].Key == "legacy-secret-key" &&
+          mediaKeyWarning is null &&
+          loadedLegacyTextAi.ApiKey == "legacy-text-secret" && loadedLegacyTextAi.Model == "m1" &&
+          legacyTextAiWarning is null,
+        "구 entropy로 저장한 API 키·텍스트 AI 설정 복호화 호환");
+
+    // 구 데이터 폴더 -> 새 데이터 폴더 비파괴 마이그레이션
+    var legacyDataDir = Path.Combine(work, "legacy-appdata");
+    var newDataDir = Path.Combine(work, "new-appdata");
+    Directory.CreateDirectory(Path.Combine(legacyDataDir, "Media"));
+    Directory.CreateDirectory(newDataDir);
+    File.WriteAllText(Path.Combine(legacyDataDir, "app-theme.json"), "legacy-theme");
+    File.WriteAllText(Path.Combine(legacyDataDir, "app-lang.txt"), "en-US");
+    File.WriteAllBytes(Path.Combine(legacyDataDir, "active.ssproj"),
+        ProjectStore.CreatePackage(ScreenSaverProject.CreateDefault(Templates.Matrix)));
+    File.WriteAllBytes(Path.Combine(legacyDataDir, "media-keys.bin"), [1, 2, 3]);
+    File.WriteAllBytes(Path.Combine(legacyDataDir, "text-ai.bin"), [4, 5, 6]);
+    File.WriteAllText(Path.Combine(legacyDataDir, "update-check.txt"), "2026-12-29");
+    File.WriteAllBytes(Path.Combine(legacyDataDir, "Media", "legacy-asset.png"), [7, 8, 9]);
+    File.WriteAllText(Path.Combine(legacyDataDir, "error.log"), "do not copy");
+    File.WriteAllText(Path.Combine(legacyDataDir, "tmp.bak"), "do not copy");
+    File.WriteAllText(Path.Combine(legacyDataDir, "save.tmp"), "do not copy");
+    File.WriteAllText(Path.Combine(newDataDir, "app-theme.json"), "already-new-theme");
+
+    var firstMigrated = ProjectStore.MigrateLegacyData(legacyDataDir, newDataDir);
+    var secondMigrated = ProjectStore.MigrateLegacyData(legacyDataDir, newDataDir);
+    Check(firstMigrated == 6 && secondMigrated == 0 &&
+          File.ReadAllText(Path.Combine(newDataDir, "app-theme.json")) == "already-new-theme" &&
+          File.ReadAllText(Path.Combine(legacyDataDir, "app-theme.json")) == "legacy-theme" &&
+          File.Exists(Path.Combine(newDataDir, "active.ssproj")) &&
+          ProjectStore.Load(Path.Combine(newDataDir, "active.ssproj")).Options.Template == Templates.Matrix &&
+          File.Exists(Path.Combine(newDataDir, "Media", "legacy-asset.png")) &&
+          File.Exists(Path.Combine(newDataDir, "media-keys.bin")) &&
+          File.Exists(Path.Combine(newDataDir, "text-ai.bin")) &&
+          File.Exists(Path.Combine(newDataDir, "app-lang.txt")) &&
+          !File.Exists(Path.Combine(newDataDir, "error.log")) &&
+          !File.Exists(Path.Combine(newDataDir, "tmp.bak")) &&
+          !File.Exists(Path.Combine(newDataDir, "save.tmp")) &&
+          File.Exists(Path.Combine(legacyDataDir, "error.log")) &&
+          File.Exists(Path.Combine(legacyDataDir, "Media", "legacy-asset.png")) &&
+          ProjectStore.MigrateLegacyData(legacyDataDir, legacyDataDir) == 0 &&
+          ProjectStore.MigrateLegacyData(Path.Combine(work, "missing-legacy"), Path.Combine(work, "missing-new")) == 0 &&
+          !Directory.Exists(Path.Combine(work, "missing-new")),
+        "구 데이터 폴더 비파괴 복사(기존 파일 유지·원본 보존·로그 제외·멱등)");
+
+    // ResolveMedia: 새 Media 폴더를 우선하고, 없으면 구 Media 폴더를 폴백으로 찾는다.
+    ProjectStore.EnsureDirectories();
+    var legacyMediaDir = Path.Combine(ProjectStore.LegacyAppDataRoot, "Media");
+    Directory.CreateDirectory(legacyMediaDir);
+    var legacyAssetName = $"smoke-legacy-{Guid.NewGuid():N}.png";
+    var legacyAssetPath = Path.Combine(legacyMediaDir, legacyAssetName);
+    var newAssetPath = Path.Combine(ProjectStore.MediaDirectory, legacyAssetName);
+    try
+    {
+        File.WriteAllBytes(legacyAssetPath, [11, 22, 33]);
+        var fallbackResolved = ProjectStore.ResolveMedia(legacyAssetName);
+        File.WriteAllBytes(newAssetPath, [44, 55, 66]);
+        var preferredResolved = ProjectStore.ResolveMedia(legacyAssetName);
+        Check(fallbackResolved == legacyAssetPath && preferredResolved == newAssetPath,
+            "미디어 자산 경로 해석 신규 폴더 우선·구 폴더 폴백");
+    }
+    finally
+    {
+        try { File.Delete(legacyAssetPath); } catch { /* ignore */ }
+        try { File.Delete(newAssetPath); } catch { /* ignore */ }
+    }
+
+    var appStartupCs = File.ReadAllText(Path.Combine("src", "ScreenSaverCraft.App", "App.xaml.cs"));
+    var runtimeLoaderCs = File.ReadAllText(Path.Combine("src", "ScreenSaverCraft.App", "RuntimeProjectLoader.cs"));
+    var elevationCs = File.ReadAllText(Path.Combine("src", "ScreenSaverCraft.App", "ScreensaverElevation.cs"));
+    var editorCsForBrand = File.ReadAllText(Path.Combine("src", "ScreenSaverCraft.App", "Windows", "EditorWindow.xaml.cs"));
+    var migrateCallIndex = appStartupCs.IndexOf("ProjectStore.EnsureLegacyDataMigrated()", StringComparison.Ordinal);
+    var themeLoadIndex = appStartupCs.IndexOf("AppThemeStore.LoadId()", StringComparison.Ordinal);
+    Check(migrateCallIndex >= 0 && themeLoadIndex > migrateCallIndex &&
+          runtimeLoaderCs.Contains("ProjectStore.LegacyAppDataRoot") &&
+          elevationCs.Contains("Windows Screen SaverCraft.exe") &&
+          editorCsForBrand.Contains("Windows Screen SaverCraft.scr"),
+        "시작 시 테마 로드 전 데이터 마이그레이션·런타임/관리자 권한 구 경로 폴백 배선");
+
     Console.WriteLine(failures.Count == 0 ? "\n모든 스모크 테스트 통과" : $"\n실패: {string.Join(", ", failures)}");
     return failures.Count == 0 ? 0 : 1;
 }
@@ -3710,7 +3875,7 @@ static int CreateSamples(string directory)
         ("시계.ssproj", "시계", Templates.ClockText, o =>
         {
             o.BackgroundColor = "#000814"; o.FontSize = 84; o.Trail = 0.36;
-            o.MaxFps = 30; o.Text = "Windows Screen SaverCraft"; o.TextGlow = 0.5;
+            o.MaxFps = 30; o.Text = "AhBiYout Screen SaverCraft"; o.TextGlow = 0.5;
         }),
         ("버블.ssproj", "버블", Templates.Bubbles, o =>
         {
@@ -3741,7 +3906,7 @@ static int CreateSamples(string directory)
             o.BackgroundColor = "#040718"; o.Count = 96; o.Size = 7; o.Speed = 1.1;
             o.Palette = "#4FC3F7,#7C4DFF,#EC407A,#FFFFFF"; o.AiArtStyle = 0;
             o.AiArtGlow = 0.8; o.AiArtFlow = 1.1; o.AiArtShowText = true;
-            o.Text = "빛이 흐르는 밤|Windows Screen SaverCraft"; o.Trail = 0.2;
+            o.Text = "빛이 흐르는 밤|AhBiYout Screen SaverCraft"; o.Trail = 0.2;
         })
     };
 

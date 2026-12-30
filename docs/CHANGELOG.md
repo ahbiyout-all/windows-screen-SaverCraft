@@ -2,6 +2,19 @@
 
 이 프로젝트의 모든 버전은 [Semantic Versioning 2.0.0](VERSIONING.md)을 따릅니다. 항목 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 참고했습니다. 최신 버전이 맨 위에 있습니다.
 
+## [1.44.0] - 2026-12-29
+
+### 변경됨
+
+- **제품 공식 명칭 변경:** 제품 표시명·창 제목·About·설치본 이름을 `AhBiYout Screen SaverCraft`로 일괄 변경했습니다. 솔루션 파일은 `AhBiYout Screen SaverCraft.slnx`, 설치 스크립트는 `installer/AhBiYout Screen SaverCraft.iss`, 설치 프로그램은 `AhBiYout Screen SaverCraft Setup.exe`, 설치 실행 파일·화면보호기·아이콘은 `AhBiYout Screen SaverCraft.exe/.scr/.ico`입니다.
+- **기본 등록·문구 이름:** 화면 보호기 목록 등록 기본 파일 이름과 새 프로젝트·AI 기본 문구 기본값을 `AhBiYout Screen SaverCraft`로 맞췄습니다. 샘플 프로젝트의 기본 문구도 함께 갱신했습니다.
+
+### 호환성
+
+- **설치 업그레이드:** `AppId`(`{A7D4E1C3-5B82-4F19-9C6D-3E8B1A2F7C40}`)와 기존 설치 폴더를 그대로 유지하고(`UsePreviousAppDir=yes`), 시작 메뉴 그룹만 새 명칭으로 만듭니다(`UsePreviousGroup=no`). 업그레이드 시 구 명칭 실행 파일·바로가기를 `[InstallDelete]`로 정리하고, 구 `.scr`가 활성 화면 보호기(`SCRNSAVE.EXE`)로 지정돼 있으면 새 `.scr` 경로로 자동 변경합니다. 설치 제거 시 `/u` 정리(`RunOnceId`)도 그대로 유지됩니다.
+- **사용자 데이터 마이그레이션:** `%LOCALAPPDATA%\Windows Screen SaverCraft`의 설정·활성 프로젝트·AI 키 파일·미디어를 `%LOCALAPPDATA%\AhBiYout Screen SaverCraft`로 **없는 파일만 복사**합니다. 기존 파일을 덮어쓰지 않고 구 폴더도 삭제하지 않으며, `error.log`·임시 파일은 복사하지 않습니다. 미디어 경로 해석도 구 `Media` 폴더를 폴백으로 찾습니다.
+- **파일·키·업데이트 호환:** 기존 `*.ssproj`와 내보낸 `.scr`(매직 `WSSCRAFT`/레거시 `ABYSFPRJ`)을 그대로 열 수 있고, 파일명이 다른 구 명칭 등록 `.scr`도 패키지 표식으로 인식해 목록 표시·제거합니다. DPAPI entropy(`WindowsScreenSaverCraft.MediaKeys.v1`, `WindowsScreenSaverCraft.TextAi.v1`), GitHub 저장소(`ahbiyout-all/windows-screen-SaverCraft`), 자동 업데이트 자산 접두사(`ScreenSaverCraft-Setup-`)는 변경하지 않아 기존 API 키와 구버전 자동 업데이트가 그대로 동작합니다.
+
 ## [1.43.1] - 2026-12-29
 
 ### 수정됨
@@ -50,7 +63,7 @@
 
 ### 추가됨
 
-- **코드 서명 CI 조건부 단계(선택):** 릴리스 워크플로(`.github/workflows/release.yml`)에 `Code sign (optional)` 단계를 추가했습니다. `WINDOWS_CERT_BASE64`/`WINDOWS_CERT_PASSWORD` 시크릿이 모두 설정된 경우에만 실행되어 `publish/Windows Screen SaverCraft.exe`, `.scr`, 설치 프로그램을 SHA-256 + 타임스탬프로 서명합니다. 시크릿이 없으면 기존과 동일하게 무서명으로 빌드/릴리스됩니다.
+- **코드 서명 CI 조건부 단계(선택):** 릴리스 워크플로(`.github/workflows/release.yml`)에 `Code sign (optional)` 단계를 추가했습니다. `WINDOWS_CERT_BASE64`/`WINDOWS_CERT_PASSWORD` 시크릿이 모두 설정된 경우에만 실행되어 `publish/AhBiYout Screen SaverCraft.exe`, `.scr`, 설치 프로그램을 SHA-256 + 타임스탬프로 서명합니다. 시크릿이 없으면 기존과 동일하게 무서명으로 빌드/릴리스됩니다.
 - **코드 서명 문서:** `docs/CODE_SIGNING.md`에 시크릿 이름, Base64 준비 방법, 로컬 서명 예시, 보안 주의를 정리했습니다.
 
 ### 참고
@@ -186,7 +199,7 @@
 ### 추가됨
 
 - **사용자 텍스트 AI:** AI 자동 제작 창의 **텍스트 AI 설정**에서 OpenAI 호환 엔드포인트 URL·모델·API 키·인증 헤더/방식을 등록할 수 있습니다. 등록한 엔드포인트는 내장 무료 모델보다 먼저 라우팅됩니다.
-- **키 보호:** 텍스트 AI 키는 Windows DPAPI(현재 사용자)로 암호화해 `%LOCALAPPDATA%\Windows Screen SaverCraft\text-ai.bin`에 저장하고, 화면에는 마스킹해 표시합니다. 키는 요청 본문에 넣지 않고 인증 헤더로만 전송합니다.
+- **키 보호:** 텍스트 AI 키는 Windows DPAPI(현재 사용자)로 암호화해 `%LOCALAPPDATA%\AhBiYout Screen SaverCraft\text-ai.bin`에 저장하고, 화면에는 마스킹해 표시합니다. 키는 요청 본문에 넣지 않고 인증 헤더로만 전송합니다.
 
 ### 참고
 
@@ -276,7 +289,7 @@
 
 - 상태 표시줄이 등록 여부 대신 등록 개수를 표시합니다 (`화면 보호기 목록: 2개 등록됨`).
 - 제거 프로그램(`/u`)이 이 앱이 등록한 항목을 모두 정리합니다.
-- 1.31.0에서 고정 이름으로 등록한 `Windows Screen SaverCraft.scr`도 새 목록에서 인식하고 제거할 수 있습니다.
+- 1.31.0에서 고정 이름으로 등록한 `AhBiYout Screen SaverCraft.scr`도 새 목록에서 인식하고 제거할 수 있습니다.
 
 ### 참고
 
@@ -287,14 +300,14 @@
 
 ### 추가됨
 
-- **Windows 화면 보호기 목록 등록:** 하단 상태 표시줄의 **화면 보호기에 등록**을 누르면 현재 디자인을 `.scr`로 만들어 `C:\Windows\System32\Windows Screen SaverCraft.scr`에 복사하고 바로 적용합니다. Windows 설정의 화면 보호기 목록에 **Windows Screen SaverCraft**가 나타납니다. 시스템 폴더에 쓰므로 관리자 권한(UAC) 확인이 한 번 필요합니다.
+- **Windows 화면 보호기 목록 등록:** 하단 상태 표시줄의 **화면 보호기에 등록**을 누르면 현재 디자인을 `.scr`로 만들어 `C:\Windows\System32\AhBiYout Screen SaverCraft.scr`에 복사하고 바로 적용합니다. Windows 설정의 화면 보호기 목록에 **AhBiYout Screen SaverCraft**가 나타납니다. 시스템 폴더에 쓰므로 관리자 권한(UAC) 확인이 한 번 필요합니다.
 - **등록 제거:** **등록 제거**를 누르면 시스템 폴더의 등록본을 삭제하고, 그 등록본이 현재 화면보호기로 지정되어 있었다면 설정도 함께 해제합니다.
 - 상태 표시줄에 **화면 보호기 목록: 등록됨/미등록** 상태를 항상 표시합니다.
 
 ### 변경됨
 
 - 제거 프로그램(`/u`)이 화면 보호기 목록 등록본도 함께 정리합니다. 등록본이 있을 때만 관리자 권한을 요청하고, 권한 요청을 취소하면 나머지 제거는 그대로 진행합니다.
-- 화면보호기 `.scr`을 더블클릭해 편집기를 연 경우에도 등록·제거가 확실히 동작하도록, 관리자 권한으로 다시 띄울 때 같은 폴더의 `Windows Screen SaverCraft.exe`를 우선 사용합니다.
+- 화면보호기 `.scr`을 더블클릭해 편집기를 연 경우에도 등록·제거가 확실히 동작하도록, 관리자 권한으로 다시 띄울 때 같은 폴더의 `AhBiYout Screen SaverCraft.exe`를 우선 사용합니다.
 - 등록본이 현재 화면보호기로 지정되어 있으면 상태 표시줄이 `적용됨`으로 표시됩니다.
 
 ### 참고
@@ -765,7 +778,7 @@ AI 이미지·생성 영상·사용자 사진을 프레임으로 합치는 애�
 
 - `API 키 관리` 창: Pollinations·OpenAI·Google Gemini·Runway·사용자 정의 엔드포인트별 복수 키 등록·수정·삭제·연결 확인, 마스킹 표시
 - `AI 미디어 생성` 창: 이미지/영상 선택, 프롬프트, 모델, 키, 생성 개수·영상 길이 설정과 진행·자동 전환 기록·결과 표시
-- DPAPI(`CurrentUser`) 키 저장(`%LOCALAPPDATA%\Windows Screen SaverCraft\media-keys.bin`), 평문 미기록·오류 메시지 키 마스킹
+- DPAPI(`CurrentUser`) 키 저장(`%LOCALAPPDATA%\AhBiYout Screen SaverCraft\media-keys.bin`), 평문 미기록·오류 메시지 키 마스킹
 - 생성 바이트 시그니처·용량 검증, 내부 임시 파일 → `ProjectStore.ImportMedia` 자산 추가, AI가 지정한 경로와 `file://` URL 거부
 - 실패 시 최근 성공 키 우선·다음 키/제공자 자동 전환, 성공/실패 이력 저장
 - 가짜 HTTP 응답 기반 5종 제공자·키 순환·DPAPI 스모크 테스트와 설치본 UI 실사용 검증(`Verify-MediaAi.ps1`)
@@ -1081,6 +1094,14 @@ AI 자동 제작 기능을 추가하고, API 키 없이 쓸 수 있는 무료 �
 - 애니메이션 GIF 재생 시 원본 스트림 유지
 - 새 프로젝트 푸터 `WSSCRAFT` 적용 및 기존 `ABYSFPRJ` 읽기 호환 유지
 
+[1.44.0]: releases/v1.44.0.md
+[1.43.1]: releases/v1.43.1.md
+[1.43.0]: releases/v1.43.0.md
+[1.42.2]: releases/v1.42.2.md
+[1.42.1]: releases/v1.42.1.md
+[1.42.0]: releases/v1.42.0.md
+[1.41.0]: releases/v1.41.0.md
+[1.40.0]: releases/v1.40.0.md
 [1.39.1]: releases/v1.39.1.md
 [1.39.0]: releases/v1.39.0.md
 [1.38.1]: releases/v1.38.1.md

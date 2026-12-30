@@ -145,10 +145,13 @@ function Submit-MultiFileDialog($parent, [string[]]$paths, [string]$description)
     if (-not $closed) { throw "$description 대화상자가 닫히지 않았습니다: $($paths -join ', ')" }
 }
 
-$exe = Join-Path $env:LOCALAPPDATA 'Programs\Windows Screen SaverCraft\Windows Screen SaverCraft.exe'
-$logPath = Join-Path $env:LOCALAPPDATA 'Windows Screen SaverCraft\error.log'
-$keyFile = Join-Path $env:LOCALAPPDATA 'Windows Screen SaverCraft\media-keys.bin'
-$mediaDir = Join-Path $env:LOCALAPPDATA 'Windows Screen SaverCraft\Media'
+$uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{A7D4E1C3-5B82-4F19-9C6D-3E8B1A2F7C40}_is1'
+$installLoc = if (Test-Path $uninstallKey) { (Get-ItemProperty -Path $uninstallKey -Name InstallLocation -ErrorAction SilentlyContinue).InstallLocation } else { $null }
+$installDir = if ($installLoc) { ([string]$installLoc).TrimEnd('\') } else { Join-Path $env:LOCALAPPDATA 'Programs\AhBiYout Screen SaverCraft' }
+$exe = Join-Path $installDir 'AhBiYout Screen SaverCraft.exe'
+$logPath = Join-Path $env:LOCALAPPDATA 'AhBiYout Screen SaverCraft\error.log'
+$keyFile = Join-Path $env:LOCALAPPDATA 'AhBiYout Screen SaverCraft\media-keys.bin'
+$mediaDir = Join-Path $env:LOCALAPPDATA 'AhBiYout Screen SaverCraft\Media'
 $port = 18767
 $prefix = "http://127.0.0.1:$port/"
 $secretKey = 'wssc-media-verify-key-1234'

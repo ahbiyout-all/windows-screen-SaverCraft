@@ -70,8 +70,11 @@ function Find-ByType($parent, $type, [string]$name = $null) {
 
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $expectedVersion = (Get-Content (Join-Path $repoRoot 'VERSION') -Raw).Trim()
-$exe = Join-Path $env:LOCALAPPDATA 'Programs\Windows Screen SaverCraft\Windows Screen SaverCraft.exe'
-$logPath = Join-Path $env:LOCALAPPDATA 'Windows Screen SaverCraft\error.log'
+$uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{A7D4E1C3-5B82-4F19-9C6D-3E8B1A2F7C40}_is1'
+$installLoc = if (Test-Path $uninstallKey) { (Get-ItemProperty -Path $uninstallKey -Name InstallLocation -ErrorAction SilentlyContinue).InstallLocation } else { $null }
+$installDir = if ($installLoc) { ([string]$installLoc).TrimEnd('\') } else { Join-Path $env:LOCALAPPDATA 'Programs\AhBiYout Screen SaverCraft' }
+$exe = Join-Path $installDir 'AhBiYout Screen SaverCraft.exe'
+$logPath = Join-Path $env:LOCALAPPDATA 'AhBiYout Screen SaverCraft\error.log'
 $logBefore = if (Test-Path $logPath) { (Get-Item $logPath).LastWriteTime } else { $null }
 
 $proc = $null
@@ -80,8 +83,8 @@ try {
     $root = [System.Windows.Automation.AutomationElement]::RootElement
     $pidCond = [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $proc.Id)
-    $mainReady = Wait-For { [AboutNative]::Find([uint32]$proc.Id, 'Windows Screen SaverCraft') -ne [IntPtr]::Zero }
-    $mainHandle = [AboutNative]::Find([uint32]$proc.Id, 'Windows Screen SaverCraft')
+    $mainReady = Wait-For { [AboutNative]::Find([uint32]$proc.Id, 'AhBiYout Screen SaverCraft') -ne [IntPtr]::Zero }
+    $mainHandle = [AboutNative]::Find([uint32]$proc.Id, 'AhBiYout Screen SaverCraft')
     Check ($null -ne $mainReady -and $mainHandle -ne [IntPtr]::Zero) '편집기 창 표시'
     if ($mainHandle -eq [IntPtr]::Zero) { throw '편집기 창이 표시되지 않았습니다.' }
     $main = [System.Windows.Automation.AutomationElement]::FromHandle($mainHandle)

@@ -22,7 +22,7 @@ public partial class RegisterScreensaverWindow : Window
         InitializeComponent();
         _previousCount = Math.Max(0, previousCount);
 
-        NameInput.Text = string.IsNullOrWhiteSpace(projectName) ? "Screen SaverCraft" : projectName.Trim();
+        NameInput.Text = string.IsNullOrWhiteSpace(projectName) ? "AhBiYout Screen SaverCraft" : projectName.Trim();
         if (_previousCount > 0)
         {
             CleanupCheck.Content = $"이전 등록본 {_previousCount}개도 함께 정리";
@@ -58,7 +58,7 @@ public partial class RegisterScreensaverWindow : Window
         var desired = NameInput.Text.Trim();
         if (desired.Length == 0)
         {
-            MessageBox.Show("등록할 이름을 입력해 주세요.", "Windows Screen SaverCraft",
+            MessageBox.Show("등록할 이름을 입력해 주세요.", "AhBiYout Screen SaverCraft",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             NameInput.Focus();
             return;

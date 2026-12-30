@@ -100,7 +100,7 @@ public partial class EditorWindow : Window
             return;
         }
         if (MessageBox.Show("자동 저장된 작업을 복구할까요? 아니오를 누르면 초안을 지웁니다.",
-                "Windows Screen SaverCraft", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                "AhBiYout Screen SaverCraft", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
         {
             DraftStore.Clear();
             DraftText.Visibility = Visibility.Collapsed;
@@ -208,7 +208,7 @@ public partial class EditorWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"브라우저를 열 수 없습니다: {ex.Message}", "Windows Screen SaverCraft",
+            MessageBox.Show($"브라우저를 열 수 없습니다: {ex.Message}", "AhBiYout Screen SaverCraft",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         e.Handled = true;
@@ -218,7 +218,7 @@ public partial class EditorWindow : Window
     private bool ConfirmDiscard(string action)
     {
         if (!_dirty) return true;
-        return MessageBox.Show($"저장하지 않은 변경사항이 있습니다. {action}", "Windows Screen SaverCraft",
+        return MessageBox.Show($"저장하지 않은 변경사항이 있습니다. {action}", "AhBiYout Screen SaverCraft",
             MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
     }
 
@@ -378,7 +378,7 @@ public partial class EditorWindow : Window
     {
         if (!_idleInvalid) return true;
         MessageBox.Show("대기 시간은 60~86400초의 숫자여야 합니다. 이전 값으로 복원합니다.",
-            "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+            "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
         SetIdleText(_project.IdleSeconds);
         return false;
     }
@@ -518,7 +518,7 @@ public partial class EditorWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Filter = $"Windows Screen SaverCraft 프로젝트|*{ProjectStore.FileExtension}|모든 파일|*.*"
+            Filter = $"AhBiYout Screen SaverCraft 프로젝트|*{ProjectStore.FileExtension}|모든 파일|*.*"
         };
         if (dialog.ShowDialog() != true) return;
         if (!ConfirmDiscard("선택한 프로젝트를 여시겠습니까?")) return;
@@ -561,7 +561,7 @@ public partial class EditorWindow : Window
         {
             var dialog = new SaveFileDialog
             {
-                Filter = $"Windows Screen SaverCraft 프로젝트|*{ProjectStore.FileExtension}",
+                Filter = $"AhBiYout Screen SaverCraft 프로젝트|*{ProjectStore.FileExtension}",
                 FileName = SafeFileName(_project.Name) + ProjectStore.FileExtension
             };
             if (dialog.ShowDialog() != true) return;
@@ -590,7 +590,7 @@ public partial class EditorWindow : Window
         catch (Exception ex)
         {
             MessageBox.Show($"프로젝트 파일은 저장했지만 기본 설정을 갱신하지 못했습니다: {ex.Message}",
-                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -753,10 +753,10 @@ public partial class EditorWindow : Window
         }
         var info = _availableUpdate;
         if (_dirty && MessageBox.Show("저장하지 않은 변경 사항이 있습니다. 그래도 업데이트할까요?",
-                "Windows Screen SaverCraft", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                "AhBiYout Screen SaverCraft", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             return;
         if (MessageBox.Show($"v{info.Version}으로 업데이트합니다. 지금 내려받아 설치할까요?",
-                "Windows Screen SaverCraft", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                "AhBiYout Screen SaverCraft", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
 
         _updateBusy = true;
@@ -781,7 +781,7 @@ public partial class EditorWindow : Window
             UpdateButton.IsEnabled = true;
             _updateBusy = false;
             MessageBox.Show("업데이트를 설치하지 못했습니다: " + ex.Message,
-                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Error);
+                "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -803,7 +803,7 @@ public partial class EditorWindow : Window
         catch (Exception ex)
         {
             MessageBox.Show("템플릿 내보내기에 실패했습니다: " + ex.Message,
-                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Error);
+                "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -831,7 +831,7 @@ public partial class EditorWindow : Window
         catch (Exception ex)
         {
             MessageBox.Show("템플릿 가져오기에 실패했습니다: " + ex.Message,
-                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Error);
+                "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -894,7 +894,7 @@ public partial class EditorWindow : Window
         {
             MessageBox.Show(string.Format(CultureInfo.CurrentCulture,
                     LocalizationManager.GetString("RecordGif.Error"), ex.Message),
-                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Error);
+                "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
@@ -963,7 +963,7 @@ public partial class EditorWindow : Window
         {
             MessageBox.Show(string.Format(CultureInfo.CurrentCulture,
                     LocalizationManager.GetString("RecordMp4.Error"), ex.Message),
-                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Error);
+                "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
@@ -1005,7 +1005,7 @@ public partial class EditorWindow : Window
         if (runtime is null)
         {
             MessageBox.Show("내보내기용 기본 .scr 파일을 찾을 수 없습니다.\n먼저 solution을 게시(publish)하거나 원본 런타임 .scr을 선택해 주세요.",
-                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Information);
+                "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Information);
             var picker = new OpenFileDialog { Filter = "기본 런타임 .scr|*.scr" };
             if (picker.ShowDialog() != true) return;
             runtime = picker.FileName;
@@ -1013,7 +1013,7 @@ public partial class EditorWindow : Window
         if (ScrPacker.HasEmbeddedPackage(runtime))
         {
             MessageBox.Show("이미 설정이 포함된 .scr입니다. 원본 런타임 .scr을 선택해 주세요.",
-                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -1045,7 +1045,7 @@ public partial class EditorWindow : Window
             ScreensaverInstaller.Apply(path, _project.IdleSeconds);
             _exportedPath = path;
             UpdateStatus();
-            MessageBox.Show("화면보호기가 Windows에 적용되었습니다.", "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show("화면보호기가 Windows에 적용되었습니다.", "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
@@ -1055,7 +1055,7 @@ public partial class EditorWindow : Window
 
     private void Remove_Click(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show("화면보호기 설정을 해제하시겠습니까?", "Windows Screen SaverCraft",
+        if (MessageBox.Show("화면보호기 설정을 해제하시겠습니까?", "AhBiYout Screen SaverCraft",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         try
         {
@@ -1103,7 +1103,7 @@ public partial class EditorWindow : Window
             if (!ScreensaverElevation.TryRegister(staging, fileName, cleanup, out var error))
             {
                 MessageBox.Show($"화면 보호기 목록에 등록하지 못했습니다.\n\n{error}",
-                    "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             var target = ScreensaverRegistration.GetTargetPath(
@@ -1116,7 +1116,7 @@ public partial class EditorWindow : Window
             MessageBox.Show(
                 $"Windows 화면 보호기 목록에 '{fileName}'(으)로 등록하고 바로 적용했습니다.{cleanupText}\n\n" +
                 "Windows 설정 > 개인 설정 > 잠금 화면 > 화면 보호기에서 확인할 수 있습니다.",
-                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Information);
+                "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
@@ -1148,7 +1148,7 @@ public partial class EditorWindow : Window
         if (runtime is null)
         {
             MessageBox.Show("기본 런타임 .scr 파일을 찾을 수 없습니다.\n먼저 solution을 게시(publish)하거나 설치본으로 실행해 주세요.",
-                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Information);
+                "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Information);
             var picker = new OpenFileDialog { Filter = "기본 런타임 .scr|*.scr" };
             if (picker.ShowDialog() != true) return null;
             runtime = picker.FileName;
@@ -1156,7 +1156,7 @@ public partial class EditorWindow : Window
         if (ScrPacker.HasEmbeddedPackage(runtime))
         {
             MessageBox.Show("이미 설정이 포함된 .scr입니다. 원본 런타임 .scr을 선택해 주세요.",
-                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
             return null;
         }
         return runtime;
@@ -1194,14 +1194,17 @@ public partial class EditorWindow : Window
     {
         var invalid = Path.GetInvalidFileNameChars();
         var result = new string(name.Select(c => invalid.Contains(c) ? '_' : c).ToArray());
-        return string.IsNullOrWhiteSpace(result) ? "Windows Screen SaverCraft" : result;
+        return string.IsNullOrWhiteSpace(result) ? "AhBiYout Screen SaverCraft" : result;
     }
 
     private static string? FindRuntimeBinary()
     {
         string[] candidates =
         [
-            // publish.ps1과 설치본이 만드는 실제 파일명만 확인한다.
+            // publish.ps1과 설치본이 만드는 실제 파일명을 우선 확인한다.
+            Path.Combine(AppContext.BaseDirectory, "publish", "AhBiYout Screen SaverCraft.scr"),
+            Path.Combine(AppContext.BaseDirectory, "AhBiYout Screen SaverCraft.scr"),
+            // 구 명칭 폴더에서 업그레이드 중이거나 예전 경로를 가리킬 때를 위한 폴백.
             Path.Combine(AppContext.BaseDirectory, "publish", "Windows Screen SaverCraft.scr"),
             Path.Combine(AppContext.BaseDirectory, "Windows Screen SaverCraft.scr")
         ];

@@ -497,7 +497,7 @@ internal sealed class RotatingAiGenerator(
                   .Append(info.Description).Append(": ").AppendJoin(", ", keys).AppendLine();
         }
         return
-            "당신은 Windows Screen SaverCraft의 화면보호기 디자이너입니다. " +
+            "당신은 AhBiYout Screen SaverCraft의 화면보호기 디자이너입니다. " +
             "반드시 JSON 객체 하나만 반환하고 마크다운·설명·코드블록은 쓰지 마세요. " +
             "형식: {\"name\":문자열,\"template\":문자열,\"description\":문자열,\"options\":객체}. " +
             "template은 아래 ID 중 하나여야 합니다.\n" + schema +

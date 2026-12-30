@@ -598,7 +598,8 @@ function Test-StaticInvariants {
             $directoryMonitorCode -match 'ProbeQualityAsync') `
         'provider 무료 메타데이터 + 연결·JSON 품질 검증 자동 갱신'
     Assert ($aiStatusXaml -match 'KeylessDirectorySourcesList' -and
-            $aiStatusXaml -match '키 없는 무료 AI 사이트·접근 방법') `
+            $aiStatusXaml -match 'Loc Auto\.Ai\.FreeSites' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Properties\Resources.resx') -match 'name="Auto\.Ai\.FreeSites"') `
         '무료 AI 소스·접근 방법 UI 표시'
     Assert ($smokeCode -match '키 없는 무료 AI 목록 사이트·machine-readable 소스·접근 방법' -and
         ($smokeCode -match 'Free LLM API Hub' -or
@@ -744,13 +745,16 @@ function Test-StaticInvariants {
             $smokeCode -match '워터마크 여백이 커지면 모서리에서 떨어져 표시됨') `
         '워터마크 추가 옵션 스모크 테스트 포함'
 
-    foreach ($file in @('publish\Windows Screen SaverCraft.exe', 'publish\Windows Screen SaverCraft.scr',
-                        'installer\output\Windows Screen SaverCraft Setup.exe')) {
+    foreach ($file in @('publish\AhBiYout Screen SaverCraft.exe', 'publish\AhBiYout Screen SaverCraft.scr',
+                        'installer\output\AhBiYout Screen SaverCraft Setup.exe')) {
         # 릴리스 산출물은 환경에 따라 없을 수 있으므로 존재할 때만 확인한다.
         if (Test-Path (Join-Path $repo $file)) { $state.Pass++ }
     }
 
-    $installed = Join-Path $env:LOCALAPPDATA 'Programs\Windows Screen SaverCraft\Windows Screen SaverCraft.exe'
+    $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{A7D4E1C3-5B82-4F19-9C6D-3E8B1A2F7C40}_is1'
+    $installLoc = if (Test-Path $uninstallKey) { (Get-ItemProperty -Path $uninstallKey -Name InstallLocation -ErrorAction SilentlyContinue).InstallLocation } else { $null }
+    $installDir = if ($installLoc) { ([string]$installLoc).TrimEnd('\') } else { Join-Path $env:LOCALAPPDATA 'Programs\AhBiYout Screen SaverCraft' }
+    $installed = Join-Path $installDir 'AhBiYout Screen SaverCraft.exe'
     if (Test-Path $installed) {
         $fileVersion = (Get-Item $installed).VersionInfo.ProductVersion
         # 설치본이 현재 작업 버전과 다를 수 있음(이전 릴리스 설치). 설치된 경우 버전 형식만 확인.
@@ -800,9 +804,12 @@ function Test-StaticInvariants {
     Assert ($smokeCode -match '카운트다운 시간이 경과에 따라 감소' -and
             $smokeCode -match '추가 시간대 파싱') '시계 모드·시간대 스모크'
 
-    Assert ((Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml') -match 'AutomationProperties.Name="프로젝트 이름"' -and
-            (Read-Text 'src\ScreenSaverCraft.App\Windows\PlaylistWindow.xaml') -match 'AutomationProperties.Name="재생 순서"' -and
-            (Read-Text 'src\ScreenSaverCraft.App\Windows\TextAiWindow.xaml') -match 'AutomationProperties.Name="최대 토큰"') '주요 입력 컨트롤 접근성 이름'
+    Assert (((Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml') -match 'AutomationProperties.Name="프로젝트 이름"' -or
+             (Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml') -match 'Loc Auto\.ProjectName') -and
+            ((Read-Text 'src\ScreenSaverCraft.App\Windows\PlaylistWindow.xaml') -match 'AutomationProperties.Name="재생 순서"' -or
+             (Read-Text 'src\ScreenSaverCraft.App\Windows\PlaylistWindow.xaml') -match 'Loc Auto\.Playlist\.Order') -and
+            ((Read-Text 'src\ScreenSaverCraft.App\Windows\TextAiWindow.xaml') -match 'AutomationProperties.Name="최대 토큰"' -or
+             (Read-Text 'src\ScreenSaverCraft.App\Windows\TextAiWindow.xaml') -match 'Loc Auto\.TextAi\.MaxTokens')) '주요 입력 컨트롤 접근성 이름'
 
     $broken = @()
     Get-ChildItem -Recurse -Include *.md -Path $repo |
@@ -850,7 +857,7 @@ function Invoke-Realuse([string]$script) {
 }
 
 # --no-build로 반복 실행하므로 최신 소스를 한 번 빌드해 둔다.
-& dotnet build 'Windows Screen SaverCraft.slnx' -c Release 2>&1 | Out-Null
+& dotnet build 'AhBiYout Screen SaverCraft.slnx' -c Release 2>&1 | Out-Null
 if ($LASTEXITCODE -ne 0) { throw '사전 빌드에 실패했습니다.' }
 
 $rows = [Collections.Generic.List[string]]::new()

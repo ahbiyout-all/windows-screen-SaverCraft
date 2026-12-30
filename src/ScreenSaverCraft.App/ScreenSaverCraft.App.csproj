@@ -15,10 +15,10 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <Authors>AhBiYout</Authors>
     <Company>(주)청운정보시스템</Company>
-    <Product>Windows Screen SaverCraft</Product>
-    <AssemblyTitle>Windows Screen SaverCraft</AssemblyTitle>
+    <Product>AhBiYout Screen SaverCraft</Product>
+    <AssemblyTitle>AhBiYout Screen SaverCraft</AssemblyTitle>
     <Copyright>Copyright © 2026 AhBiYout. All rights reserved.</Copyright>
-    <Description>Windows Screen SaverCraft - 화면보호기 제작 도구</Description>
+    <Description>AhBiYout Screen SaverCraft - 화면보호기 제작 도구</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
 

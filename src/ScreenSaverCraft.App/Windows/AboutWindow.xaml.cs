@@ -23,7 +23,7 @@ public partial class AboutWindow : Window
         }
         catch (System.Exception ex)
         {
-            MessageBox.Show($"브라우저를 열 수 없습니다: {ex.Message}", "Windows Screen SaverCraft",
+            MessageBox.Show($"브라우저를 열 수 없습니다: {ex.Message}", "AhBiYout Screen SaverCraft",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         e.Handled = true;

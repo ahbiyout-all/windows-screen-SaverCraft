@@ -67,7 +67,7 @@ public partial class PlaylistWindow : Window
         if (!int.TryParse(IntervalBox.Text.Trim(), out var seconds) || seconds is < 5 or > 3600)
         {
             MessageBox.Show("전환 간격은 5~3600초 사이의 숫자로 입력해 주세요.",
-                "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
             IntervalBox.Focus();
             return;
         }

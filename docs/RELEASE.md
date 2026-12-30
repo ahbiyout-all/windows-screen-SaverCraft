@@ -27,12 +27,12 @@ Semantic Versioning 2.0.0 규칙은 [VERSIONING.md](VERSIONING.md)를 따릅니�
 
 ```powershell
 # 컴파일과 단위/스모크 검증
-dotnet build "Windows Screen SaverCraft.slnx" -c Release
+dotnet build "AhBiYout Screen SaverCraft.slnx" -c Release
 dotnet run --project tests/ScreenSaverCraft.SmokeTests -c Release
 
 # 설치 프로그램 생성 및 설치
 cmd.exe /c "build-installer.bat"
-Start-Process "installer\output\Windows Screen SaverCraft Setup.exe" -ArgumentList "/VERYSILENT","/CLOSEAPPLICATIONS","/NORESTART" -Wait
+Start-Process "installer\output\AhBiYout Screen SaverCraft Setup.exe" -ArgumentList "/VERYSILENT","/CLOSEAPPLICATIONS","/NORESTART" -Wait
 
 # 실제 사용 흐름 검증
 # Verify-Version.ps1은 설치된 EXE의 버전을 확인하므로 반드시 설치 후에 실행한다.
@@ -61,7 +61,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File tests\realuse\Verify-Uninstall.ps1
 - [ ] 등록 제거 시 `System32`의 선택한 등록본과(등록본이 적용돼 있었다면) 레지스트리 설정이 함께 정리됨
 - [ ] 화면보호기 레지스트리가 검증 전 백업한 값으로 복원됨 (경로·대기시간·활성 여부; `Mystify.scr`는 테스트 픽스처 예시)
 - [ ] 설치 제거 시 이 앱의 `.scr`(설치 폴더·화면 보호기 목록 등록본)만 해제되고 다른 화면보호기는 유지됨
-- [ ] `%LOCALAPPDATA%\Windows Screen SaverCraft\error.log`에 새 기록 없음
+- [ ] `%LOCALAPPDATA%\AhBiYout Screen SaverCraft\error.log`에 새 기록 없음
 - [ ] CHANGELOG와 `releases/vX.Y.Z.md`가 최종 코드와 일치
 - [ ] 패치노트의 검증 수치가 실제 실행 로그(`docs/self-review-log.md` 포함)와 일치하며 미실행 항목을 완료로 적지 않음
 - [ ] 실사용 검증이 실패하면 로그에 실패 항목 이름이 남아 자동 점검 요청 같은 외부 요인과 구분할 수 있음

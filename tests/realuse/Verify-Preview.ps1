@@ -81,7 +81,7 @@ function Get-Shot([System.Windows.Forms.Form]$form) {
 
 if (-not (Test-Path $ScreenSaver)) { throw "미리보기에 사용할 .scr이 없습니다: $ScreenSaver" }
 
-$logPath = Join-Path $env:LOCALAPPDATA 'Windows Screen SaverCraft\error.log'
+$logPath = Join-Path $env:LOCALAPPDATA 'AhBiYout Screen SaverCraft\error.log'
 $logBefore = if (Test-Path $logPath) { (Get-Item $logPath).LastWriteTime } else { $null }
 
 $form = [System.Windows.Forms.Form]::new()
@@ -143,7 +143,7 @@ try {
         [System.Windows.Automation.PropertyCondition]::new(
             [System.Windows.Automation.AutomationElement]::ProcessIdProperty, [int]$sProc.Id),
         [System.Windows.Automation.PropertyCondition]::new(
-            [System.Windows.Automation.AutomationElement]::NameProperty, 'Windows Screen SaverCraft'))
+            [System.Windows.Automation.AutomationElement]::NameProperty, 'AhBiYout Screen SaverCraft'))
     $sWindow = $null
     for ($i = 0; $i -lt 20 -and $null -eq $sWindow; $i++) {
         Start-Sleep -Milliseconds 250

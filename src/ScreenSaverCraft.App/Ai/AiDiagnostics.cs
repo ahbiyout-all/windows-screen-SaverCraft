@@ -17,7 +17,7 @@ internal static class AiDiagnostics
         var catalog = monitor.Catalog;
         var settings = monitor.Settings;
         var text = new StringBuilder();
-        text.AppendLine("Windows Screen SaverCraft — 무료 AI 진단 정보");
+        text.AppendLine("AhBiYout Screen SaverCraft — 무료 AI 진단 정보");
         text.AppendLine("생성 시각: " + DateTimeOffset.Now.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss"));
         text.AppendLine("앱 버전: " + typeof(AiDiagnostics).Assembly.GetName().Version);
         text.AppendLine("실행 환경: " + Environment.OSVersion + " / " + RuntimeInformation.FrameworkDescription);

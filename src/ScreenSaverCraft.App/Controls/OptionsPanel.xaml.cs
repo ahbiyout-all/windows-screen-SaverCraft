@@ -544,7 +544,7 @@ public partial class OptionsPanel : UserControl
             catch (Exception ex)
             {
                 MessageBox.Show($"이미지를 추가할 수 없습니다: {ex.Message}",
-                    "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         };
         removeButton.Click += (_, _) =>
@@ -596,7 +596,7 @@ public partial class OptionsPanel : UserControl
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show($"파일을 추가할 수 없습니다: {ex.Message}", "Windows Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show($"파일을 추가할 수 없습니다: {ex.Message}", "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
             }
             Notify();

@@ -28,7 +28,7 @@ PowerShell濡?Base64 ?앹꽦(濡쒖뺄?먯꽌留??ㅽ뻾, 寃곌낵瑜??뚯씪/�
 ## 3. CI ?숈옉 (.github/workflows/release.yml)
 
 - Build installer ?? WINDOWS_CERT_BASE64? WINDOWS_CERT_PASSWORD媛 **????* 鍮꾩뼱 ?덉? ?딆쓣 ?뚮쭔 Code sign (optional) ?④퀎媛 ?ㅽ뻾?⑸땲??
-- ?쒕챸 ??? publish/Windows Screen SaverCraft.exe, publish/Windows Screen SaverCraft.scr, installer/output/Windows Screen SaverCraft Setup.exe
+- ?쒕챸 ??? publish/AhBiYout Screen SaverCraft.exe, publish/AhBiYout Screen SaverCraft.scr, installer/output/AhBiYout Screen SaverCraft Setup.exe
 - ?쒕챸 諛⑹떇: signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 ...
 - ?쒕챸 ???숈씪 ?뚯씪??由대━???먯궛?쇰줈 ?⑦궎吏??낅줈?쒗빀?덈떎.
 - ?몄쬆???뚯씪? ?щ꼫 ?꾩떆 寃쎈줈?먮쭔 ?앹꽦?섍퀬 ?④퀎 醫낅즺 ????젣?⑸땲??
@@ -39,8 +39,8 @@ PowerShell濡?Base64 ?앹꽦(濡쒖뺄?먯꽌留??ㅽ뻾, 寃곌낵瑜??뚯씪/�
 
 `powershell
 $signtool = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1).FullName
-& $signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f .\codesign.pfx /p "<PASSWORD>" ".\publish\Windows Screen SaverCraft.scr"
-& $signtool verify /pa ".\publish\Windows Screen SaverCraft.scr"
+& $signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f .\codesign.pfx /p "<PASSWORD>" ".\publish\AhBiYout Screen SaverCraft.scr"
+& $signtool verify /pa ".\publish\AhBiYout Screen SaverCraft.scr"
 `
 
 ## 5. 蹂댁븞 二쇱쓽

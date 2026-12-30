@@ -9,6 +9,8 @@ internal static class RuntimeProjectLoader
 
     public static ScreenSaverProject Load()
     {
+        ProjectStore.EnsureLegacyDataMigrated();
+
         var packed = ScrPacker.ReadEmbeddedPackage();
         if (packed is not null)
         {
@@ -20,9 +22,15 @@ internal static class RuntimeProjectLoader
             }
         }
 
-        if (File.Exists(ActiveProjectPath))
+        var activePath = ActiveProjectPath;
+        if (!File.Exists(activePath))
         {
-            try { return ProjectStore.Load(ActiveProjectPath); }
+            var legacyActive = Path.Combine(ProjectStore.LegacyAppDataRoot, "active.ssproj");
+            if (File.Exists(legacyActive)) activePath = legacyActive;
+        }
+        if (File.Exists(activePath))
+        {
+            try { return ProjectStore.Load(activePath); }
             catch (Exception ex)
             {
                 App.LogError(new InvalidDataException("활성 프로젝트를 읽을 수 없습니다.", ex));

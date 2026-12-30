@@ -22,10 +22,10 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Restore
-        run: dotnet restore "Windows Screen SaverCraft.slnx"
+        run: dotnet restore "AhBiYout Screen SaverCraft.slnx"
 
       - name: Build (Release)
-        run: dotnet build "Windows Screen SaverCraft.slnx" -c Release --no-restore
+        run: dotnet build "AhBiYout Screen SaverCraft.slnx" -c Release --no-restore
 
       - name: Smoke tests
         run: dotnet run --project "tests/ScreenSaverCraft.SmokeTests/ScreenSaverCraft.SmokeTests.csproj" -c Release --no-build

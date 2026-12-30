@@ -155,7 +155,7 @@ foreach ($stale in @($projectPath, $exportPath)) {
     if (Test-Path $stale) { Remove-Item $stale -Force }
 }
 # 이 테스트가 저장한 active.ssproj로 사용자의 기본 프로젝트가 바뀌지 않도록 백업한다.
-$activeProject = Join-Path (Join-Path $env:LOCALAPPDATA 'Windows Screen SaverCraft') 'active.ssproj'
+$activeProject = Join-Path (Join-Path $env:LOCALAPPDATA 'AhBiYout Screen SaverCraft') 'active.ssproj'
 $activeBackup = Join-Path $WorkDir 'active.ssproj.bak'
 $hadActive = Test-Path $activeProject
 if ($hadActive) { Copy-Item $activeProject $activeBackup -Force }
@@ -167,7 +167,10 @@ try {
     Ensure-Asset 'https://media.giphy.com/media/3o7btPCcdNniyf0ArS/giphy.gif' $gif 'GIF8' 0
     Check ((Test-Path $mp4) -and (Test-Path $gif)) '실제 MP4/GIF 자산 준비'
 
-    $exe = Join-Path $env:LOCALAPPDATA 'Programs\Windows Screen SaverCraft\Windows Screen SaverCraft.exe'
+    $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{A7D4E1C3-5B82-4F19-9C6D-3E8B1A2F7C40}_is1'
+    $installLoc = if (Test-Path $uninstallKey) { (Get-ItemProperty -Path $uninstallKey -Name InstallLocation -ErrorAction SilentlyContinue).InstallLocation } else { $null }
+    $installDir = if ($installLoc) { ([string]$installLoc).TrimEnd('\') } else { Join-Path $env:LOCALAPPDATA 'Programs\AhBiYout Screen SaverCraft' }
+    $exe = Join-Path $installDir 'AhBiYout Screen SaverCraft.exe'
     $proc = Start-Process -FilePath $exe -PassThru
     try {
         Start-Sleep -Seconds 4
@@ -246,7 +249,7 @@ try {
             }
             finally { $fs.Dispose() }
 
-            $logPath = Join-Path $env:LOCALAPPDATA 'Windows Screen SaverCraft\error.log'
+            $logPath = Join-Path $env:LOCALAPPDATA 'AhBiYout Screen SaverCraft\error.log'
             $before = if (Test-Path $logPath) { (Get-Item $logPath).LastWriteTime } else { $null }
             $psi = [Diagnostics.ProcessStartInfo]::new($exportPath)
             $psi.Arguments = '/s'

@@ -43,7 +43,7 @@ internal static class PresetProjectGenerator
         options.Speed = palette.Speed;
         options.Text = request.CustomText is { Length: > 0 } custom
             ? CleanText(custom)
-            : "Windows Screen SaverCraft";
+            : "AhBiYout Screen SaverCraft";
 
         switch (template)
         {
@@ -191,6 +191,6 @@ internal static class PresetProjectGenerator
             count++;
         }
         var clean = builder.ToString().Trim();
-        return clean.Length == 0 ? "Windows Screen SaverCraft" : clean;
+        return clean.Length == 0 ? "AhBiYout Screen SaverCraft" : clean;
     }
 }

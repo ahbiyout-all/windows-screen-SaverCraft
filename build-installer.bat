@@ -1,19 +1,19 @@
 @echo off
 chcp 65001 >nul
 setlocal EnableExtensions EnableDelayedExpansion
-title Windows Screen SaverCraft - Installer Build
+title AhBiYout Screen SaverCraft - Installer Build
 
 set "ROOT=%~dp0"
 if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
 set "APP_PROJECT=%ROOT%\src\ScreenSaverCraft.App\ScreenSaverCraft.App.csproj"
 set "SMOKE_PROJECT=%ROOT%\tests\ScreenSaverCraft.SmokeTests\ScreenSaverCraft.SmokeTests.csproj"
 set "PUBLISH_DIR=%ROOT%\publish"
-set "ISS=%ROOT%\installer\Windows Screen SaverCraft.iss"
+set "ISS=%ROOT%\installer\AhBiYout Screen SaverCraft.iss"
 set "OUTPUT_DIR=%ROOT%\installer\output"
 set "VERSION_FILE=%ROOT%\VERSION"
 
 echo.
-echo === Windows Screen SaverCraft installer build ===
+echo === AhBiYout Screen SaverCraft installer build ===
 echo.
 
 set "APP_VERSION="
@@ -34,20 +34,20 @@ if errorlevel 1 goto :fail
 
 echo [2/6] Prepare desktop EXE and screensaver SCR...
 if exist "%PUBLISH_DIR%\ScreenSaverCraft.App.exe" (
-    copy /Y "%PUBLISH_DIR%\ScreenSaverCraft.App.exe" "%PUBLISH_DIR%\Windows Screen SaverCraft.exe" >nul
-    copy /Y "%PUBLISH_DIR%\ScreenSaverCraft.App.exe" "%PUBLISH_DIR%\Windows Screen SaverCraft.scr" >nul
+    copy /Y "%PUBLISH_DIR%\ScreenSaverCraft.App.exe" "%PUBLISH_DIR%\AhBiYout Screen SaverCraft.exe" >nul
+    copy /Y "%PUBLISH_DIR%\ScreenSaverCraft.App.exe" "%PUBLISH_DIR%\AhBiYout Screen SaverCraft.scr" >nul
     del /Q "%PUBLISH_DIR%\ScreenSaverCraft.App.exe"
 ) else (
-    if not exist "%PUBLISH_DIR%\Windows Screen SaverCraft.scr" goto :no_runtime
-    copy /Y "%PUBLISH_DIR%\Windows Screen SaverCraft.scr" "%PUBLISH_DIR%\Windows Screen SaverCraft.exe" >nul
+    if not exist "%PUBLISH_DIR%\AhBiYout Screen SaverCraft.scr" goto :no_runtime
+    copy /Y "%PUBLISH_DIR%\AhBiYout Screen SaverCraft.scr" "%PUBLISH_DIR%\AhBiYout Screen SaverCraft.exe" >nul
 )
-if not exist "%PUBLISH_DIR%\Windows Screen SaverCraft.exe" goto :no_runtime
-if not exist "%PUBLISH_DIR%\Windows Screen SaverCraft.scr" goto :no_runtime
+if not exist "%PUBLISH_DIR%\AhBiYout Screen SaverCraft.exe" goto :no_runtime
+if not exist "%PUBLISH_DIR%\AhBiYout Screen SaverCraft.scr" goto :no_runtime
 
 echo [3/6] Generate installer icon...
-dotnet run --project "%SMOKE_PROJECT%" -c Release -- --create-icon "%PUBLISH_DIR%\Windows Screen SaverCraft.ico"
+dotnet run --project "%SMOKE_PROJECT%" -c Release -- --create-icon "%PUBLISH_DIR%\AhBiYout Screen SaverCraft.ico"
 if errorlevel 1 goto :fail
-if not exist "%PUBLISH_DIR%\Windows Screen SaverCraft.ico" goto :no_icon
+if not exist "%PUBLISH_DIR%\AhBiYout Screen SaverCraft.ico" goto :no_icon
 
 echo [4/6] Copy sample projects and license...
 if exist "%PUBLISH_DIR%\samples" rmdir /S /Q "%PUBLISH_DIR%\samples"
@@ -86,7 +86,7 @@ echo [6/6] Compile installer...
 if errorlevel 1 goto :fail
 
 echo.
-echo Complete: %OUTPUT_DIR%\Windows Screen SaverCraft Setup.exe
+echo Complete: %OUTPUT_DIR%\AhBiYout Screen SaverCraft Setup.exe
 echo.
 endlocal
 exit /b 0

@@ -68,8 +68,11 @@ internal static class ScreensaverElevation
             var directory = Path.GetDirectoryName(processPath);
             if (!string.IsNullOrEmpty(directory))
             {
-                var exe = Path.Combine(directory, "Windows Screen SaverCraft.exe");
-                if (File.Exists(exe)) return exe;
+                foreach (var name in new[] { "AhBiYout Screen SaverCraft.exe", "Windows Screen SaverCraft.exe" })
+                {
+                    var exe = Path.Combine(directory, name);
+                    if (File.Exists(exe)) return exe;
+                }
             }
         }
         return processPath;

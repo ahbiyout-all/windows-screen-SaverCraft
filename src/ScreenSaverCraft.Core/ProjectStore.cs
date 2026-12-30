@@ -17,12 +17,94 @@ public static class ProjectStore
     private const long MaxTotalAssetBytes = 2L * 1024 * 1024 * 1024;
 
     public static string AppDataRoot => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AhBiYout Screen SaverCraft");
+
+    /// <summary>1.43.1 이하(구 명칭)가 설정·미디어를 저장하던 폴더.</summary>
+    public static string LegacyAppDataRoot => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Windows Screen SaverCraft");
 
     public static string MediaDirectory => Path.Combine(AppDataRoot, "Media");
 
+    private static int _legacyMigrationDone;
+
+    /// <summary>
+    /// 프로세스당 한 번만 구 명칭 데이터 폴더의 내용을 새 폴더로 비파괴 복사한다.
+    /// 이미 새 폴더에 있는 파일은 덮어쓰지 않고, 구 폴더는 지우지 않는다.
+    /// AppDataRoot getter 안에서는 호출하지 않아 재진입을 방지한다.
+    /// </summary>
+    public static void EnsureLegacyDataMigrated()
+    {
+        if (Interlocked.Exchange(ref _legacyMigrationDone, 1) != 0) return;
+        try { MigrateLegacyData(LegacyAppDataRoot, AppDataRoot); }
+        catch { /* 마이그레이션 실패가 앱 시작이나 프로젝트 저장을 막지 않게 한다. */ }
+    }
+
+    /// <summary>
+    /// legacyRoot 아래의 파일을 newRoot로 비파괴 복사하고 복사한 파일 수를 돌려준다.
+    /// 대상에 이미 있는 파일은 건너뛰며, 원본 파일은 삭제하지 않는다. 테스트할 수 있게 경로를 인자로 받는다.
+    /// </summary>
+    public static int MigrateLegacyData(string? legacyRoot, string? newRoot)
+    {
+        if (string.IsNullOrWhiteSpace(legacyRoot) || string.IsNullOrWhiteSpace(newRoot)) return 0;
+        string legacyFull, newFull;
+        try
+        {
+            legacyFull = Path.GetFullPath(legacyRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            newFull = Path.GetFullPath(newRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        }
+        catch { return 0; }
+
+        var separator = Path.DirectorySeparatorChar;
+        if (string.Equals(legacyFull, newFull, StringComparison.OrdinalIgnoreCase) ||
+            newFull.StartsWith(legacyFull + separator, StringComparison.OrdinalIgnoreCase))
+            return 0;
+        if (!Directory.Exists(legacyFull)) return 0;
+
+        string[] files;
+        try
+        {
+            files = Directory.EnumerateFiles(legacyFull, "*", new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                IgnoreInaccessible = true
+            }).ToArray();
+        }
+        catch
+        {
+            return 0;
+        }
+
+        var copied = 0;
+        foreach (var source in files)
+        {
+            try
+            {
+                var fileName = Path.GetFileName(source);
+                if (fileName.Equals("error.log", StringComparison.OrdinalIgnoreCase) ||
+                    fileName.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) ||
+                    fileName.EndsWith(".bak", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var relative = Path.GetRelativePath(legacyFull, source);
+                var target = Path.Combine(newFull, relative);
+                if (File.Exists(target)) continue;
+
+                var targetDirectory = Path.GetDirectoryName(target);
+                if (!string.IsNullOrEmpty(targetDirectory)) Directory.CreateDirectory(targetDirectory);
+                File.Copy(source, target, overwrite: false);
+                copied++;
+            }
+            catch
+            {
+                // 잠긴 파일이나 권한 오류는 건너뛰고 나머지 파일의 복사를 계속한다.
+            }
+        }
+        return copied;
+    }
+
     public static void EnsureDirectories()
     {
+        EnsureLegacyDataMigrated();
         Directory.CreateDirectory(AppDataRoot);
         Directory.CreateDirectory(MediaDirectory);
     }
@@ -42,8 +124,12 @@ public static class ProjectStore
     public static string? ResolveMedia(string? assetName)
     {
         if (string.IsNullOrWhiteSpace(assetName)) return null;
-        var path = Path.Combine(MediaDirectory, Path.GetFileName(assetName));
-        return File.Exists(path) ? path : null;
+        var name = Path.GetFileName(assetName);
+        var path = Path.Combine(MediaDirectory, name);
+        if (File.Exists(path)) return path;
+        // 마이그레이션 중 복사가 실패한 자산도 구 미디어 폴더에서 바로 찾는다.
+        var legacyPath = Path.Combine(LegacyAppDataRoot, "Media", name);
+        return File.Exists(legacyPath) ? legacyPath : null;
     }
 
     /// <summary>
@@ -266,7 +352,7 @@ public static class ProjectStore
         using var stream = File.OpenRead(filePath);
         using var zip = new ZipArchive(stream, ZipArchiveMode.Read);
         var configEntry = zip.GetEntry(ConfigEntry)
-            ?? throw new InvalidDataException("올바른 Windows Screen SaverCraft 프로젝트 파일이 아닙니다.");
+            ?? throw new InvalidDataException("올바른 AhBiYout Screen SaverCraft 프로젝트 파일이 아닙니다.");
         if (configEntry.Length > MaxConfigBytes) throw new InvalidDataException("프로젝트 설정 파일이 너무 큽니다.");
         string json;
         using (var configStream = configEntry.Open())
