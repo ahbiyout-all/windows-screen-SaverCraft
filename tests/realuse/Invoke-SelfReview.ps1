@@ -797,6 +797,37 @@ function Test-StaticInvariants {
             (Read-Text 'src\ScreenSaverCraft.App\Windows\EditorWindow.xaml.cs') -match 'DownloadAsync') '자동 확인·업데이트 다운로드'
     Assert ($smokeCode -match '업데이트 버전 비교' -and $smokeCode -match '업데이트 릴리스 자산 선택' -and
             $smokeCode -match '업데이트 SHA-256 불일치 거부') '업데이트 확인·검증 스모크'
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\App.xaml.cs') -match 'EditorMutexName' -and
+            (Read-Text 'src\ScreenSaverCraft.App\App.xaml.cs') -match 'EventWaitHandle' -and
+            (Read-Text 'src\ScreenSaverCraft.App\App.xaml.cs') -match 'TryEnterEditorSingleInstance' -and
+            (Read-Text 'src\ScreenSaverCraft.App\App.xaml.cs') -match 'MainWindow = editor') `
+        '편집기 단일 인스턴스 가드·기존 창 활성화'
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Update\UpdateService.cs') -match 'BuildUpdateLauncherScript' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Update\UpdateService.cs') -match 'AppendUpdateLog' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Update\UpdateService.cs') -match 'run-update\.ps1' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Update\UpdateService.cs') -match '/LOG=') `
+        '업데이트 설치 로그·실패 시 자동 재실행 스크립트'
+    Assert ((Read-Text 'src\ScreenSaverCraft.Core\ProjectStore.cs') -match 'BackupExtension' -and
+            (Read-Text 'src\ScreenSaverCraft.Core\ProjectStore.cs') -match 'LoadCore\(backup\)') `
+        '프로젝트 저장 백업(.bak)·손상 시 자동 폴백'
+    Assert ((Read-Text 'src\ScreenSaverCraft.Core\SaverOptions.cs') -match 'BackgroundMusicVolume' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Controls\SaverView.xaml.cs') -match 'ConfigureBgmLayer' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Controls\SaverView.xaml.cs') -match 'MediaPlayer') `
+        '슬라이드·영상 배경 음악 옵션·재생'
+    Assert ((Read-Text 'installer\AhBiYout Screen SaverCraft.iss') -match 'Name: "english"' -and
+            (Read-Text 'installer\AhBiYout Screen SaverCraft.iss') -match '\[CustomMessages\]' -and
+            (Read-Text 'installer\AhBiYout Screen SaverCraft.iss') -match '\{cm:SettingsShortcut\}') `
+        'Inno 설치 스크립트 한국어·영어 언어 및 사용자 메시지'
+    Assert ($smokeCode -match '손상된 프로젝트는 \.bak 자동 폴백으로 복구' -and
+            $smokeCode -match '배경 음악 옵션 프로젝트 저장·로드 왕복' -and
+            $smokeCode -match '업데이트 실행 스크립트가 설치 대기·종료 코드 로그·앱 재실행을 포함' -and
+            $smokeCode -match 'KO/EN 리소스 키 일치·편집기 영문 번역 누락 없음') `
+        '백업 복구·배경 음악·업데이트 스크립트·다국어 스모크'
+    Assert ((Read-Text 'src\ScreenSaverCraft.App\Rendering\RenderEngine.cs') -match '_matrixGlyphs' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Rendering\RenderEngine.cs') -match 'PlanetCloudLayout' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Rendering\FrameEffects.cs') -match 'divisor' -and
+            (Read-Text 'src\ScreenSaverCraft.App\Rendering\FrameEffects.cs') -match 'EffectiveOverlayScale') `
+        '매트릭스 글리프 캐시·행성 레이아웃/할당 감소·4K 후처리 적응'
 
     Assert ($options -match 'ClockMode' -and $options -match 'ClockSpanMinutes' -and
             $options -match 'ClockExtraZones') '시계 모드·시간대 옵션'

@@ -2,7 +2,7 @@ using ScreenSaverCraft.Core;
 
 namespace ScreenSaverCraft.App.Options;
 
-internal enum FieldType { Integer, Number, Color, Text, Font, Boolean, Select, MediaList, ImageAsset }
+internal enum FieldType { Integer, Number, Color, Text, Font, Boolean, Select, MediaList, ImageAsset, AudioAsset }
 
 internal sealed record SelectItem(string Value, string Label);
 
@@ -164,7 +164,10 @@ internal static class OptionSchema
                         new SelectItem("contain", "비율 유지"), new SelectItem("cover", "화면 채움"),
                         new SelectItem("stretch", "늘리기")
                     ]),
-                    new("Loop", "반복", FieldType.Boolean)
+                    new("Loop", "반복", FieldType.Boolean),
+                    new("BackgroundMusic", "배경 음악", FieldType.AudioAsset, Hint: "슬라이드 위에 재생할 음악 파일"),
+                    new("BackgroundMusicVolume", "배경 음악 볼륨", FieldType.Number, 0, 1, 0.05),
+                    new("BackgroundMusicLoop", "배경 음악 반복", FieldType.Boolean)
                 ]);
                 break;
             case Templates.Video:
@@ -172,6 +175,9 @@ internal static class OptionSchema
                 [
                     new("MediaFiles", "영상 / GIF", FieldType.MediaList),
                     new("Mute", "음소거", FieldType.Boolean),
+                    new("BackgroundMusic", "배경 음악", FieldType.AudioAsset, Hint: "영상 위에 재생할 음악 파일"),
+                    new("BackgroundMusicVolume", "배경 음악 볼륨", FieldType.Number, 0, 1, 0.05),
+                    new("BackgroundMusicLoop", "배경 음악 반복", FieldType.Boolean),
                     new("PlaybackRate", "재생 속도", FieldType.Number, 0.25, 3, 0.25),
                     new("BlurBackground", "배경 블러", FieldType.Boolean),
                     new("Shuffle", "셔플", FieldType.Boolean),

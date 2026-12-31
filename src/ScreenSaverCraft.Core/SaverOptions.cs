@@ -138,6 +138,11 @@ public sealed class SaverOptions
     public double GifFps { get; set; } = 0; // 0: 원본 프레임레이트 사용
     public List<string> MediaFiles { get; set; } = [];
 
+    // 슬라이드·영상 배경 음악 (내부 자산 파일 이름만 저장, 비어 있으면 재생하지 않음)
+    public string BackgroundMusic { get; set; } = "";
+    public double BackgroundMusicVolume { get; set; } = 0.5; // 0~1
+    public bool BackgroundMusicLoop { get; set; } = true;
+
     // 별빛 고도화
     public bool Nebula { get; set; } = true;
     public double Twinkle { get; set; } = 0.6;

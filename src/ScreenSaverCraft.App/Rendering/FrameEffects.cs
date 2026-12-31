@@ -162,8 +162,10 @@ internal sealed class FrameEffects : IDisposable
     private void DrawBloom(double amount)
     {
         if (_display is null || _displayCanvas is null) return;
-        var bw = Math.Max(1, _display.Width / 4);
-        var bh = Math.Max(1, _display.Height / 4);
+        // 4K 이상에서는 블룸을 1/8 해상도에서 계산해도 흐림 결과가 충분히 부드럽고 비용이 크게 줄어든다.
+        var divisor = _display.Width >= 3200 || _display.Height >= 1800 ? 8 : 4;
+        var bw = Math.Max(1, _display.Width / divisor);
+        var bh = Math.Max(1, _display.Height / divisor);
         if (_bloom is null || _bloom.Width != bw || _bloom.Height != bh)
         {
             _bloomCanvas?.Dispose();
@@ -196,10 +198,14 @@ internal sealed class FrameEffects : IDisposable
             new SKSamplingOptions(SKFilterMode.Nearest), paint);
     }
 
+    private int EffectiveOverlayScale() =>
+        _scene is not null && (_scene.Width >= 3200 || _scene.Height >= 1800) ? 4 : OverlayScale;
+
     private void EnsureVignette(double amount)
     {
-        var overlayWidth = Math.Max(1, _scene!.Width / OverlayScale);
-        var overlayHeight = Math.Max(1, _scene.Height / OverlayScale);
+        var scale = EffectiveOverlayScale();
+        var overlayWidth = Math.Max(1, _scene!.Width / scale);
+        var overlayHeight = Math.Max(1, _scene.Height / scale);
         if (_vignette is not null && Math.Abs(_vignetteAmount - amount) < 0.001 &&
             _overlayWidth == overlayWidth && _overlayHeight == overlayHeight) return;
         _vignetteAmount = amount;
@@ -226,8 +232,9 @@ internal sealed class FrameEffects : IDisposable
     {
         // 슬라이더를 조금 움직일 때마다 4장을 다시 굽지 않도록 0.05 단위로 양자화한다.
         var quantized = Math.Round(Math.Clamp(amount, 0, 1) * 20) / 20;
-        var overlayWidth = Math.Max(1, _scene!.Width / OverlayScale);
-        var overlayHeight = Math.Max(1, _scene.Height / OverlayScale);
+        var scale = EffectiveOverlayScale();
+        var overlayWidth = Math.Max(1, _scene!.Width / scale);
+        var overlayHeight = Math.Max(1, _scene.Height / scale);
         if (Math.Abs(_grainAmount - quantized) < 0.001 && _grainFrames[0] is not null &&
             _overlayWidth == overlayWidth && _overlayHeight == overlayHeight) return;
         _grainAmount = quantized;

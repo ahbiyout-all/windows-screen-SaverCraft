@@ -14,7 +14,8 @@ internal static class OptionRandomizer
 {
     private static readonly HashSet<string> PreservedKeys = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Text", "FontFamilyName", "MediaFiles", "LockOnExit", "MaxFps", "WatermarkText", "WatermarkImage"
+        "Text", "FontFamilyName", "MediaFiles", "LockOnExit", "MaxFps", "WatermarkText", "WatermarkImage",
+        "BackgroundMusic", "BackgroundMusicVolume", "BackgroundMusicLoop"
     };
 
     private static readonly HashSet<string> NoExclusions = new(StringComparer.OrdinalIgnoreCase);

@@ -1,5 +1,6 @@
 using ScreenSaverCraft.App.Ai;
 using ScreenSaverCraft.App.Options;
+using ScreenSaverCraft.App.Resources;
 using ScreenSaverCraft.App.Themes;
 using ScreenSaverCraft.Core;
 using Microsoft.Win32;
@@ -116,6 +117,9 @@ public partial class OptionsPanel : UserControl
                     break;
                 case FieldType.ImageAsset:
                     FieldsPanel.Children.Add(CreateImageAssetField(field));
+                    break;
+                case FieldType.AudioAsset:
+                    FieldsPanel.Children.Add(CreateAudioAssetField(field));
                     break;
                 case FieldType.MediaList:
                     FieldsPanel.Children.Add(CreateMediaList(field));
@@ -563,6 +567,60 @@ public partial class OptionsPanel : UserControl
         DockPanel.SetDock(removeButton, Dock.Right);
         panel.Children.Add(preview);
         DockPanel.SetDock(preview, Dock.Right);
+        panel.Children.Add(text);
+        return panel;
+    }
+
+    private UIElement CreateAudioAssetField(OptionField field)
+    {
+        var text = new TextBox
+        {
+            Text = (Get(field.Key) ?? Default(field.Key))?.ToString() ?? string.Empty,
+            IsReadOnly = true,
+            ToolTip = field.Hint
+        };
+        AutomationProperties.SetAutomationId(text, "Option" + field.Key);
+        AutomationProperties.SetName(text, field.Label);
+
+        var selectButton = new Button { Content = LocalizationManager.GetString("Common.Pick"), Width = 50, Margin = new Thickness(4, 0, 0, 0) };
+        AutomationProperties.SetAutomationId(selectButton, "Option" + field.Key + "Button");
+        AutomationProperties.SetName(selectButton, string.Format(LocalizationManager.GetString("Options.SelectTip"), field.Label));
+        var removeButton = new Button { Content = LocalizationManager.GetString("Common.Remove"), Width = 50, Margin = new Thickness(4, 0, 0, 0) };
+        AutomationProperties.SetAutomationId(removeButton, "Option" + field.Key + "RemoveButton");
+        AutomationProperties.SetName(removeButton, string.Format(LocalizationManager.GetString("Options.RemoveTip"), field.Label));
+
+        selectButton.Click += (_, _) =>
+        {
+            var dialog = new OpenFileDialog
+            {
+                Filter = LocalizationManager.GetString("Options.AudioFilter")
+            };
+            if (dialog.ShowDialog() != true) return;
+            try
+            {
+                var asset = ProjectStore.ImportMedia(dialog.FileName);
+                text.Text = asset;
+                Set(field.Key, asset);
+                MediaChanged?.Invoke();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(string.Format(LocalizationManager.GetString("Options.AudioAddFailed"), ex.Message),
+                    "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        };
+        removeButton.Click += (_, _) =>
+        {
+            text.Text = string.Empty;
+            Set(field.Key, string.Empty);
+            MediaChanged?.Invoke();
+        };
+
+        var panel = new DockPanel();
+        panel.Children.Add(selectButton);
+        DockPanel.SetDock(selectButton, Dock.Right);
+        panel.Children.Add(removeButton);
+        DockPanel.SetDock(removeButton, Dock.Right);
         panel.Children.Add(text);
         return panel;
     }

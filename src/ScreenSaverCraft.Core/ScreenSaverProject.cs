@@ -170,6 +170,8 @@ public sealed class ScreenSaverProject
             foreach (var asset in current) yield return asset;
         if (!string.IsNullOrWhiteSpace(Options?.WatermarkImage))
             yield return Options.WatermarkImage;
+        if (!string.IsNullOrWhiteSpace(Options?.BackgroundMusic))
+            yield return Options.BackgroundMusic;
 
         if (TemplateOptions is not null)
             foreach (var snapshot in TemplateOptions.Values)
@@ -178,6 +180,8 @@ public sealed class ScreenSaverProject
                     foreach (var asset in files) yield return asset;
                 if (!string.IsNullOrWhiteSpace(snapshot?.WatermarkImage))
                     yield return snapshot.WatermarkImage;
+                if (!string.IsNullOrWhiteSpace(snapshot?.BackgroundMusic))
+                    yield return snapshot.BackgroundMusic;
             }
 
         if (MonitorOptions is not null)
@@ -187,6 +191,8 @@ public sealed class ScreenSaverProject
                     foreach (var asset in files) yield return asset;
                 if (!string.IsNullOrWhiteSpace(snapshot?.WatermarkImage))
                     yield return snapshot.WatermarkImage;
+                if (!string.IsNullOrWhiteSpace(snapshot?.BackgroundMusic))
+                    yield return snapshot.BackgroundMusic;
             }
     }
 

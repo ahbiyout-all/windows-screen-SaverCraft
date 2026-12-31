@@ -81,6 +81,23 @@ internal sealed class RenderEngine : IDisposable
     private readonly List<ProjectedScreen> _projectedPoints = [];
     private readonly Dictionary<string, SKTypeface?> _fonts = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<char, SKTypeface?> _fallbackFonts = [];
+    private string _matrixGlyphSource = string.Empty;
+    private string[] _matrixGlyphs = [];
+    private readonly SKPathBuilder _planetBandBuilder = new();
+    private static readonly double[] PlanetCloudLayout = BuildPlanetCloudLayout();
+
+    private static double[] BuildPlanetCloudLayout()
+    {
+        var rng = new Random(0x504C414E); // PLAN
+        var layout = new double[6 * 3];
+        for (var i = 0; i < 6; i++)
+        {
+            layout[i * 3] = 0.15 + 0.7 * rng.NextDouble();
+            layout[i * 3 + 1] = 0.15 + 0.7 * rng.NextDouble();
+            layout[i * 3 + 2] = 0.18 + 0.12 * rng.NextDouble();
+        }
+        return layout;
+    }
 
     private sealed class Star { public double X, Y, Z; }
     private sealed class Bubble
@@ -210,6 +227,7 @@ internal sealed class RenderEngine : IDisposable
     /// <summary>창이 닫힐 때 캐시된 SkiaSharp 리소스를 즉시 해제한다. 해제 후에도 Reset하면 다시 사용할 수 있다.</summary>
     public void Dispose()
     {
+        _planetBandBuilder.Dispose();
         _auroraLayer?.Dispose();
         _auroraLayer = null;
         _background?.Dispose();
@@ -740,6 +758,13 @@ internal sealed class RenderEngine : IDisposable
         var cell = Math.Max(8, (int)Math.Round(o.Size * 2 * _scale));
         var rows = h / cell + 3;
         var chars = string.IsNullOrEmpty(o.MatrixCharacters) ? "01" : o.MatrixCharacters;
+        if (!string.Equals(_matrixGlyphSource, chars, StringComparison.Ordinal))
+        {
+            _matrixGlyphSource = chars;
+            _matrixGlyphs = new string[chars.Length];
+            for (var i = 0; i < chars.Length; i++) _matrixGlyphs[i] = chars.Substring(i, 1);
+        }
+        var glyphs = _matrixGlyphs;
         var tail = Math.Max(3, Math.Min(rows, (int)(12 * o.Spread)));
         var textBackground = ParseColor(o.BackgroundColor, SKColors.Black);
         var primary = EnsureTextContrast(ParseColor(o.PrimaryColor, SKColors.White), textBackground);
@@ -771,7 +796,7 @@ internal sealed class RenderEngine : IDisposable
                 if (row < 0 || row > rows) continue;
                 var index = (int)(column.Index * 17 + row * 7 + k * 3 + tick +
                     (glitch ? glitchTick : 0) + mutationTick * o.MatrixMutation) % chars.Length;
-                var text = chars[index].ToString();
+                var text = glyphs[index];
                 if (k == 0 && blur is not null)
                 {
                     DrawTextWithFallback(canvas, text, x, row * cell, SKTextAlign.Left, font, glowPaint);
@@ -2237,22 +2262,20 @@ internal sealed class RenderEngine : IDisposable
         if (cloud > 0.001)
         {
             var palette = ParsePalette(o.Palette, [ParseColor(o.SecondaryColor, SKColors.MediumPurple), ParseColor(o.PrimaryColor, SKColors.DodgerBlue), new SKColor(30, 10, 60)]);
-            var rng = new Random(0x504C414E); // PLAN
+            using var cloudPaint = new SKPaint { IsAntialias = true };
             for (var i = 0; i < 6; i++)
             {
-                var baseX = w * (0.15 + 0.7 * rng.NextDouble());
-                var baseY = h * (0.15 + 0.7 * rng.NextDouble());
+                var baseX = w * PlanetCloudLayout[i * 3];
+                var baseY = h * PlanetCloudLayout[i * 3 + 1];
                 var dx = (float)(baseX + Math.Sin(t * 0.08 + i) * w * 0.05);
                 var dy = (float)(baseY + Math.Cos(t * 0.06 + i * 1.3) * h * 0.04);
-                var r = (float)(Math.Min(w, h) * (0.18 + 0.12 * rng.NextDouble()));
+                var r = (float)(Math.Min(w, h) * PlanetCloudLayout[i * 3 + 2]);
                 var c = palette[i % palette.Length];
-                using var paint = new SKPaint
-                {
-                    IsAntialias = true,
-                    Shader = SKShader.CreateRadialGradient(new SKPoint(dx, dy), r,
-                        [WithAlpha(c, (byte)(40 + 80 * cloud)), SKColors.Transparent], SKShaderTileMode.Clamp)
-                };
-                canvas.DrawCircle(dx, dy, r, paint);
+                using var cloudShader = SKShader.CreateRadialGradient(new SKPoint(dx, dy), r,
+                    [WithAlpha(c, (byte)(40 + 80 * cloud)), SKColors.Transparent], SKShaderTileMode.Clamp);
+                cloudPaint.Shader = cloudShader;
+                canvas.DrawCircle(dx, dy, r, cloudPaint);
+                cloudPaint.Shader = null;
             }
         }
 
@@ -2299,6 +2322,7 @@ internal sealed class RenderEngine : IDisposable
 
         // Back moons (behind planet)
         var moonCount = Math.Clamp(o.PlanetMoons, 0, 4);
+        using var moonPaint = new SKPaint { IsAntialias = true };
         void DrawMoon(int i, bool back)
         {
             var orbitR = pr * (1.9f + i * 0.55f);
@@ -2310,18 +2334,41 @@ internal sealed class RenderEngine : IDisposable
             var my = cy + (float)(Math.Sin(t * speed + phase) * orbitR * tilt);
             var mr = pr * (0.08f + i * 0.015f);
             var moonColor = Lerp(secondary, SKColors.White, 0.5);
-            using var mp = new SKPaint
-            {
-                IsAntialias = true,
-                Shader = SKShader.CreateRadialGradient(new SKPoint(mx - mr * 0.3f, my - mr * 0.3f), mr * 1.8f,
-                    [Lerp(moonColor, SKColors.White, 0.4), moonColor, Lerp(moonColor, SKColors.Black, 0.6)],
-                    [0f, 0.4f, 1f], SKShaderTileMode.Clamp)
-            };
-            canvas.DrawCircle(mx, my, mr, mp);
+            using var moonShader = SKShader.CreateRadialGradient(
+                new SKPoint(mx - mr * 0.3f, my - mr * 0.3f), mr * 1.8f,
+                [Lerp(moonColor, SKColors.White, 0.4), moonColor, Lerp(moonColor, SKColors.Black, 0.6)],
+                [0f, 0.4f, 1f], SKShaderTileMode.Clamp);
+            moonPaint.Shader = moonShader;
+            canvas.DrawCircle(mx, my, mr, moonPaint);
+            moonPaint.Shader = null;
         }
         for (var i = 0; i < moonCount; i++) DrawMoon(i, true);
 
         // Back rings
+        using var ringBuilder = new SKPathBuilder();
+        using var ringPaint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Fill };
+        using var ringStroke = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1f };
+        void DrawRing(float inner, float outer, byte alpha, bool back)
+        {
+            var start = back ? 180f : 0f;
+            var sweep = 180f;
+            var outerRect = new SKRect(cx - outer, cy - outer * tilt, cx + outer, cy + outer * tilt);
+            var innerRect = new SKRect(cx - inner, cy - inner * tilt, cx + inner, cy + inner * tilt);
+            ringBuilder.Reset();
+            ringBuilder.AddArc(outerRect, start, sweep);
+            ringBuilder.ArcTo(innerRect, start + sweep, -sweep, false);
+            ringBuilder.Close();
+            using var ringPath = ringBuilder.Detach();
+            using var ringShader = SKShader.CreateLinearGradient(
+                new SKPoint(cx - outer, cy), new SKPoint(cx + outer, cy),
+                [WithAlpha(secondary, (byte)(alpha * 0.3)), WithAlpha(Lerp(secondary, SKColors.White, 0.4), alpha), WithAlpha(secondary, (byte)(alpha * 0.4))],
+                [0f, 0.5f, 1f], SKShaderTileMode.Clamp);
+            ringPaint.Shader = ringShader;
+            canvas.DrawPath(ringPath, ringPaint);
+            ringPaint.Shader = null;
+            ringStroke.Color = WithAlpha(secondary, (byte)(alpha * 0.5));
+            canvas.DrawOval(new SKRect(cx - outer, cy - outer * tilt, cx + outer, cy + outer * tilt), ringStroke);
+        }
         if (o.PlanetRings)
         {
             for (var i = 0; i < ringCount; i++)
@@ -2329,7 +2376,7 @@ internal sealed class RenderEngine : IDisposable
                 var inner = pr * (1.35f + i * 0.18f);
                 var outer = inner + pr * (0.1f + (i % 2 == 0 ? 0.05f : 0.02f));
                 var alpha = (byte)(110 - i * 10);
-                DrawRingHalf(canvas, cx, cy, inner, outer, tilt, secondary, alpha, true);
+                DrawRing(inner, outer, alpha, true);
             }
         }
 
@@ -2362,11 +2409,11 @@ internal sealed class RenderEngine : IDisposable
                 bandPaint.StrokeWidth = pr * 0.08f;
                 var bandColor = i % 2 == 0 ? Lerp(primary, SKColors.White, 0.18) : Lerp(primary, SKColors.Black, 0.18);
                 bandPaint.Color = WithAlpha(bandColor, 70);
-                using var pb = new SKPathBuilder();
-                pb.MoveTo(cx - bandW, yy + wobble);
-                pb.QuadTo(cx + (float)(Math.Sin(rot * 0.02 + i) * pr * 0.2), yy - pr * 0.06f + wobble, cx + bandW, yy + wobble);
-                using var path = pb.Detach();
-                canvas.DrawPath(path, bandPaint);
+                _planetBandBuilder.Reset();
+                _planetBandBuilder.MoveTo(cx - bandW, yy + wobble);
+                _planetBandBuilder.QuadTo(cx + (float)(Math.Sin(rot * 0.02 + i) * pr * 0.2), yy - pr * 0.06f + wobble, cx + bandW, yy + wobble);
+                using var bandPath = _planetBandBuilder.Detach();
+                canvas.DrawPath(bandPath, bandPaint);
             }
             using var shade = new SKPaint
             {
@@ -2387,7 +2434,7 @@ internal sealed class RenderEngine : IDisposable
                 var inner = pr * (1.35f + i * 0.18f);
                 var outer = inner + pr * (0.1f + (i % 2 == 0 ? 0.05f : 0.02f));
                 var alpha = (byte)(140 - i * 10);
-                DrawRingHalf(canvas, cx, cy, inner, outer, tilt, secondary, alpha, false);
+                DrawRing(inner, outer, alpha, false);
             }
         }
 
@@ -2396,31 +2443,6 @@ internal sealed class RenderEngine : IDisposable
     }
 
     private static float tiltSafe(double tilt) => (float)Math.Clamp(tilt, 0.1, 0.9);
-
-    private static void DrawRingHalf(SKCanvas canvas, float cx, float cy, float inner, float outer, float tilt,
-        SKColor color, byte alpha, bool back)
-    {
-        var start = back ? 180f : 0f;
-        var sweep = 180f;
-        var outerRect = new SKRect(cx - outer, cy - outer * tilt, cx + outer, cy + outer * tilt);
-        var innerRect = new SKRect(cx - inner, cy - inner * tilt, cx + inner, cy + inner * tilt);
-        using var pb = new SKPathBuilder();
-        pb.AddArc(outerRect, start, sweep);
-        pb.ArcTo(innerRect, start + sweep, -sweep, false);
-        pb.Close();
-        using var path = pb.Detach();
-        using var paint = new SKPaint
-        {
-            IsAntialias = true,
-            Style = SKPaintStyle.Fill,
-            Shader = SKShader.CreateLinearGradient(new SKPoint(cx - outer, cy), new SKPoint(cx + outer, cy),
-                [WithAlpha(color, (byte)(alpha * 0.3)), WithAlpha(Lerp(color, SKColors.White, 0.4), alpha), WithAlpha(color, (byte)(alpha * 0.4))],
-                [0f, 0.5f, 1f], SKShaderTileMode.Clamp)
-        };
-        canvas.DrawPath(path, paint);
-        using var stroke = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1f, Color = WithAlpha(color, (byte)(alpha * 0.5)) };
-        canvas.DrawOval(new SKRect(cx - outer, cy - outer * tilt, cx + outer, cy + outer * tilt), stroke);
-    }
     private void DrawAnalogClock(SKCanvas canvas, float cx, float cy, float radius,
         DateTime now, SaverOptions o, SKColor primary, SKColor secondary)
     {

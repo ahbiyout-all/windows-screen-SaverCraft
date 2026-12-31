@@ -3667,6 +3667,110 @@ try
           editorCsForBrand.Contains("Windows Screen SaverCraft.scr"),
         "시작 시 테마 로드 전 데이터 마이그레이션·런타임/관리자 권한 구 경로 폴백 배선");
 
+    // 32. v1.45.0: 프로젝트 백업 복구, 슬라이드·영상 배경 음악, 업데이트 재실행 스크립트, KO/EN·Inno 다국어
+    var backupPath = Path.Combine(work, "backup-case.ssproj");
+    var backupProject = ScreenSaverProject.CreateDefault(Templates.Starfield);
+    backupProject.Name = "백업 이전";
+    ProjectStore.Save(backupProject, backupPath);
+    Check(!File.Exists(backupPath + ProjectStore.BackupExtension), "첫 저장에는 백업 파일을 만들지 않음");
+    backupProject.Name = "백업 이후";
+    ProjectStore.Save(backupProject, backupPath);
+    Check(File.Exists(backupPath + ProjectStore.BackupExtension), "두 번째 저장은 직전 저장본을 .bak으로 보관");
+    File.WriteAllText(backupPath, "{ 손상된 JSON");
+    var recoveredBackup = ProjectStore.Load(backupPath);
+    Check(recoveredBackup.Name == "백업 이전", "손상된 프로젝트는 .bak 자동 폴백으로 복구");
+
+    var doubleBrokenPath = Path.Combine(work, "double-broken.ssproj");
+    ProjectStore.Save(ScreenSaverProject.CreateDefault(Templates.Snow), doubleBrokenPath);
+    File.WriteAllText(doubleBrokenPath, "broken");
+    File.WriteAllText(doubleBrokenPath + ProjectStore.BackupExtension, "also broken");
+    var brokenThrew = false;
+    try { ProjectStore.Load(doubleBrokenPath); }
+    catch (Exception) { brokenThrew = true; }
+    Check(brokenThrew, "원본과 .bak이 모두 손상되면 예외를 숨기지 않음");
+
+    var bgmProject = ScreenSaverProject.CreateDefault(Templates.Slideshow);
+    bgmProject.Options.BackgroundMusic = "bgm-track.mp3";
+    bgmProject.Options.BackgroundMusicVolume = 0.75;
+    bgmProject.Options.BackgroundMusicLoop = false;
+    Check(bgmProject.AllMediaFiles().Contains("bgm-track.mp3"), "배경 음악이 프로젝트 자산 목록에 포함됨");
+    Check(OptionSchema.For(Templates.Slideshow).Any(f => f.Key == "BackgroundMusic" && f.Type == FieldType.AudioAsset) &&
+          OptionSchema.For(Templates.Video).Any(f => f.Key == "BackgroundMusic" && f.Type == FieldType.AudioAsset) &&
+          OptionSchema.For(Templates.Starfield).All(f => f.Key != "BackgroundMusic"),
+        "슬라이드·영상 스키마에만 배경 음악 옵션 제공");
+    var bgmReloaded = SaverOptions.FromJson(bgmProject.Options.ToJson());
+    Check(bgmReloaded.BackgroundMusic == "bgm-track.mp3" &&
+          Math.Abs(bgmReloaded.BackgroundMusicVolume - 0.75) < 0.0001 &&
+          !bgmReloaded.BackgroundMusicLoop,
+        "배경 음악 옵션 JSON 왕복 유지");
+
+    var bgmPath = Path.Combine(work, "bgm.ssproj");
+    ProjectStore.Save(bgmProject, bgmPath);
+    var bgmLoaded = ProjectStore.Load(bgmPath);
+    Check(bgmLoaded.Options.BackgroundMusic == "bgm-track.mp3" &&
+          Math.Abs(bgmLoaded.Options.BackgroundMusicVolume - 0.75) < 0.0001 &&
+          !bgmLoaded.Options.BackgroundMusicLoop,
+        "배경 음악 옵션 프로젝트 저장·로드 왕복");
+
+    var hostileBgm = bgmProject.Options.Clone();
+    hostileBgm.BackgroundMusic = @"..\evil.mp3";
+    hostileBgm.BackgroundMusicVolume = -5;
+    var hostileBgmProject = ScreenSaverProject.CreateDefault(Templates.Slideshow);
+    hostileBgmProject.Options = hostileBgm;
+    var hostileBgmPath = Path.Combine(work, "hostile-bgm.ssproj");
+    ProjectStore.Save(hostileBgmProject, hostileBgmPath);
+    var hostileBgmLoaded = ProjectStore.Load(hostileBgmPath);
+    Check(hostileBgmLoaded.Options.BackgroundMusic == string.Empty &&
+          hostileBgmLoaded.Options.BackgroundMusicVolume == 0,
+        "경로 탈출 배경 음악 파일명과 범위 밖 볼륨 보정");
+
+    var updateScript = UpdateService.BuildUpdateLauncherScript(
+        @"C:\Temp\it's setup.exe", @"C:\App\old.exe",
+        @"C:\Logs\install.log", @"C:\Logs\update.log");
+    Check(updateScript.Contains("it''s setup.exe") &&
+          updateScript.Contains("/VERYSILENT") &&
+          updateScript.Contains("/CLOSEAPPLICATIONS") &&
+          updateScript.Contains("install.log") &&
+          updateScript.Contains("setup exit code") &&
+          updateScript.Contains("Start-Process -FilePath $app") &&
+          updateScript.Contains(@"Programs\AhBiYout Screen SaverCraft\AhBiYout Screen SaverCraft.exe"),
+        "업데이트 실행 스크립트가 설치 대기·종료 코드 로그·앱 재실행을 포함");
+    var launcherInfo = UpdateService.CreateUpdateLauncherStartInfo(@"C:\Temp\run-update.ps1");
+    Check(launcherInfo.FileName == "powershell.exe" &&
+          !launcherInfo.UseShellExecute &&
+          launcherInfo.ArgumentList.Contains("-ExecutionPolicy") &&
+          launcherInfo.ArgumentList.Contains(@"C:\Temp\run-update.ps1"),
+        "업데이트 실행 스크립트를 숨김 PowerShell로 실행하도록 구성");
+    var updateLogPath = Path.Combine(work, "update-test.log");
+    UpdateService.AppendUpdateLog(updateLogPath, "첫 줄");
+    UpdateService.AppendUpdateLog(updateLogPath, "둘째 줄");
+    var updateLogText = File.ReadAllText(updateLogPath);
+    Check(updateLogText.Contains("첫 줄") && updateLogText.Contains("둘째 줄"),
+        "업데이트 로그 누적 기록");
+
+    var koResx = System.Xml.Linq.XDocument.Load(Path.Combine(resxDir, "Resources.resx"));
+    var enResx = System.Xml.Linq.XDocument.Load(Path.Combine(resxDir, "Resources.en.resx"));
+    static Dictionary<string, string> ReadResx(System.Xml.Linq.XDocument doc) =>
+        doc.Root!.Elements("data").ToDictionary(
+            e => (string)e.Attribute("name")!,
+            e => e.Element("value")?.Value ?? string.Empty);
+    var koRes = ReadResx(koResx);
+    var enRes = ReadResx(enResx);
+    var editorKeys = koRes.Keys.Where(k => k.StartsWith("Editor.", StringComparison.Ordinal)).ToArray();
+    Check(editorKeys.Length >= 80 &&
+          koRes.Keys.OrderBy(k => k).SequenceEqual(enRes.Keys.OrderBy(k => k)) &&
+          editorKeys.All(k => enRes.TryGetValue(k, out var value) &&
+                              !string.IsNullOrWhiteSpace(value) &&
+                              !System.Text.RegularExpressions.Regex.IsMatch(value, "[가-힣]")),
+        "KO/EN 리소스 키 일치·편집기 영문 번역 누락 없음");
+    var setupScript = File.ReadAllText(Path.Combine("installer", brand + ".iss"));
+    Check(setupScript.Contains("Name: \"english\"") &&
+          setupScript.Contains("[CustomMessages]") &&
+          setupScript.Contains("english.DesktopIconTask") &&
+          setupScript.Contains("{cm:SettingsShortcut}") &&
+          setupScript.Contains("{cm:RunApp}"),
+        "Inno 설치 스크립트 한국어·영어 언어와 사용자 메시지 분리");
+
     Console.WriteLine(failures.Count == 0 ? "\n모든 스모크 테스트 통과" : $"\n실패: {string.Join(", ", failures)}");
     return failures.Count == 0 ? 0 : 1;
 }

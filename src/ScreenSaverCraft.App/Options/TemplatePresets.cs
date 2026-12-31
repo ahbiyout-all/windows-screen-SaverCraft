@@ -38,6 +38,7 @@ internal static class TemplatePresetCatalog
     internal static readonly HashSet<string> NonPresetKeys = new(StringComparer.OrdinalIgnoreCase)
     {
         "Template", "MediaFiles", "LockOnExit", "MaxFps", "Text", "FontFamilyName",
+        "BackgroundMusic", "BackgroundMusicVolume", "BackgroundMusicLoop",
         "WatermarkText", "WatermarkImage", "WatermarkPosition", "WatermarkColor",
         "WatermarkOpacity", "WatermarkFontSize", "WatermarkImageScale", "WatermarkFontFamily",
         "WatermarkBold", "WatermarkItalic", "WatermarkRotation", "WatermarkMargin", "WatermarkShadow"
@@ -104,24 +105,30 @@ internal static class TemplatePresetCatalog
         P(Templates.Slideshow, Base, "기본", "5초 간격의 페이드 전환",
             ("Transition", "fade"), ("SlideDuration", 5.0), ("TransitionDuration", 1.0),
             ("KenBurns", true), ("FitMode", "cover"), ("Loop", true),
+            ("BackgroundMusic", ""), ("BackgroundMusicVolume", 0.5), ("BackgroundMusicLoop", true),
             ("KenBurnsStyle", "in"), ("BlurBackground", false), ("Bloom", 0.0), ("Vignette", 0.0), ("Grain", 0.0)),
         P(Templates.Slideshow, Calm, "잔잔한", "오래 머무는 부드러운 페이드",
             ("Transition", "fade"), ("SlideDuration", 9.0), ("TransitionDuration", 1.5),
             ("KenBurns", false), ("FitMode", "contain"), ("Loop", true),
+            ("BackgroundMusic", ""), ("BackgroundMusicVolume", 0.4), ("BackgroundMusicLoop", true),
             ("KenBurnsStyle", "out"), ("BlurBackground", false), ("Bloom", 0.1), ("Vignette", 0.15), ("Grain", 0.04)),
         P(Templates.Slideshow, Vivid, "화려한", "짧고 역동적인 페이드+줌",
             ("Transition", "fadezoom"), ("SlideDuration", 3.5), ("TransitionDuration", 0.8),
             ("KenBurns", true), ("FitMode", "cover"), ("Loop", true),
+            ("BackgroundMusic", ""), ("BackgroundMusicVolume", 0.65), ("BackgroundMusicLoop", true),
             ("KenBurnsStyle", "pan"), ("BlurBackground", true), ("Bloom", 0.45), ("Vignette", 0.2), ("Grain", 0.03)),
 
         P(Templates.Video, Base, "기본", "음소거 상태로 화면에 맞춰 반복",
             ("Mute", true), ("PlaybackRate", 1.0), ("FitMode", "cover"), ("GifFps", 0.0), ("Loop", true),
+            ("BackgroundMusic", ""), ("BackgroundMusicVolume", 0.5), ("BackgroundMusicLoop", true),
             ("BlurBackground", false), ("Bloom", 0.0), ("Vignette", 0.0), ("Grain", 0.0)),
         P(Templates.Video, Calm, "잔잔한", "천천히 재생하며 비율 유지",
             ("Mute", true), ("PlaybackRate", 0.75), ("FitMode", "contain"), ("GifFps", 0.0), ("Loop", true),
+            ("BackgroundMusic", ""), ("BackgroundMusicVolume", 0.4), ("BackgroundMusicLoop", true),
             ("BlurBackground", true), ("Bloom", 0.1), ("Vignette", 0.15), ("Grain", 0.04)),
         P(Templates.Video, Vivid, "화려한", "빠르게 재생하며 화면 채움",
             ("Mute", false), ("PlaybackRate", 1.5), ("FitMode", "cover"), ("GifFps", 0.0), ("Loop", true),
+            ("BackgroundMusic", ""), ("BackgroundMusicVolume", 0.65), ("BackgroundMusicLoop", true),
             ("BlurBackground", true), ("Bloom", 0.45), ("Vignette", 0.2), ("Grain", 0.03)),
 
         P(Templates.ClockText, Base, "기본", "가운데 디지털 시계와 날짜",

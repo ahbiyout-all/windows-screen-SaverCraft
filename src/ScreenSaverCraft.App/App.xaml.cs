@@ -12,9 +12,16 @@ namespace ScreenSaverCraft.App;
 
 public partial class App : Application
 {
+    private const string EditorMutexName = @"Local\AhBiYoutScreenSaverCraft.Editor.Instance";
+    private const string EditorActivateEventName = @"Local\AhBiYoutScreenSaverCraft.Editor.Activate";
+
     private bool _runtime;
     private AiDirectoryMonitor? _aiDirectoryMonitor;
     private static bool _highContrastWatcherAttached;
+    private Mutex? _editorMutex;
+    private EventWaitHandle? _editorActivateEvent;
+    private ManualResetEvent? _editorActivationStop;
+    private Thread? _editorActivationThread;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -93,13 +100,90 @@ public partial class App : Application
             }
             // 유효한 핸들이 없으면 편집기다. 런타임 플래그를 내려 오류 메시지가 숨지 않게 한다.
             _runtime = false;
-            StartAiDirectoryMonitor();
-            new EditorWindow().Show();
+            StartEditor();
             return;
         }
 
+        StartEditor();
+    }
+
+    /// <summary>편집기는 한 번에 하나만 실행한다. 두 번째 실행은 기존 창을 앞으로 가져오고 끝난다.</summary>
+    private void StartEditor()
+    {
+        if (!TryEnterEditorSingleInstance())
+        {
+            Shutdown(0);
+            return;
+        }
         StartAiDirectoryMonitor();
-        new EditorWindow().Show();
+        var editor = new EditorWindow();
+        MainWindow = editor;
+        editor.Show();
+    }
+
+    private bool TryEnterEditorSingleInstance()
+    {
+        try
+        {
+            _editorMutex = new Mutex(initiallyOwned: true, EditorMutexName, out var createdNew);
+            if (!createdNew)
+            {
+                _editorMutex.Dispose();
+                _editorMutex = null;
+                try
+                {
+                    using var existing = EventWaitHandle.OpenExisting(EditorActivateEventName);
+                    existing.Set();
+                }
+                catch
+                {
+                    // 기존 인스턴스가 막 종료 중이면 활성화 신호를 보낼 수 없다. 그냥 종료한다.
+                }
+                return false;
+            }
+
+            _editorActivateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, EditorActivateEventName);
+            _editorActivationStop = new ManualResetEvent(false);
+            var stop = _editorActivationStop;
+            var activate = _editorActivateEvent;
+            _editorActivationThread = new Thread(() =>
+            {
+                try
+                {
+                    while (true)
+                    {
+                        var index = WaitHandle.WaitAny([activate, stop]);
+                        if (index != 0) return;
+                        Dispatcher.BeginInvoke(ActivateMainWindow);
+                    }
+                }
+                catch
+                {
+                    // 종료 중 핸들이 닫히면 감시 스레드도 끝난다.
+                }
+            })
+            {
+                IsBackground = true,
+                Name = "EditorActivationListener"
+            };
+            _editorActivationThread.Start();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            // 단일 인스턴스 보호 장치를 만들지 못해도 편집기 실행 자체는 막지 않는다.
+            LogError(ex);
+            return true;
+        }
+    }
+
+    private void ActivateMainWindow()
+    {
+        if (MainWindow is not Window window) return;
+        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+        window.Show();
+        window.Activate();
+        window.Focus();
     }
 
     /// <summary>
@@ -210,6 +294,15 @@ public partial class App : Application
         _aiDirectoryMonitor?.Stop();
         AiDirectoryMonitor.Current = null;
         AiProviderCatalog.Current = null;
+        try { _editorActivationStop?.Set(); } catch { /* 종료 중 무시 */ }
+        _editorActivateEvent?.Dispose();
+        _editorActivationStop?.Dispose();
+        if (_editorMutex is not null)
+        {
+            try { _editorMutex.ReleaseMutex(); } catch { /* 소유하지 않은 경우 무시 */ }
+            _editorMutex.Dispose();
+            _editorMutex = null;
+        }
         base.OnExit(e);
     }
 

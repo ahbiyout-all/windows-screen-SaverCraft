@@ -22,6 +22,8 @@ public partial class SaverView : UserControl
     private bool _paused;
     private double _dpiScale;
     private static readonly string[] VideoExtensions = [".mp4", ".wmv", ".avi", ".mkv", ".webm"];
+    private readonly MediaPlayer _bgmPlayer = new();
+    private string? _bgmPath;
     private SaverOptions _options = new();
 
     public SaverOptions Options
@@ -33,6 +35,7 @@ public partial class SaverView : UserControl
             _lastFrame = 0;
             _engine.Reset();
             ConfigureVideoLayer();
+            ConfigureBgmLayer();
         }
     }
 
@@ -41,6 +44,7 @@ public partial class SaverView : UserControl
         _lastFrame = 0;
         _engine.Reset();
         ConfigureVideoLayer();
+        ConfigureBgmLayer();
     }
 
     /// <summary>다른 모달 창 뒤에서 렌더 루프와 동영상 재생을 멈춘다.</summary>
@@ -48,7 +52,11 @@ public partial class SaverView : UserControl
     {
         _paused = true;
         _timer.Stop();
-        if (!_unloaded) VideoPlayer.Pause();
+        if (!_unloaded)
+        {
+            VideoPlayer.Pause();
+            _bgmPlayer.Pause();
+        }
     }
 
     /// <summary>모달 창이 닫히면 렌더 루프를 다시 시작한다.</summary>
@@ -62,6 +70,7 @@ public partial class SaverView : UserControl
         // Stop이 아니므로 현재 위치에서 이어 재생되며 처음부터 다시 시작하지 않는다.
         if (!_unloaded && VideoPlayer.Visibility == Visibility.Visible && VideoPlayer.Source is not null)
             VideoPlayer.Play();
+        if (!_unloaded && _bgmPath is not null) _bgmPlayer.Play();
     }
 
     /// <summary>현재 옵션으로 지정된 크기의 비트맵에 프레임을 렌더링하여 반환한다.</summary>
@@ -87,6 +96,7 @@ public partial class SaverView : UserControl
             _unloaded = false;
             RebuildSurface();
             ConfigureVideoLayer();
+            ConfigureBgmLayer();
             if (!_paused) _timer.Start();
         };
         // Source를 비우지 않으면 동영상 파일 핸들이 남아 프로젝트 저장·미디어 덮어쓰기가 실패할 수 있다.
@@ -99,6 +109,9 @@ public partial class SaverView : UserControl
             VideoPlayer.MediaEnded -= OnMediaEnded;
             VideoPlayer.Stop();
             VideoPlayer.Source = null;
+            _bgmPlayer.Stop();
+            _bgmPlayer.Close();
+            _bgmPath = null;
             ReleaseSurface();
             _engine.Dispose();
         };
@@ -109,6 +122,53 @@ public partial class SaverView : UserControl
         };
         VideoPlayer.MediaOpened += OnMediaOpened;
         VideoPlayer.MediaEnded += OnMediaEnded;
+        _bgmPlayer.MediaOpened += OnBgmMediaOpened;
+        _bgmPlayer.MediaEnded += OnBgmMediaEnded;
+        _bgmPlayer.MediaFailed += (_, _) => { /* 재생 실패한 배경 음악은 조용히 건너뛴다. */ };
+    }
+
+    private void OnBgmMediaOpened(object? sender, EventArgs e)
+    {
+        if (_unloaded || _paused || _bgmPath is null) return;
+        _bgmPlayer.Play();
+    }
+
+    private void OnBgmMediaEnded(object? sender, EventArgs e)
+    {
+        if (_unloaded || _bgmPath is null) return;
+        if (!_options.BackgroundMusicLoop)
+        {
+            _bgmPlayer.Stop();
+            return;
+        }
+        _bgmPlayer.Position = TimeSpan.Zero;
+        if (!_paused) _bgmPlayer.Play();
+    }
+
+    /// <summary>슬라이드·영상 템플릿에서 내부 오디오 자산을 배경 음악으로 재생한다.</summary>
+    private void ConfigureBgmLayer()
+    {
+        var supportsBgm = _options.Template is Templates.Slideshow or Templates.Video;
+        var path = supportsBgm ? ProjectStore.ResolveMedia(_options.BackgroundMusic) : null;
+        if (path is null)
+        {
+            _bgmPath = null;
+            _bgmPlayer.Stop();
+            _bgmPlayer.Close();
+            return;
+        }
+
+        _bgmPlayer.Volume = Math.Clamp(_options.BackgroundMusicVolume, 0, 1);
+        _bgmPlayer.IsMuted = _options.Template == Templates.Video && _options.Mute;
+        if (!string.Equals(_bgmPath, path, StringComparison.OrdinalIgnoreCase))
+        {
+            _bgmPath = path;
+            _bgmPlayer.Open(new Uri(path, UriKind.Absolute));
+        }
+        else if (!_paused && !_unloaded)
+        {
+            _bgmPlayer.Play();
+        }
     }
 
     private void OnMediaOpened(object sender, RoutedEventArgs e)

@@ -1,7 +1,9 @@
 using ScreenSaverCraft.Core;
 using System;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Text;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
@@ -38,6 +40,101 @@ internal static class UpdateService
         $"https://api.github.com/repos/{Owner}/{Repository}/releases/latest";
 
     public static string LastCheckPath => Path.Combine(ProjectStore.AppDataRoot, "update-check.txt");
+
+    public static string UpdateLogPath => Path.Combine(ProjectStore.AppDataRoot, "update.log");
+
+    public const string UpdateLauncherFileName = "run-update.ps1";
+    public const string UpdateInstallLogFileName = "install.log";
+
+    /// <summary>업데이트 설치 실패·성공 결과를 error.log와 같은 폴더의 update.log에 남긴다.</summary>
+    public static void AppendUpdateLog(string path, string message)
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(Path.GetFullPath(path));
+            if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+            File.AppendAllText(path,
+                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}{Environment.NewLine}",
+                new UTF8Encoding(false));
+        }
+        catch
+        {
+            // 기록 실패가 업데이트 흐름을 막지 않는다.
+        }
+    }
+
+    /// <summary>
+    /// 설치 프로그램을 기다렸다가 결과를 로그에 남기고 앱을 다시 띄우는 PowerShell 실행 스크립트를 만든다.
+    /// 편집기는 설치를 맡기고 종료되므로, 설치가 실패해도 이 스크립트가 앱을 복구한다.
+    /// </summary>
+    public static string BuildUpdateLauncherScript(string setupPath, string appPath,
+        string installLogPath, string updateLogPath)
+    {
+        static string Quote(string value) => "'" + (value ?? string.Empty).Replace("'", "''") + "'";
+        var builder = new StringBuilder();
+        builder.AppendLine("$ErrorActionPreference = 'Stop'");
+        builder.AppendLine("$setup = " + Quote(setupPath));
+        builder.AppendLine("$app = " + Quote(appPath));
+        builder.AppendLine("$installLog = " + Quote(installLogPath));
+        builder.AppendLine("$updateLog = " + Quote(updateLogPath));
+        builder.AppendLine("$exitCode = -1");
+        builder.AppendLine("try {");
+        builder.AppendLine("    $dir = Split-Path -Parent $updateLog");
+        builder.AppendLine("    if ($dir -and -not (Test-Path -LiteralPath $dir)) {");
+        builder.AppendLine("        New-Item -ItemType Directory -Force -Path $dir | Out-Null");
+        builder.AppendLine("    }");
+        builder.AppendLine("} catch { }");
+        builder.AppendLine("try {");
+        builder.AppendLine("    $arguments = @('/VERYSILENT', '/CLOSEAPPLICATIONS', '/NORESTART', '/SUPPRESSMSGBOXES', \"/LOG=`\"$installLog`\"\")");
+        builder.AppendLine("    $setupProcess = Start-Process -FilePath $setup -ArgumentList $arguments -Wait -PassThru");
+        builder.AppendLine("    $exitCode = $setupProcess.ExitCode");
+        builder.AppendLine("} catch {");
+        builder.AppendLine("    $exitCode = -1");
+        builder.AppendLine("    try { Add-Content -LiteralPath $updateLog -Value (\"[{0}] setup launch error: {1}\" -f (Get-Date -Format o), $_.Exception.Message) -Encoding UTF8 } catch { }");
+        builder.AppendLine("}");
+        builder.AppendLine("try { Add-Content -LiteralPath $updateLog -Value (\"[{0}] setup exit code={1}\" -f (Get-Date -Format o), $exitCode) -Encoding UTF8 } catch { }");
+        builder.AppendLine("if ($exitCode -eq 0) {");
+        builder.AppendLine("    $installed = Join-Path $env:LOCALAPPDATA 'Programs\\AhBiYout Screen SaverCraft\\AhBiYout Screen SaverCraft.exe'");
+        builder.AppendLine("    if (Test-Path -LiteralPath $installed) { $app = $installed }");
+        builder.AppendLine("}");
+        builder.AppendLine("try { Start-Process -FilePath $app } catch {");
+        builder.AppendLine("    try { Add-Content -LiteralPath $updateLog -Value (\"[{0}] app relaunch error: {1}\" -f (Get-Date -Format o), $_.Exception.Message) -Encoding UTF8 } catch { }");
+        builder.AppendLine("}");
+        builder.AppendLine("exit 0");
+        return builder.ToString();
+    }
+
+    public static ProcessStartInfo CreateUpdateLauncherStartInfo(string scriptPath)
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "powershell.exe",
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        startInfo.ArgumentList.Add("-NoProfile");
+        startInfo.ArgumentList.Add("-ExecutionPolicy");
+        startInfo.ArgumentList.Add("Bypass");
+        startInfo.ArgumentList.Add("-WindowStyle");
+        startInfo.ArgumentList.Add("Hidden");
+        startInfo.ArgumentList.Add("-File");
+        startInfo.ArgumentList.Add(scriptPath);
+        return startInfo;
+    }
+
+    public static string ResolveRelaunchExecutable()
+    {
+        try
+        {
+            return Process.GetCurrentProcess().MainModule?.FileName
+                   ?? Environment.ProcessPath
+                   ?? string.Empty;
+        }
+        catch
+        {
+            return Environment.ProcessPath ?? string.Empty;
+        }
+    }
 
     /// <summary>실행 중인 앱의 표시 버전(예: 1.38.0).</summary>
     public static Version CurrentVersion() =>

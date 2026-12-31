@@ -8,6 +8,7 @@ namespace ScreenSaverCraft.Core;
 public static class ProjectStore
 {
     public const string FileExtension = ".ssproj";
+    public const string BackupExtension = ".bak";
     public const string ConfigEntry = "config.json";
     public const string AssetsFolder = "assets/";
 
@@ -164,6 +165,7 @@ public static class ProjectStore
         project.Options.MediaFiles = project.Options.MediaFiles
             .Where(name => !string.IsNullOrWhiteSpace(name)).ToList();
         SanitizeWatermarkImage(project.Options);
+        SanitizeBackgroundMusic(project.Options);
         SanitizeRandomExcludedKeys(project.Options);
         if (string.IsNullOrWhiteSpace(project.Options.Template) ||
             !Templates.All.Contains(project.Options.Template, StringComparer.Ordinal))
@@ -196,6 +198,7 @@ public static class ProjectStore
             options.MediaFiles = options.MediaFiles
                 .Where(name => !string.IsNullOrWhiteSpace(name)).ToList();
             SanitizeWatermarkImage(options);
+            SanitizeBackgroundMusic(options);
             SanitizeRandomExcludedKeys(options);
             SanitizeNumbers(options);
             options.LockOnExit = project.Options.LockOnExit;
@@ -220,6 +223,7 @@ public static class ProjectStore
             snapshot.MediaFiles = snapshot.MediaFiles
                 .Where(name => !string.IsNullOrWhiteSpace(name)).ToList();
             SanitizeWatermarkImage(snapshot);
+            SanitizeBackgroundMusic(snapshot);
             SanitizeRandomExcludedKeys(snapshot);
             SanitizeNumbers(snapshot);
             cleaned[key] = snapshot;
@@ -263,6 +267,27 @@ public static class ProjectStore
             string.Equals(name, value, StringComparison.OrdinalIgnoreCase)
             ? name
             : string.Empty;
+    }
+
+    /// <summary>배경 음악은 내부 자산 파일 이름만 허용하고 볼륨 범위를 보정한다.</summary>
+    private static void SanitizeBackgroundMusic(SaverOptions options)
+    {
+        var value = options.BackgroundMusic?.Trim() ?? string.Empty;
+        if (value.Length == 0)
+        {
+            options.BackgroundMusic = string.Empty;
+        }
+        else
+        {
+            var name = Path.GetFileName(value);
+            options.BackgroundMusic = IsSafeAssetName(name) &&
+                string.Equals(name, value, StringComparison.OrdinalIgnoreCase)
+                ? name
+                : string.Empty;
+        }
+        if (!double.IsFinite(options.BackgroundMusicVolume))
+            options.BackgroundMusicVolume = 0.5;
+        options.BackgroundMusicVolume = Math.Clamp(options.BackgroundMusicVolume, 0, 1);
     }
 
     /// <summary>랜덤 제외 키는 식별자 형태 토큰만 남기고 중복을 제거한다.</summary>
@@ -336,6 +361,21 @@ public static class ProjectStore
                 }
             }
 
+            // 기존 파일은 교체 전에 .bak으로 보관한다. 백업 실패가 본 저장을 막지는 않는다.
+            if (File.Exists(filePath))
+            {
+                var backup = filePath + BackupExtension;
+                var backupTemp = $"{backup}.{Guid.NewGuid():N}.tmp";
+                try
+                {
+                    File.Copy(filePath, backupTemp, overwrite: true);
+                    File.Move(backupTemp, backup, overwrite: true);
+                }
+                catch
+                {
+                    try { File.Delete(backupTemp); } catch { /* 임시 백업 정리 실패는 무시 */ }
+                }
+            }
             // 삭제 후 이동하면 그 사이 실패 시 기존 파일이 사라진다. 덮어쓰기 이동으로 원자적으로 교체한다.
             File.Move(temp, filePath, overwrite: true);
         }
@@ -349,6 +389,30 @@ public static class ProjectStore
     {
         if (!File.Exists(filePath)) throw new FileNotFoundException("프로젝트 파일을 찾을 수 없습니다.", filePath);
 
+        try
+        {
+            return LoadCore(filePath);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or JsonException
+                                       or UnauthorizedAccessException or NotSupportedException)
+        {
+            // 원본이 손상되었거나 읽을 수 없으면 직전 저장본(.bak)으로 자동 복구한다.
+            var backup = filePath + BackupExtension;
+            if (!File.Exists(backup)) throw;
+            try
+            {
+                return LoadCore(backup);
+            }
+            catch
+            {
+                // 백업도 실패하면 아래에서 원본 예외를 그대로 전달한다.
+            }
+            throw;
+        }
+    }
+
+    private static ScreenSaverProject LoadCore(string filePath)
+    {
         using var stream = File.OpenRead(filePath);
         using var zip = new ZipArchive(stream, ZipArchiveMode.Read);
         var configEntry = zip.GetEntry(ConfigEntry)

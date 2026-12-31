@@ -857,7 +857,7 @@
     <value>Register / edit key</value>
   </data>
   <data name="ApiKeys.Description" xml:space="preserve">
-    <value>Register a provider and key, then generate images/videos in &apos;AI Media Generation&apos;. Key values are masked/encrypted on screen and on disk.</value>
+    <value>Register a provider and key, then generate images/videos in 'AI Media Generation'. Key values are masked/encrypted on screen and on disk.</value>
   </data>
   <data name="ApiKeys.ProviderLabel" xml:space="preserve">
     <value>Provider</value>
@@ -1221,5 +1221,275 @@
   </data>
   <data name="MonitorPrimary" xml:space="preserve">
     <value>Primary</value>
+  </data>
+  <data name="Editor.DraftReady" xml:space="preserve">
+    <value>Recoverable autosave draft ({0:yyyy-MM-dd HH:mm})</value>
+  </data>
+  <data name="Editor.DraftTooltip" xml:space="preserve">
+    <value>Click to recover unsaved work or discard the draft.</value>
+  </data>
+  <data name="Editor.DraftConfirm" xml:space="preserve">
+    <value>Recover the autosaved work? Choosing No discards the draft.</value>
+  </data>
+  <data name="Editor.DraftRecovered" xml:space="preserve">
+    <value>Recovered the autosaved work.</value>
+  </data>
+  <data name="Editor.ConfirmExit" xml:space="preserve">
+    <value>Exit the application?</value>
+  </data>
+  <data name="Editor.BrowserError" xml:space="preserve">
+    <value>Cannot open the browser: {0}</value>
+  </data>
+  <data name="Editor.UnsavedChanges" xml:space="preserve">
+    <value>There are unsaved changes. {0}</value>
+  </data>
+  <data name="Editor.MonitorCommonHint" xml:space="preserve">
+    <value>Editing the common setting. It is used as the default for all monitors.</value>
+  </data>
+  <data name="Editor.MonitorSpecificHint" xml:space="preserve">
+    <value>Editing the individual setting for monitor: {0}</value>
+  </data>
+  <data name="Editor.StatusMonitorCommon" xml:space="preserve">
+    <value>Editing the common setting. Select a monitor to assign an individual setting.</value>
+  </data>
+  <data name="Editor.StatusMonitorReset" xml:space="preserve">
+    <value>Removed the monitor override and returned to the common setting.</value>
+  </data>
+  <data name="Editor.IdleValidation" xml:space="preserve">
+    <value>Idle time must be a number between 60 and 86400 seconds. Restoring the previous value.</value>
+  </data>
+  <data name="Editor.RandomizeNone" xml:space="preserve">
+    <value>No options left to randomize. Check the random exclusion options.</value>
+  </data>
+  <data name="Editor.Randomized" xml:space="preserve">
+    <value>Randomized {0} options. Text, media, and lock are preserved.</value>
+  </data>
+  <data name="Editor.DefaultsAlready" xml:space="preserve">
+    <value>Already using defaults. Text, font, media, lock, and max FPS are preserved.</value>
+  </data>
+  <data name="Editor.DefaultsRestored" xml:space="preserve">
+    <value>Restored {0} options to defaults. Text, font, media, lock, and max FPS are preserved.</value>
+  </data>
+  <data name="Editor.LanguageChanged" xml:space="preserve">
+    <value>Language changed: {0}</value>
+  </data>
+  <data name="Editor.ConfirmNewProject" xml:space="preserve">
+    <value>Start a new project?</value>
+  </data>
+  <data name="Editor.ProjectCreated" xml:space="preserve">
+    <value>Created a new project.</value>
+  </data>
+  <data name="Editor.ProjectFilter" xml:space="preserve">
+    <value>AhBiYout Screen SaverCraft project|*{0}|All files|*.*</value>
+  </data>
+  <data name="Editor.ConfirmOpenProject" xml:space="preserve">
+    <value>Open the selected project?</value>
+  </data>
+  <data name="Editor.ProjectOpenedUnknownTemplate" xml:space="preserve">
+    <value>Opened '{0}'. (Unknown template values were kept as-is)</value>
+  </data>
+  <data name="Editor.ProjectOpened" xml:space="preserve">
+    <value>Opened '{0}'.</value>
+  </data>
+  <data name="Editor.OpenError" xml:space="preserve">
+    <value>Cannot open the project: {0}</value>
+  </data>
+  <data name="Editor.ProjectSaveFilter" xml:space="preserve">
+    <value>AhBiYout Screen SaverCraft project|*{0}</value>
+  </data>
+  <data name="Editor.ProjectSavedTo" xml:space="preserve">
+    <value>Saved to '{0}'.</value>
+  </data>
+  <data name="Editor.SaveError" xml:space="preserve">
+    <value>Cannot save: {0}</value>
+  </data>
+  <data name="Editor.SaveSettingsWarning" xml:space="preserve">
+    <value>Saved the project file, but could not update the default settings: {0}</value>
+  </data>
+  <data name="Editor.ConfirmGeneratedProject" xml:space="preserve">
+    <value>Replace the current project with the generated one?</value>
+  </data>
+  <data name="Editor.MediaWarning" xml:space="preserve">
+    <value> Generated media could not be added safely and was not applied.</value>
+  </data>
+  <data name="Editor.AiPresetFallback" xml:space="preserve">
+    <value>Generated with a built-in preset instead of the AI connection.</value>
+  </data>
+  <data name="Editor.AiProjectGenerated" xml:space="preserve">
+    <value>The AI generated a project.</value>
+  </data>
+  <data name="Editor.AiMediaAdded" xml:space="preserve">
+    <value> Added {0} keyless media items.{1}</value>
+  </data>
+  <data name="Editor.AiUnknownTemplateKept" xml:space="preserve">
+    <value> (Unknown template values from the result were kept.)</value>
+  </data>
+  <data name="Editor.AiMediaUnsafe" xml:space="preserve">
+    <value>Cannot add the generated result. Check that it is a safe internal asset.</value>
+  </data>
+  <data name="Editor.AiMediaApplied" xml:space="preserve">
+    <value>Added {0} AI-generated media items.{1}</value>
+  </data>
+  <data name="Editor.UpdateChecking" xml:space="preserve">
+    <value>Checking...</value>
+  </data>
+  <data name="Editor.UpdateCheckButton" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="Editor.UpdateLatest" xml:space="preserve">
+    <value>You are using the latest version.</value>
+  </data>
+  <data name="Editor.UpdateAvailableButton" xml:space="preserve">
+    <value>Update to v{0}</value>
+  </data>
+  <data name="Editor.UpdateAvailableStatus" xml:space="preserve">
+    <value>A new version v{0} is available. Click the update button.</value>
+  </data>
+  <data name="Editor.UpdateCheckFailed" xml:space="preserve">
+    <value>Update check failed: {0}</value>
+  </data>
+  <data name="Editor.UpdateUnsavedConfirm" xml:space="preserve">
+    <value>There are unsaved changes. Update anyway?</value>
+  </data>
+  <data name="Editor.UpdateConfirm" xml:space="preserve">
+    <value>Update to v{0}. Download and install now?</value>
+  </data>
+  <data name="Editor.UpdateDownloading" xml:space="preserve">
+    <value>Downloading update {0:P0}</value>
+  </data>
+  <data name="Editor.UpdateLaunching" xml:space="preserve">
+    <value>Starting the update installer...</value>
+  </data>
+  <data name="Editor.UpdateInstallStartLog" xml:space="preserve">
+    <value>Update install started: v{0} ({1})</value>
+  </data>
+  <data name="Editor.UpdatePrepareFailedLog" xml:space="preserve">
+    <value>Update install preparation failed: {0}</value>
+  </data>
+  <data name="Editor.UpdateInstallFailed" xml:space="preserve">
+    <value>Failed to install the update: {0}</value>
+  </data>
+  <data name="Editor.TemplateJsonFilter" xml:space="preserve">
+    <value>JSON template file (*.json)|*.json|All files (*.*)|*.*</value>
+  </data>
+  <data name="Editor.TemplateExportTitle" xml:space="preserve">
+    <value>Export template options</value>
+  </data>
+  <data name="Editor.TemplateExported" xml:space="preserve">
+    <value>Template options exported: {0}</value>
+  </data>
+  <data name="Editor.TemplateExportFailed" xml:space="preserve">
+    <value>Failed to export template: {0}</value>
+  </data>
+  <data name="Editor.TemplateImportTitle" xml:space="preserve">
+    <value>Import template options</value>
+  </data>
+  <data name="Editor.TemplateImported" xml:space="preserve">
+    <value>Template options imported.</value>
+  </data>
+  <data name="Editor.TemplateImportFailed" xml:space="preserve">
+    <value>Failed to import template: {0}</value>
+  </data>
+  <data name="Editor.PlaylistActive" xml:space="preserve">
+    <value>Playlist: {0} templates · {1}s interval</value>
+  </data>
+  <data name="Editor.PlaylistInactive" xml:space="preserve">
+    <value>Playlist is not used.</value>
+  </data>
+  <data name="Editor.ScrFilter" xml:space="preserve">
+    <value>Windows screensaver|*.scr</value>
+  </data>
+  <data name="Editor.RuntimeScrMissingExport" xml:space="preserve">
+    <value>Cannot find the base .scr runtime file for export. Publish the solution first or select the original runtime .scr.</value>
+  </data>
+  <data name="Editor.RuntimeScrPicker" xml:space="preserve">
+    <value>Base runtime .scr|*.scr</value>
+  </data>
+  <data name="Editor.ScrAlreadyConfigured" xml:space="preserve">
+    <value>This .scr already contains settings. Select the original runtime .scr.</value>
+  </data>
+  <data name="Editor.ScrExported" xml:space="preserve">
+    <value>Exported to '{0}'.</value>
+  </data>
+  <data name="Editor.ExportFailed" xml:space="preserve">
+    <value>Export failed: {0}</value>
+  </data>
+  <data name="Editor.ScreensaverFilter" xml:space="preserve">
+    <value>Screensaver|*.scr</value>
+  </data>
+  <data name="Editor.ScreensaverApplied" xml:space="preserve">
+    <value>The screensaver was applied in Windows.</value>
+  </data>
+  <data name="Editor.ApplyFailed" xml:space="preserve">
+    <value>Apply failed: {0}</value>
+  </data>
+  <data name="Editor.UnapplyConfirm" xml:space="preserve">
+    <value>Remove the screensaver setting?</value>
+  </data>
+  <data name="Editor.UnapplyFailed" xml:space="preserve">
+    <value>Remove failed: {0}</value>
+  </data>
+  <data name="Editor.RegisterFailed" xml:space="preserve">
+    <value>Could not register in the screensaver list. {0}</value>
+  </data>
+  <data name="Editor.RegisterCleaned" xml:space="preserve">
+    <value> Also removed {0} previous registrations from the list.</value>
+  </data>
+  <data name="Editor.RegisteredStatus" xml:space="preserve">
+    <value>Registered in the screensaver list as '{0}'.</value>
+  </data>
+  <data name="Editor.RegisteredAppliedMessage" xml:space="preserve">
+    <value>Registered in the Windows screensaver list as '{0}' and applied it.{1} You can check it in Windows Settings &gt; Personalization &gt; Lock screen &gt; Screen saver.</value>
+  </data>
+  <data name="Editor.RegisterError" xml:space="preserve">
+    <value>Registration failed: {0}</value>
+  </data>
+  <data name="Editor.RuntimeScrMissing" xml:space="preserve">
+    <value>Cannot find the base runtime .scr file. Publish the solution first or run the installed build.</value>
+  </data>
+  <data name="Editor.IdleFallback" xml:space="preserve">
+    <value>No idle value (default {0}s)</value>
+  </data>
+  <data name="Editor.IdleSeconds" xml:space="preserve">
+    <value>{0}s</value>
+  </data>
+  <data name="Editor.StatusApplied" xml:space="preserve">
+    <value>Applied: {0} ({1})</value>
+  </data>
+  <data name="Editor.StatusOtherApplied" xml:space="preserve">
+    <value>Another screensaver is applied: {0} ({1})</value>
+  </data>
+  <data name="Editor.StatusNotApplied" xml:space="preserve">
+    <value>Windows screensaver: not applied</value>
+  </data>
+  <data name="Editor.StatusRegisteredNone" xml:space="preserve">
+    <value>Screensaver list: none</value>
+  </data>
+  <data name="Editor.StatusRegisteredOne" xml:space="preserve">
+    <value>Screensaver list: 1 registered</value>
+  </data>
+  <data name="Editor.StatusRegisteredMany" xml:space="preserve">
+    <value>Screensaver list: {0} registered</value>
+  </data>
+  <data name="Editor.ErrorTitle" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="Options.AudioFilter" xml:space="preserve">
+    <value>Audio files|*.mp3;*.wav;*.wma;*.m4a;*.aac;*.flac</value>
+  </data>
+  <data name="Options.AudioAddFailed" xml:space="preserve">
+    <value>Cannot add the audio file: {0}</value>
+  </data>
+  <data name="Options.ImageFilter" xml:space="preserve">
+    <value>Image files|*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.gif</value>
+  </data>
+  <data name="Options.ImageAddFailed" xml:space="preserve">
+    <value>Cannot add the image: {0}</value>
+  </data>
+  <data name="Options.SelectTip" xml:space="preserve">
+    <value>Select {0}</value>
+  </data>
+  <data name="Options.RemoveTip" xml:space="preserve">
+    <value>Remove {0}</value>
   </data>
 </root>

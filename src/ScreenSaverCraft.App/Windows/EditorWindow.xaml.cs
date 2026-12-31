@@ -85,8 +85,8 @@ public partial class EditorWindow : Window
             DraftText.Visibility = Visibility.Collapsed;
             return;
         }
-        DraftText.Text = $"복구 가능한 자동 저장 초안 ({when.Value:yyyy-MM-dd HH:mm})";
-        DraftText.ToolTip = "클릭하면 저장하지 않은 작업을 복구하거나 초안을 지웁니다.";
+        DraftText.Text = L("Editor.DraftReady", when.Value);
+        DraftText.ToolTip = L("Editor.DraftTooltip");
         DraftText.Visibility = Visibility.Visible;
     }
 
@@ -99,14 +99,14 @@ public partial class EditorWindow : Window
             DraftText.Visibility = Visibility.Collapsed;
             return;
         }
-        if (MessageBox.Show("자동 저장된 작업을 복구할까요? 아니오를 누르면 초안을 지웁니다.",
+        if (MessageBox.Show(L("Editor.DraftConfirm"),
                 "AhBiYout Screen SaverCraft", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
         {
             DraftStore.Clear();
             DraftText.Visibility = Visibility.Collapsed;
             return;
         }
-        LoadProjectIntoEditor(draft, null, "자동 저장된 작업을 복구했습니다.", dirty: true);
+        LoadProjectIntoEditor(draft, null, L("Editor.DraftRecovered"), dirty: true);
         DraftText.Visibility = Visibility.Collapsed;
     }
 
@@ -160,7 +160,7 @@ public partial class EditorWindow : Window
             _autoSaveTimer?.Stop();
             return;
         }
-        if (!ConfirmDiscard("종료하시겠습니까?"))
+        if (!ConfirmDiscard(L("Editor.ConfirmExit")))
         {
             e.Cancel = true;
             return;
@@ -208,7 +208,7 @@ public partial class EditorWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"브라우저를 열 수 없습니다: {ex.Message}", "AhBiYout Screen SaverCraft",
+            MessageBox.Show(L("Editor.BrowserError", ex.Message), "AhBiYout Screen SaverCraft",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         e.Handled = true;
@@ -218,8 +218,14 @@ public partial class EditorWindow : Window
     private bool ConfirmDiscard(string action)
     {
         if (!_dirty) return true;
-        return MessageBox.Show($"저장하지 않은 변경사항이 있습니다. {action}", "AhBiYout Screen SaverCraft",
+        return MessageBox.Show(L("Editor.UnsavedChanges", action), "AhBiYout Screen SaverCraft",
             MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+    }
+
+    private static string L(string key, params object[] args)
+    {
+        var text = LocalizationManager.GetString(key);
+        return args.Length == 0 ? text : string.Format(CultureInfo.CurrentCulture, text, args);
     }
 
     /// <summary>프로젝트가 바뀌면 이전에 내보낸 .scr은 더 이상 현재 설정과 일치하지 않는다.</summary>
@@ -346,15 +352,15 @@ public partial class EditorWindow : Window
         ApplyActiveOptionsToEditor();
         RebuildMonitorCombo(_activeMonitorKey);
         UpdateStatus(_activeMonitorKey is null
-            ? "공통 설정을 편집합니다. 모든 모니터의 기본값으로 사용됩니다."
-            : $"모니터 개별 설정을 편집합니다: {key}");
+            ? L("Editor.MonitorCommonHint")
+            : L("Editor.MonitorSpecificHint", key ?? string.Empty));
     }
 
     private void MonitorReset_Click(object sender, RoutedEventArgs e)
     {
         if (_activeMonitorKey is null)
         {
-            UpdateStatus("공통 설정을 편집하고 있습니다. 모니터를 선택하면 개별 설정을 지정할 수 있습니다.");
+            UpdateStatus(L("Editor.StatusMonitorCommon"));
             return;
         }
         _project.RemoveMonitorOptions(_activeMonitorKey);
@@ -363,7 +369,7 @@ public partial class EditorWindow : Window
         ApplyActiveOptionsToEditor();
         RebuildMonitorCombo(null);
         MarkProjectChanged();
-        UpdateStatus("모니터 개별 설정을 해제하고 공통 설정으로 되돌렸습니다.");
+        UpdateStatus(L("Editor.StatusMonitorReset"));
     }
 
     private void SetIdleText(int seconds)
@@ -377,7 +383,7 @@ public partial class EditorWindow : Window
     private bool EnsureIdleValid()
     {
         if (!_idleInvalid) return true;
-        MessageBox.Show("대기 시간은 60~86400초의 숫자여야 합니다. 이전 값으로 복원합니다.",
+        MessageBox.Show(L("Editor.IdleValidation"),
             "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
         SetIdleText(_project.IdleSeconds);
         return false;
@@ -417,16 +423,16 @@ public partial class EditorWindow : Window
     {
         var changed = OptionsPane.RandomizeOptions();
         UpdateStatus(changed == 0
-            ? "무작위로 바꿀 옵션이 없습니다. 랜덤 제외 옵션을 확인하세요."
-            : $"옵션 {changed}개를 무작위로 바꿨습니다. 문구·미디어·잠금은 유지했습니다.");
+            ? L("Editor.RandomizeNone")
+            : L("Editor.Randomized", changed));
     }
 
     private void ResetDefaults_Click(object sender, RoutedEventArgs e)
     {
         var changed = OptionsPane.ResetDefaultOptions();
         UpdateStatus(changed == 0
-            ? "이미 기본값입니다. 문구·글꼴·미디어·잠금·최대 FPS는 유지했습니다."
-            : $"옵션 {changed}개를 기본값으로 되돌렸습니다. 문구·글꼴·미디어·잠금·최대 FPS는 유지했습니다.");
+            ? L("Editor.DefaultsAlready")
+            : L("Editor.DefaultsRestored", changed));
     }
 
     private void Name_Changed(object sender, TextChangedEventArgs e)
@@ -492,14 +498,14 @@ public partial class EditorWindow : Window
             LocalizationManager.CurrentCulture = new CultureInfo(cultureName);
             AppLanguageStore.SaveId(cultureName);
             RebuildMonitorCombo(_activeMonitorKey);
-            UpdateStatus($"언어가 변경되었습니다: {cultureName}");
+            UpdateStatus(L("Editor.LanguageChanged", cultureName));
         }
         catch { /* 언어 변경 실패는 무시한다. */ }
     }
 
     private void New_Click(object sender, RoutedEventArgs e)
     {
-        if (!ConfirmDiscard("새 프로젝트로 바꾸시겠습니까?")) return;
+        if (!ConfirmDiscard(L("Editor.ConfirmNewProject"))) return;
         DraftStore.Clear();
         _project = ScreenSaverProject.CreateDefault();
         ResetActiveMonitor();
@@ -511,17 +517,17 @@ public partial class EditorWindow : Window
         OptionsPane.SetOptions(_project.Options);
         PreviewView.Options = _project.Options;
         _dirty = false;
-        UpdateStatus("새 프로젝트를 만들었습니다.");
+        UpdateStatus(L("Editor.ProjectCreated"));
     }
 
     private void Open_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
         {
-            Filter = $"AhBiYout Screen SaverCraft 프로젝트|*{ProjectStore.FileExtension}|모든 파일|*.*"
+            Filter = L("Editor.ProjectFilter", ProjectStore.FileExtension)
         };
         if (dialog.ShowDialog() != true) return;
-        if (!ConfirmDiscard("선택한 프로젝트를 여시겠습니까?")) return;
+        if (!ConfirmDiscard(L("Editor.ConfirmOpenProject"))) return;
         try
         {
             _project = ProjectStore.Load(dialog.FileName);
@@ -544,12 +550,12 @@ public partial class EditorWindow : Window
             _dirty = false;
             DraftStore.Clear();
             UpdateStatus(index < 0
-                ? $"'{Path.GetFileName(dialog.FileName)}'을(를) 열었습니다. (알 수 없는 템플릿은 원본 값을 유지)"
-                : $"'{Path.GetFileName(dialog.FileName)}'을(를) 열었습니다.");
+                ? L("Editor.ProjectOpenedUnknownTemplate", Path.GetFileName(dialog.FileName))
+                : L("Editor.ProjectOpened", Path.GetFileName(dialog.FileName)));
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"프로젝트를 열 수 없습니다: {ex.Message}", "오류", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(L("Editor.OpenError", ex.Message), L("Editor.ErrorTitle"), MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -561,7 +567,7 @@ public partial class EditorWindow : Window
         {
             var dialog = new SaveFileDialog
             {
-                Filter = $"AhBiYout Screen SaverCraft 프로젝트|*{ProjectStore.FileExtension}",
+                Filter = L("Editor.ProjectSaveFilter", ProjectStore.FileExtension),
                 FileName = SafeFileName(_project.Name) + ProjectStore.FileExtension
             };
             if (dialog.ShowDialog() != true) return;
@@ -573,11 +579,11 @@ public partial class EditorWindow : Window
             _currentFilePath = path;
             _dirty = false;
             DraftStore.Clear();
-            UpdateStatus($"'{Path.GetFileName(path)}'에 저장했습니다.");
+            UpdateStatus(L("Editor.ProjectSavedTo", Path.GetFileName(path)));
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"저장할 수 없습니다: {ex.Message}", "오류", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(L("Editor.SaveError", ex.Message), L("Editor.ErrorTitle"), MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
 
@@ -589,7 +595,7 @@ public partial class EditorWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"프로젝트 파일은 저장했지만 기본 설정을 갱신하지 못했습니다: {ex.Message}",
+            MessageBox.Show(L("Editor.SaveSettingsWarning", ex.Message),
                 "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -603,7 +609,7 @@ public partial class EditorWindow : Window
         try { accepted = dialog.ShowDialog(); }
         finally { PreviewView.Resume(); }
         if (accepted != true || dialog.GeneratedProject is null) return;
-        if (!ConfirmDiscard("생성한 프로젝트로 바꾸시겠습니까?"))
+        if (!ConfirmDiscard(L("Editor.ConfirmGeneratedProject")))
         {
             dialog.ReleaseGeneratedAssets();
             return;
@@ -621,7 +627,7 @@ public partial class EditorWindow : Window
                 // 미디어를 붙이지 못해도 AI가 만든 텍스트 프로젝트는 버리지 않는다.
                 dialog.ReleaseGeneratedAssets();
                 mediaApplied = null;
-                mediaWarning = " 생성된 미디어는 안전하게 추가할 수 없어 이번에는 적용하지 않았습니다.";
+                mediaWarning = L("Editor.MediaWarning");
             }
         }
 
@@ -648,13 +654,13 @@ public partial class EditorWindow : Window
         _dirty = true;
         DraftStore.Clear();
         var baseStatus = dialog.UsedFallback
-            ? "AI 연결 대신 기본 프리셋으로 생성했습니다."
-            : "AI가 프로젝트를 생성했습니다.";
+            ? L("Editor.AiPresetFallback")
+            : L("Editor.AiProjectGenerated");
         var mediaStatus = mediaApplied is null
             ? mediaWarning
-            : $" 키 없는 미디어 {mediaApplied.AddedCount}개를 추가했습니다.{mediaApplied.Summary}";
+            : L("Editor.AiMediaAdded", mediaApplied.AddedCount, mediaApplied.Summary);
         UpdateStatus((index < 0
-            ? baseStatus + " (알 수 없는 템플릿은 생성 값을 유지했습니다.)"
+            ? baseStatus + L("Editor.AiUnknownTemplateKept")
             : baseStatus) + mediaStatus);
     }
 
@@ -682,7 +688,7 @@ public partial class EditorWindow : Window
         var applied = MediaProjectApplier.Apply(_project, assets, dialog.GenerationPrompt);
         if (applied.AddedCount == 0)
         {
-            UpdateStatus("생성 결과를 추가할 수 없습니다. 안전한 내부 자산인지 확인해 주세요.");
+            UpdateStatus(L("Editor.AiMediaUnsafe"));
             return;
         }
 
@@ -697,7 +703,7 @@ public partial class EditorWindow : Window
         finally { _loading = false; }
         PreviewView.Refresh();
         MarkProjectChanged();
-        UpdateStatus($"AI가 생성한 {applied.AddedCount}개 미디어를 추가했습니다.{applied.Summary}");
+        UpdateStatus(L("Editor.AiMediaApplied", applied.AddedCount, applied.Summary));
     }
 
     /// <summary>하루에 한 번만 새 버전을 조용히 확인한다.</summary>
@@ -713,7 +719,7 @@ public partial class EditorWindow : Window
         if (_updateBusy) return;
         _updateBusy = true;
         UpdateButton.IsEnabled = false;
-        UpdateButton.Content = "확인 중...";
+        UpdateButton.Content = L("Editor.UpdateChecking");
         try
         {
             var info = await UpdateService.CheckAsync(UpdateClient, UpdateService.CurrentVersion(),
@@ -722,19 +728,19 @@ public partial class EditorWindow : Window
             _availableUpdate = info;
             if (info is null)
             {
-                UpdateButton.Content = "업데이트 확인";
-                if (manual) UpdateStatus("최신 버전을 사용 중입니다.");
+                UpdateButton.Content = L("Editor.UpdateCheckButton");
+                if (manual) UpdateStatus(L("Editor.UpdateLatest"));
             }
             else
             {
-                UpdateButton.Content = $"v{info.Version} 업데이트";
-                UpdateStatus($"새 버전 v{info.Version}이 있습니다. 업데이트 버튼을 누르세요.");
+                UpdateButton.Content = L("Editor.UpdateAvailableButton", info.Version);
+                UpdateStatus(L("Editor.UpdateAvailableStatus", info.Version));
             }
         }
         catch (Exception ex)
         {
-            UpdateButton.Content = "업데이트 확인";
-            if (manual) UpdateStatus("업데이트 확인 실패: " + ex.Message);
+            UpdateButton.Content = L("Editor.UpdateCheckButton");
+            if (manual) UpdateStatus(L("Editor.UpdateCheckFailed", ex.Message));
         }
         finally
         {
@@ -752,10 +758,10 @@ public partial class EditorWindow : Window
             return;
         }
         var info = _availableUpdate;
-        if (_dirty && MessageBox.Show("저장하지 않은 변경 사항이 있습니다. 그래도 업데이트할까요?",
+        if (_dirty && MessageBox.Show(L("Editor.UpdateUnsavedConfirm"),
                 "AhBiYout Screen SaverCraft", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             return;
-        if (MessageBox.Show($"v{info.Version}으로 업데이트합니다. 지금 내려받아 설치할까요?",
+        if (MessageBox.Show(L("Editor.UpdateConfirm", info.Version),
                 "AhBiYout Screen SaverCraft", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
 
@@ -764,15 +770,23 @@ public partial class EditorWindow : Window
         try
         {
             var directory = Path.Combine(Path.GetTempPath(), "wssc-update");
-            var progress = new Progress<double>(value => StatusText.Text = $"업데이트 내려받는 중 {value:P0}");
+            var progress = new Progress<double>(value => StatusText.Text = L("Editor.UpdateDownloading", value));
             var setup = await UpdateService.DownloadAsync(UpdateClient, info, directory, progress,
                 CancellationToken.None);
-            StatusText.Text = "업데이트 설치 프로그램을 실행합니다...";
-            Process.Start(new ProcessStartInfo(setup,
-                "/VERYSILENT /CLOSEAPPLICATIONS /NORESTART /SUPPRESSMSGBOXES")
-            {
-                UseShellExecute = true
-            });
+            StatusText.Text = L("Editor.UpdateLaunching");
+            // 편집기는 설치를 맡기고 종료한다. 설치 스크립트가 종료 코드를 로그로 남기고
+            // 실패해도 앱을 다시 띄워 사용자가 빈 화면을 보지 않게 한다.
+            var scriptPath = Path.Combine(directory, UpdateService.UpdateLauncherFileName);
+            var installLog = Path.Combine(directory, UpdateService.UpdateInstallLogFileName);
+            var script = UpdateService.BuildUpdateLauncherScript(
+                setup,
+                UpdateService.ResolveRelaunchExecutable(),
+                installLog,
+                UpdateService.UpdateLogPath);
+            File.WriteAllText(scriptPath, script, new System.Text.UTF8Encoding(true));
+            UpdateService.AppendUpdateLog(UpdateService.UpdateLogPath,
+                L("Editor.UpdateInstallStartLog", info.Version, Path.GetFileName(setup)));
+            Process.Start(UpdateService.CreateUpdateLauncherStartInfo(scriptPath));
             _updating = true;
             Application.Current.Shutdown();
         }
@@ -780,7 +794,9 @@ public partial class EditorWindow : Window
         {
             UpdateButton.IsEnabled = true;
             _updateBusy = false;
-            MessageBox.Show("업데이트를 설치하지 못했습니다: " + ex.Message,
+            UpdateService.AppendUpdateLog(UpdateService.UpdateLogPath,
+                L("Editor.UpdatePrepareFailedLog", ex.Message));
+            MessageBox.Show(L("Editor.UpdateInstallFailed", ex.Message),
                 "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -789,20 +805,20 @@ public partial class EditorWindow : Window
     {
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
-            Filter = "JSON 템플릿 파일 (*.json)|*.json|모든 파일 (*.*)|*.*",
+            Filter = L("Editor.TemplateJsonFilter"),
             FileName = SafeFileName(_project.Name) + "-template.json",
-            Title = "템플릿 옵션 내보내기"
+            Title = L("Editor.TemplateExportTitle")
         };
         if (dialog.ShowDialog() != true) return;
         try
         {
             var json = _project.Options.ToJson();
             File.WriteAllText(dialog.FileName, json, System.Text.Encoding.UTF8);
-            UpdateStatus($"템플릿 옵션이 내보내졌습니다: {dialog.SafeFileName}");
+            UpdateStatus(L("Editor.TemplateExported", dialog.SafeFileName));
         }
         catch (Exception ex)
         {
-            MessageBox.Show("템플릿 내보내기에 실패했습니다: " + ex.Message,
+            MessageBox.Show(L("Editor.TemplateExportFailed", ex.Message),
                 "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -811,8 +827,8 @@ public partial class EditorWindow : Window
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Filter = "JSON 템플릿 파일 (*.json)|*.json|모든 파일 (*.*)|*.*",
-            Title = "템플릿 옵션 가져오기"
+            Filter = L("Editor.TemplateJsonFilter"),
+            Title = L("Editor.TemplateImportTitle")
         };
         if (dialog.ShowDialog() != true) return;
         try
@@ -826,11 +842,11 @@ public partial class EditorWindow : Window
             PreviewView.Options = _project.Options;
             PreviewView.Refresh();
             MarkProjectChanged();
-            UpdateStatus("템플릿 옵션이 가져와졌습니다.");
+            UpdateStatus(L("Editor.TemplateImported"));
         }
         catch (Exception ex)
         {
-            MessageBox.Show("템플릿 가져오기에 실패했습니다: " + ex.Message,
+            MessageBox.Show(L("Editor.TemplateImportFailed", ex.Message),
                 "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -980,8 +996,8 @@ public partial class EditorWindow : Window
         _project.PlaylistShuffle = dialog.PlaylistShuffle;
         MarkProjectChanged();
         UpdateStatus(_project.PlaylistTemplates.Count > 1
-            ? $"재생목록 {_project.PlaylistTemplates.Count}종 · {_project.PlaylistSeconds}초 간격"
-            : "재생목록을 사용하지 않습니다.");
+            ? L("Editor.PlaylistActive", _project.PlaylistTemplates.Count, _project.PlaylistSeconds)
+            : L("Editor.PlaylistInactive"));
     }
 
     private void Test_Click(object sender, RoutedEventArgs e)
@@ -996,7 +1012,7 @@ public partial class EditorWindow : Window
     {
         var dialog = new SaveFileDialog
         {
-            Filter = "Windows 화면보호기|*.scr",
+            Filter = L("Editor.ScrFilter"),
             FileName = SafeFileName(_project.Name) + ".scr"
         };
         if (dialog.ShowDialog() != true) return;
@@ -1004,15 +1020,15 @@ public partial class EditorWindow : Window
         var runtime = FindRuntimeBinary();
         if (runtime is null)
         {
-            MessageBox.Show("내보내기용 기본 .scr 파일을 찾을 수 없습니다.\n먼저 solution을 게시(publish)하거나 원본 런타임 .scr을 선택해 주세요.",
+            MessageBox.Show(L("Editor.RuntimeScrMissingExport"),
                 "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Information);
-            var picker = new OpenFileDialog { Filter = "기본 런타임 .scr|*.scr" };
+            var picker = new OpenFileDialog { Filter = L("Editor.RuntimeScrPicker") };
             if (picker.ShowDialog() != true) return;
             runtime = picker.FileName;
         }
         if (ScrPacker.HasEmbeddedPackage(runtime))
         {
-            MessageBox.Show("이미 설정이 포함된 .scr입니다. 원본 런타임 .scr을 선택해 주세요.",
+            MessageBox.Show(L("Editor.ScrAlreadyConfigured"),
                 "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
@@ -1022,11 +1038,11 @@ public partial class EditorWindow : Window
             var package = WithCommittedProject(ProjectStore.CreatePackage);
             ScrPacker.Pack(runtime, package, dialog.FileName);
             _exportedPath = dialog.FileName;
-            UpdateStatus($"'{Path.GetFileName(dialog.FileName)}'로 내보냈습니다.");
+            UpdateStatus(L("Editor.ScrExported", Path.GetFileName(dialog.FileName)));
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"내보내기 실패: {ex.Message}", "오류", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(L("Editor.ExportFailed", ex.Message), L("Editor.ErrorTitle"), MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -1036,7 +1052,7 @@ public partial class EditorWindow : Window
         var path = _exportedPath;
         if (string.IsNullOrEmpty(path) || !File.Exists(path))
         {
-            var picker = new OpenFileDialog { Filter = "화면보호기|*.scr" };
+            var picker = new OpenFileDialog { Filter = L("Editor.ScreensaverFilter") };
             if (picker.ShowDialog() != true) return;
             path = picker.FileName;
         }
@@ -1045,17 +1061,17 @@ public partial class EditorWindow : Window
             ScreensaverInstaller.Apply(path, _project.IdleSeconds);
             _exportedPath = path;
             UpdateStatus();
-            MessageBox.Show("화면보호기가 Windows에 적용되었습니다.", "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(L("Editor.ScreensaverApplied"), "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"적용 실패: {ex.Message}", "오류", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(L("Editor.ApplyFailed", ex.Message), L("Editor.ErrorTitle"), MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
     private void Remove_Click(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show("화면보호기 설정을 해제하시겠습니까?", "AhBiYout Screen SaverCraft",
+        if (MessageBox.Show(L("Editor.UnapplyConfirm"), "AhBiYout Screen SaverCraft",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         try
         {
@@ -1064,7 +1080,7 @@ public partial class EditorWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"해제 실패: {ex.Message}", "오류", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(L("Editor.UnapplyFailed", ex.Message), L("Editor.ErrorTitle"), MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -1102,7 +1118,7 @@ public partial class EditorWindow : Window
             ScrPacker.Pack(runtime, WithCommittedProject(ProjectStore.CreatePackage), staging);
             if (!ScreensaverElevation.TryRegister(staging, fileName, cleanup, out var error))
             {
-                MessageBox.Show($"화면 보호기 목록에 등록하지 못했습니다.\n\n{error}",
+                MessageBox.Show(L("Editor.RegisterFailed", error),
                     "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -1110,17 +1126,16 @@ public partial class EditorWindow : Window
                 ScreensaverRegistration.SystemDirectory, fileName);
             ScreensaverInstaller.Apply(target, _project.IdleSeconds);
             var cleanupText = cleanup.Count > 0
-                ? $"\n이전 등록본 {cleanup.Count}개도 목록에서 정리했습니다."
+                ? L("Editor.RegisterCleaned", cleanup.Count)
                 : string.Empty;
-            UpdateStatus($"화면 보호기 목록에 '{fileName}'(으)로 등록했습니다.");
+            UpdateStatus(L("Editor.RegisteredStatus", fileName));
             MessageBox.Show(
-                $"Windows 화면 보호기 목록에 '{fileName}'(으)로 등록하고 바로 적용했습니다.{cleanupText}\n\n" +
-                "Windows 설정 > 개인 설정 > 잠금 화면 > 화면 보호기에서 확인할 수 있습니다.",
+                L("Editor.RegisteredAppliedMessage", fileName, cleanupText),
                 "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"등록 실패: {ex.Message}", "오류", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(L("Editor.RegisterError", ex.Message), L("Editor.ErrorTitle"), MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
@@ -1147,15 +1162,15 @@ public partial class EditorWindow : Window
         var runtime = FindRuntimeBinary();
         if (runtime is null)
         {
-            MessageBox.Show("기본 런타임 .scr 파일을 찾을 수 없습니다.\n먼저 solution을 게시(publish)하거나 설치본으로 실행해 주세요.",
+            MessageBox.Show(L("Editor.RuntimeScrMissing"),
                 "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Information);
-            var picker = new OpenFileDialog { Filter = "기본 런타임 .scr|*.scr" };
+            var picker = new OpenFileDialog { Filter = L("Editor.RuntimeScrPicker") };
             if (picker.ShowDialog() != true) return null;
             runtime = picker.FileName;
         }
         if (ScrPacker.HasEmbeddedPackage(runtime))
         {
-            MessageBox.Show("이미 설정이 포함된 .scr입니다. 원본 런타임 .scr을 선택해 주세요.",
+            MessageBox.Show(L("Editor.ScrAlreadyConfigured"),
                 "AhBiYout Screen SaverCraft", MessageBoxButton.OK, MessageBoxImage.Warning);
             return null;
         }
@@ -1173,20 +1188,20 @@ public partial class EditorWindow : Window
                 Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar,
                 StringComparison.OrdinalIgnoreCase));
         var idleText = status.IdleFromFallback
-            ? $"대기 값 없음(기본 {status.IdleSeconds}초)"
-            : $"{status.IdleSeconds}초";
+            ? L("Editor.IdleFallback", status.IdleSeconds)
+            : L("Editor.IdleSeconds", status.IdleSeconds);
         var installed = status.Active && appliedPath is not null
             ? isOurs
-                ? $"적용됨: {Path.GetFileName(appliedPath)} ({idleText})"
-                : $"다른 화면보호기가 적용됨: {Path.GetFileName(appliedPath)} ({idleText})"
-            : "Windows 화면보호기: 미적용";
+                ? L("Editor.StatusApplied", Path.GetFileName(appliedPath), idleText)
+                : L("Editor.StatusOtherApplied", Path.GetFileName(appliedPath), idleText)
+            : L("Editor.StatusNotApplied");
         StatusText.Text = string.IsNullOrEmpty(message) ? installed : $"{message}  |  {installed}";
         var registeredCount = ScreensaverRegistration.GetRegisteredFiles(ScreensaverRegistration.SystemDirectory).Count;
         RegistrationText.Text = registeredCount switch
         {
-            0 => "화면 보호기 목록: 미등록",
-            1 => "화면 보호기 목록: 1개 등록됨",
-            _ => $"화면 보호기 목록: {registeredCount}개 등록됨"
+            0 => L("Editor.StatusRegisteredNone"),
+            1 => L("Editor.StatusRegisteredOne"),
+            _ => L("Editor.StatusRegisteredMany", registeredCount)
         };
     }
 

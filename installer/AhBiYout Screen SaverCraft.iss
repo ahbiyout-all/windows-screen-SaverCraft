@@ -50,9 +50,20 @@ PrivilegesRequired=lowest
 
 [Languages]
 Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[CustomMessages]
+korean.DesktopIconTask=바탕화면 바로가기 만들기
+korean.AdditionalTasks=추가 작업:
+korean.SettingsShortcut=화면보호기 설정
+korean.RunApp=AhBiYout Screen SaverCraft 실행
+english.DesktopIconTask=Create a desktop shortcut
+english.AdditionalTasks=Additional tasks:
+english.SettingsShortcut=Screensaver Settings
+english.RunApp=Launch AhBiYout Screen SaverCraft
 
 [Tasks]
-Name: "desktopicon"; Description: "바탕화면 바로가기 만들기"; GroupDescription: "추가 작업:"
+Name: "desktopicon"; Description: "{cm:DesktopIconTask}"; GroupDescription: "{cm:AdditionalTasks}"
 
 [Files]
 Source: "{#SourceDir}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
@@ -63,11 +74,11 @@ Source: "{#SourceDir}\samples\*"; DestDir: "{app}\samples"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyIconName}"
-Name: "{group}\화면보호기 설정"; Filename: "{app}\{#MyAppExeName}"; Parameters: "/c"; IconFilename: "{app}\{#MyIconName}"
+Name: "{group}\{cm:SettingsShortcut}"; Filename: "{app}\{#MyAppExeName}"; Parameters: "/c"; IconFilename: "{app}\{#MyIconName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyIconName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "AhBiYout Screen SaverCraft 실행"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:RunApp}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 ; 파일 삭제 전에 실행해 이 앱의 .scr이 지정돼 있으면 화면보호기 설정을 해제한다.
