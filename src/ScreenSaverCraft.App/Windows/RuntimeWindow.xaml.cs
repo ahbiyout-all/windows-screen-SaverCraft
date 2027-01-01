@@ -37,6 +37,8 @@ public partial class RuntimeWindow : Window
         var project = playlistSource ?? (options is null ? RuntimeProjectLoader.Load() : null);
         _options = options ?? project!.Options;
         _lockOnExit = allowLock && _options.LockOnExit;
+        // 다중 모니터 세션에서는 세션이 고른 한 창에서만 배경 음악을 재생한다.
+        if (session is not null) View.BackgroundMusicEnabled = false;
         View.Options = _options;
         // 모니터에 개별 템플릿이 지정돼 있으면 재생목록 순환 없이 그 템플릿을 유지한다.
         if (project is { } playlist && playlist.PlaylistTemplates.Count > 1 &&
@@ -102,6 +104,12 @@ public partial class RuntimeWindow : Window
         Closing += (_, _) => _closing = true;
         if (shutdownOnClose) Closed += (_, _) => Application.Current.Shutdown();
     }
+
+    /// <summary>세션의 배경 음악 소유자 선정에 쓰는 현재 옵션의 배경 음악 유무.</summary>
+    public bool HasBackgroundMusic => View.HasBackgroundMusic;
+
+    /// <summary>이 창에서 배경 음악을 재생할지 세션이 지정한다.</summary>
+    public void SetBackgroundMusicEnabled(bool enabled) => View.BackgroundMusicEnabled = enabled;
 
     /// <summary>이 창이 덮을 화면 영역을 지정한다.</summary>
     public void SetBounds(double left, double top, double width, double height)
@@ -181,6 +189,7 @@ public partial class RuntimeWindow : Window
         next.MaxFps = _options.MaxFps;
         _options = next;
         View.Options = next;
+        _session?.RefreshBackgroundMusicOwnership();
     }
 
     [DllImport("user32.dll")]

@@ -182,6 +182,11 @@ try {
     } 15000
     Check ($null -ne $win) '편집기 창 표시'
     if ($null -eq $win) { throw '편집기 창이 표시되지 않았습니다.' }
+    # 기본 창 폭에서는 오른쪽 툴바 항목(프로젝트 이름 입력 등)이 오버플로로 접히므로
+    # 편집기 창을 최대화해 직접 접근 가능한 상태로 만든 뒤 검증한다.
+    $win.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState(
+        [System.Windows.Automation.WindowVisualState]::Maximized)
+    Start-Sleep -Milliseconds 500
 
     # 툴바 버튼도 같은 이름이므로 ControlType.Window로 창만 찾는다.
     $dialogCond = [System.Windows.Automation.AndCondition]::new(

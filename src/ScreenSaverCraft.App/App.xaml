@@ -227,6 +227,41 @@
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
 
+        <!--
+          GridView를 쓰는 ListViewItem은 ContentPresenter가 아니라 열을 그리는
+          GridViewRowPresenter가 필요하다. 전역 ListViewItem 템플릿은 일반 목록용으로
+          두고, GridView 목록은 이 템플릿을 명시적으로 적용한다.
+        -->
+        <ControlTemplate x:Key="ThemedGridViewItemTemplate" TargetType="ListViewItem">
+            <Border x:Name="Bd"
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    Padding="{TemplateBinding Padding}"
+                    SnapsToDevicePixels="True">
+                <GridViewRowPresenter Columns="{TemplateBinding GridView.ColumnCollection}"
+                                       Content="{TemplateBinding Content}"
+                                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                       SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource SelectedTextBrush}" />
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource SelectedTextBrush}" />
+                </Trigger>
+                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+
         <Style TargetType="ContextMenu">
             <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />

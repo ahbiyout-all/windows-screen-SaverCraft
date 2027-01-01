@@ -69,7 +69,7 @@ function Set-Range($element, [double]$value) {
     $element.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).SetValue($value)
 }
 function Get-Hex($dialog) {
-    return Get-Value (Find-ById $dialog 'HexBox' ([System.Windows.Automation.ControlType]::Edit))
+    return Get-Value (Find-ById $dialog 'ColorHexBox' ([System.Windows.Automation.ControlType]::Edit))
 }
 
 $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{A7D4E1C3-5B82-4F19-9C6D-3E8B1A2F7C40}_is1'
@@ -162,7 +162,7 @@ try {
         Check ((Get-Hex $dialog) -eq '#FF00BCD4') '빠른 색상 선택이 HEX에 반영됨'
     }
 
-    $valueSlider = Find-ById $dialog 'ValueSlider' ([System.Windows.Automation.ControlType]::Slider)
+    $valueSlider = Find-ById $dialog 'ColorValueSlider' ([System.Windows.Automation.ControlType]::Slider)
     Check ($null -ne $valueSlider) '밝기 슬라이더 표시'
     if ($valueSlider) {
         Set-Range $valueSlider 50

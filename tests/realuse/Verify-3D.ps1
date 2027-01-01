@@ -154,11 +154,11 @@ try {
         [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $editor.Id)
     $win = Wait-For {
         $windows = @($root.FindAll([System.Windows.Automation.TreeScope]::Children, $pidCond))
-        $windows | Where-Object { $_.Current.Name -like '*화면보호기 제작*' } | Select-Object -First 1
+        $windows | Where-Object { $_.Current.Name -like '*AhBiYout Screen SaverCraft*' } | Select-Object -First 1
     }
     Check ($null -ne $win) '편집기 창 표시'
     if ($null -eq $win) { throw '편집기 창이 표시되지 않았습니다.' }
-    $handle = [ThreeDNative]::Find([uint32]$editor.Id, '화면보호기 제작')
+    $handle = [ThreeDNative]::Find([uint32]$editor.Id, 'AhBiYout Screen SaverCraft')
     Check ($handle -ne [IntPtr]::Zero) '편집기 창 핸들 확보'
 
     $list = Find-ById $win 'TemplateList' ([System.Windows.Automation.ControlType]::List)

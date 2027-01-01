@@ -49,7 +49,12 @@ public partial class EditorWindow : Window
         RebuildMonitorCombo(null);
         PreviewView.Options = _project.Options;
         OptionsPane.SetOptions(_project.Options);
-        OptionsPane.OptionsChanged += MarkProjectChanged;
+        // 배경 음악 볼륨·파일·반복 변경은 렌더를 리셋하지 않고 오디오 설정만 즉시 반영한다.
+        OptionsPane.OptionsChanged += () =>
+        {
+            MarkProjectChanged();
+            PreviewView.RefreshBackgroundMusic();
+        };
         // 미디어 목록은 OptionsPanel이 직접 수정하므로 변경 시 프리뷰에 소스 재설정을 알린다.
         OptionsPane.MediaChanged += () => PreviewView.Refresh();
         TemplateList.SelectedIndex = 0;

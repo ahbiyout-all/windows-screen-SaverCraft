@@ -1,3 +1,4 @@
+using ScreenSaverCraft.App.Controls;
 using ScreenSaverCraft.Core;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -31,8 +32,15 @@ public sealed class RuntimeSession
 
     public void Start()
     {
+        // 배경 음악 소유자를 먼저 정한 뒤 창을 표시해 여러 모니터에서 동시에 시작되지 않게 한다.
+        var created = new List<RuntimeWindow>();
         foreach (var monitor in DisplayMonitors.Current())
-            AddOrUpdate(monitor);
+        {
+            var window = AddOrUpdate(monitor, show: false);
+            if (window is not null) created.Add(window);
+        }
+        UpdateBackgroundMusicOwner();
+        foreach (var window in created) window.Show();
     }
 
     /// <summary>모니터 추가·제거·배율 변경 시 창 목록과 위치를 현재 표시 장치에 맞춘다.</summary>
@@ -45,17 +53,23 @@ public sealed class RuntimeSession
         {
             if (_windows.Remove(key, out var removed)) removed.CloseSilently();
         }
+        var created = new List<RuntimeWindow>();
         foreach (var monitor in monitors)
-            AddOrUpdate(monitor);
+        {
+            var window = AddOrUpdate(monitor, show: false);
+            if (window is not null) created.Add(window);
+        }
+        UpdateBackgroundMusicOwner();
+        foreach (var window in created) window.Show();
     }
 
-    private void AddOrUpdate(DisplayMonitor monitor)
+    private RuntimeWindow? AddOrUpdate(DisplayMonitor monitor, bool show = true)
     {
-        if (_closing) return;
+        if (_closing) return null;
         if (_windows.TryGetValue(monitor.Key, out var existing))
         {
             existing.SetBounds(monitor.Left, monitor.Top, monitor.Width, monitor.Height);
-            return;
+            return null;
         }
 
         var options = _project.GetMonitorOptions(monitor.Key);
@@ -68,9 +82,40 @@ public sealed class RuntimeSession
         _windows[monitor.Key] = window;
         window.Closed += (_, _) =>
         {
-            if (!_closing) _windows.Remove(monitor.Key);
+            if (_closing) return;
+            _windows.Remove(monitor.Key);
+            UpdateBackgroundMusicOwner();
         };
-        window.Show();
+        if (show) window.Show();
+        return window;
+    }
+
+    /// <summary>템플릿 순환 등으로 옵션이 바뀌면 배경 음악 소유자를 다시 고른다.</summary>
+    internal void RefreshBackgroundMusicOwnership() => UpdateBackgroundMusicOwner();
+
+    /// <summary>세션 전체에서 배경 음악은 주 모니터 우선으로 정확히 한 창에서만 재생한다.</summary>
+    private void UpdateBackgroundMusicOwner()
+    {
+        if (_closing) return;
+        var entries = new List<(RuntimeWindow Window, bool IsPrimary)>();
+        foreach (var monitor in DisplayMonitors.Current())
+        {
+            if (_windows.TryGetValue(monitor.Key, out var window))
+                entries.Add((window, monitor.IsPrimary));
+        }
+        var known = new HashSet<RuntimeWindow>(entries.Select(entry => entry.Window));
+        foreach (var window in _windows.Values)
+        {
+            if (known.Add(window)) entries.Add((window, false));
+        }
+
+        var candidates = entries
+            .Select(entry => (entry.IsPrimary, entry.Window.HasBackgroundMusic))
+            .ToArray();
+        var ownerIndex = BackgroundMusicOwnerPolicy.SelectOwner(candidates);
+        var owner = ownerIndex >= 0 ? entries[ownerIndex].Window : null;
+        foreach (var (window, _) in entries)
+            window.SetBackgroundMusicEnabled(ReferenceEquals(window, owner));
     }
 
     /// <summary>모니터별로 개별 설정이 지정됐는지 여부(재생목록 순환과의 충돌 방지에 쓴다).</summary>

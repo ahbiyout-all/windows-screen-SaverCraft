@@ -104,6 +104,17 @@
                       VirtualizingStackPanel.IsVirtualizing="False"
                       AutomationProperties.AutomationId="AiStatusList">
                 <ListView.Resources>
+                    <!-- 전역 ListViewItem 템플릿은 ContentPresenter만 포함해 GridView 열이 사라진다.
+                         이 목록은 GridViewRowPresenter를 포함한 템플릿을 적용한다. -->
+                    <Style TargetType="ListViewItem">
+                        <Setter Property="Template" Value="{StaticResource ThemedGridViewItemTemplate}" />
+                        <Setter Property="Background" Value="Transparent" />
+                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                        <Setter Property="BorderThickness" Value="2" />
+                        <Setter Property="BorderBrush" Value="Transparent" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="VerticalContentAlignment" Value="Center" />
+                    </Style>
                     <!-- GridViewColumnHeader는 기본 테마에서 밝은 배경을 쓰면서 Foreground는 ListView에서 상속한다.
                          다크 창에서 상속된 밝은 글자가 밝은 헤더에 묻히지 않도록 색을 명시한다. -->
                     <Style TargetType="GridViewColumnHeader">

@@ -3724,6 +3724,40 @@ try
           hostileBgmLoaded.Options.BackgroundMusicVolume == 0,
         "경로 탈출 배경 음악 파일명과 범위 밖 볼륨 보정");
 
+    // 33. v1.45.1: GridView 목록 렌더링·배경 음악 다중 모니터/비루프/미리보기 결함 회귀 방지
+    var appXamlForGrid = File.ReadAllText(Path.Combine("src", "ScreenSaverCraft.App", "App.xaml"));
+    var statusXamlForGrid = File.ReadAllText(Path.Combine("src", "ScreenSaverCraft.App", "Windows", "AiStatusWindow.xaml"));
+    Check(appXamlForGrid.Contains("x:Key=\"ThemedGridViewItemTemplate\"") &&
+          appXamlForGrid.Contains("<GridViewRowPresenter") &&
+          statusXamlForGrid.Contains("ThemedGridViewItemTemplate"),
+        "GridView 목록 행 템플릿이 GridViewRowPresenter를 포함하고 AI 상태 창에 적용");
+
+    var ownerPrimaryBgm = new (bool IsPrimary, bool HasBackgroundMusic)[] { (true, true), (false, true) };
+    var ownerSecondaryBgm = new (bool IsPrimary, bool HasBackgroundMusic)[] { (true, false), (false, true) };
+    var ownerNoBgm = new (bool IsPrimary, bool HasBackgroundMusic)[] { (true, false), (false, false) };
+    Check(BackgroundMusicOwnerPolicy.SelectOwner(ownerPrimaryBgm) == 0 &&
+          BackgroundMusicOwnerPolicy.SelectOwner(ownerSecondaryBgm) == 1 &&
+          BackgroundMusicOwnerPolicy.SelectOwner(ownerNoBgm) == -1 &&
+          BackgroundMusicOwnerPolicy.SelectOwner([]) == -1,
+        "배경 음악 소유자는 주 모니터 우선·없으면 유일한 후보·없으면 미선택");
+
+    var saverViewCsForBgm = File.ReadAllText(Path.Combine("src", "ScreenSaverCraft.App", "Controls", "SaverView.xaml.cs"));
+    var editorCsForBgm = File.ReadAllText(Path.Combine("src", "ScreenSaverCraft.App", "Windows", "EditorWindow.xaml.cs"));
+    var sessionCsForBgm = File.ReadAllText(Path.Combine("src", "ScreenSaverCraft.App", "Windows", "RuntimeSession.cs"));
+    var runtimeCsForBgm = File.ReadAllText(Path.Combine("src", "ScreenSaverCraft.App", "Windows", "RuntimeWindow.xaml.cs"));
+    Check(!saverViewCsForBgm.Contains("_bgmPlayer.IsMuted = _options.Template == Templates.Video") &&
+          saverViewCsForBgm.Contains("_bgmPlayer.IsMuted = false") &&
+          saverViewCsForBgm.Contains("_bgmEnded") &&
+          saverViewCsForBgm.Contains("!_bgmEnded") &&
+          saverViewCsForBgm.Contains("private bool _unloaded = true"),
+        "배경 음악은 영상 음소거와 독립·비루프 종료 후 재시작 방지·로드 전 재생 방지");
+    Check(editorCsForBgm.Contains("PreviewView.RefreshBackgroundMusic()") &&
+          sessionCsForBgm.Contains("BackgroundMusicOwnerPolicy.SelectOwner") &&
+          sessionCsForBgm.Contains("UpdateBackgroundMusicOwner()") &&
+          runtimeCsForBgm.Contains("BackgroundMusicEnabled = false") &&
+          runtimeCsForBgm.Contains("RefreshBackgroundMusicOwnership()"),
+        "미리보기 배경 음악 즉시 반영·다중 모니터 단일 소유자 배선");
+
     var updateScript = UpdateService.BuildUpdateLauncherScript(
         @"C:\Temp\it's setup.exe", @"C:\App\old.exe",
         @"C:\Logs\install.log", @"C:\Logs\update.log");

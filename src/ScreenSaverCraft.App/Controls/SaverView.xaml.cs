@@ -18,13 +18,36 @@ public partial class SaverView : UserControl
     private int _pixelWidth;
     private int _pixelHeight;
     private long _lastFrame;
-    private bool _unloaded;
+    // Loaded 전에는 재생기를 열지 않는다. Unloaded와 같은 상태로 시작해
+    // 생성 직후 Options 설정이 미리 재생을 시작하지 않게 한다.
+    private bool _unloaded = true;
     private bool _paused;
     private double _dpiScale;
     private static readonly string[] VideoExtensions = [".mp4", ".wmv", ".avi", ".mkv", ".webm"];
     private readonly MediaPlayer _bgmPlayer = new();
     private string? _bgmPath;
+    private bool _bgmOpened;
+    private bool _bgmPlaying;
+    private bool _bgmEnded;
+    private bool _backgroundMusicEnabled = true;
     private SaverOptions _options = new();
+
+    /// <summary>다중 모니터 세션에서 이 창이 배경 음악을 재생할지 지정한다.</summary>
+    public bool BackgroundMusicEnabled
+    {
+        get => _backgroundMusicEnabled;
+        set
+        {
+            if (_backgroundMusicEnabled == value) return;
+            _backgroundMusicEnabled = value;
+            ConfigureBgmLayer();
+        }
+    }
+
+    /// <summary>현재 옵션에 재생할 수 있는 배경 음악이 있는지 여부.</summary>
+    public bool HasBackgroundMusic =>
+        _options.Template is Templates.Slideshow or Templates.Video &&
+        ProjectStore.ResolveMedia(_options.BackgroundMusic) is not null;
 
     public SaverOptions Options
     {
@@ -47,6 +70,9 @@ public partial class SaverView : UserControl
         ConfigureBgmLayer();
     }
 
+    /// <summary>렌더·영상 레이어는 그대로 두고 배경 음악 옵션(파일·볼륨·반복)만 즉시 반영한다.</summary>
+    public void RefreshBackgroundMusic() => ConfigureBgmLayer();
+
     /// <summary>다른 모달 창 뒤에서 렌더 루프와 동영상 재생을 멈춘다.</summary>
     public void Pause()
     {
@@ -55,7 +81,11 @@ public partial class SaverView : UserControl
         if (!_unloaded)
         {
             VideoPlayer.Pause();
-            _bgmPlayer.Pause();
+            if (_bgmPlaying)
+            {
+                _bgmPlayer.Pause();
+                _bgmPlaying = false;
+            }
         }
     }
 
@@ -70,7 +100,12 @@ public partial class SaverView : UserControl
         // Stop이 아니므로 현재 위치에서 이어 재생되며 처음부터 다시 시작하지 않는다.
         if (!_unloaded && VideoPlayer.Visibility == Visibility.Visible && VideoPlayer.Source is not null)
             VideoPlayer.Play();
-        if (!_unloaded && _bgmPath is not null) _bgmPlayer.Play();
+        // 반복이 꺼진 배경 음악은 끝난 뒤 다시 시작하지 않는다.
+        if (!_unloaded && _bgmPath is not null && _bgmOpened && !_bgmEnded && !_bgmPlaying)
+        {
+            _bgmPlayer.Play();
+            _bgmPlaying = true;
+        }
     }
 
     /// <summary>현재 옵션으로 지정된 크기의 비트맵에 프레임을 렌더링하여 반환한다.</summary>
@@ -112,6 +147,9 @@ public partial class SaverView : UserControl
             _bgmPlayer.Stop();
             _bgmPlayer.Close();
             _bgmPath = null;
+            _bgmOpened = false;
+            _bgmPlaying = false;
+            _bgmEnded = false;
             ReleaseSurface();
             _engine.Dispose();
         };
@@ -124,13 +162,21 @@ public partial class SaverView : UserControl
         VideoPlayer.MediaEnded += OnMediaEnded;
         _bgmPlayer.MediaOpened += OnBgmMediaOpened;
         _bgmPlayer.MediaEnded += OnBgmMediaEnded;
-        _bgmPlayer.MediaFailed += (_, _) => { /* 재생 실패한 배경 음악은 조용히 건너뛴다. */ };
+        _bgmPlayer.MediaFailed += (_, _) =>
+        {
+            // 재생 실패한 배경 음악은 조용히 건너뛴다.
+            _bgmOpened = false;
+            _bgmPlaying = false;
+        };
     }
 
     private void OnBgmMediaOpened(object? sender, EventArgs e)
     {
-        if (_unloaded || _paused || _bgmPath is null) return;
+        if (_unloaded || _bgmPath is null) return;
+        _bgmOpened = true;
+        if (_paused || _bgmEnded || _bgmPlaying) return;
         _bgmPlayer.Play();
+        _bgmPlaying = true;
     }
 
     private void OnBgmMediaEnded(object? sender, EventArgs e)
@@ -138,36 +184,75 @@ public partial class SaverView : UserControl
         if (_unloaded || _bgmPath is null) return;
         if (!_options.BackgroundMusicLoop)
         {
+            _bgmPlaying = false;
+            _bgmEnded = true;
             _bgmPlayer.Stop();
             return;
         }
         _bgmPlayer.Position = TimeSpan.Zero;
-        if (!_paused) _bgmPlayer.Play();
+        if (_paused)
+        {
+            _bgmPlaying = false;
+            return;
+        }
+        _bgmPlayer.Play();
+        _bgmPlaying = true;
     }
 
     /// <summary>슬라이드·영상 템플릿에서 내부 오디오 자산을 배경 음악으로 재생한다.</summary>
     private void ConfigureBgmLayer()
     {
+        if (_unloaded)
+        {
+            _bgmPath = null;
+            _bgmOpened = false;
+            _bgmPlaying = false;
+            _bgmEnded = false;
+            return;
+        }
+
         var supportsBgm = _options.Template is Templates.Slideshow or Templates.Video;
-        var path = supportsBgm ? ProjectStore.ResolveMedia(_options.BackgroundMusic) : null;
+        var path = _backgroundMusicEnabled && supportsBgm
+            ? ProjectStore.ResolveMedia(_options.BackgroundMusic)
+            : null;
         if (path is null)
         {
             _bgmPath = null;
+            _bgmOpened = false;
+            _bgmPlaying = false;
+            _bgmEnded = false;
             _bgmPlayer.Stop();
             _bgmPlayer.Close();
             return;
         }
 
         _bgmPlayer.Volume = Math.Clamp(_options.BackgroundMusicVolume, 0, 1);
-        _bgmPlayer.IsMuted = _options.Template == Templates.Video && _options.Mute;
+        // 영상의 음소거 옵션은 영상 트랙에만 적용하고 배경 음악은 별개로 재생한다.
+        _bgmPlayer.IsMuted = false;
         if (!string.Equals(_bgmPath, path, StringComparison.OrdinalIgnoreCase))
         {
             _bgmPath = path;
+            _bgmOpened = false;
+            _bgmPlaying = false;
+            _bgmEnded = false;
             _bgmPlayer.Open(new Uri(path, UriKind.Absolute));
+            return;
         }
-        else if (!_paused && !_unloaded)
+        if (_options.BackgroundMusicLoop && _bgmEnded)
+        {
+            _bgmEnded = false;
+            _bgmPlayer.Position = TimeSpan.Zero;
+            if (!_paused)
+            {
+                _bgmPlayer.Play();
+                _bgmPlaying = true;
+            }
+            return;
+        }
+        if (!_paused && _bgmOpened && !_bgmEnded && !_bgmPlaying)
         {
             _bgmPlayer.Play();
+            _bgmPlaying = true;
         }
     }
 
